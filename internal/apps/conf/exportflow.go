@@ -7,6 +7,7 @@ package conf
 
 import (
 	"fmt"
+	"github.com/d0u9/rhumb/bundle"
 	rcli "github.com/d0u9/rhumb/cli"
 	"github.com/d0u9/rhumb/deploy"
 	"github.com/d0u9/rhumb/engine"
@@ -651,7 +652,7 @@ func (m InspectModel) bundleOptions(download string, replace bool) deploy.Option
 func bundleDirs(files []engine.File) []string {
 	var dirs []string
 	for _, f := range files {
-		if path.Base(f.Path) == deploy.ManifestFile {
+		if path.Base(f.Path) == bundle.ManifestFile {
 			dirs = append(dirs, path.Dir(f.Path))
 		}
 	}
@@ -666,11 +667,11 @@ func describeBundles(files []engine.File, opt deploy.Options) (map[string]string
 	out := map[string]string{}
 	var bad []string
 	for _, f := range files {
-		if path.Base(f.Path) != deploy.ManifestFile {
+		if path.Base(f.Path) != bundle.ManifestFile {
 			continue
 		}
 		dir := path.Dir(f.Path)
-		m, err := deploy.ParseManifest(f.Bytes)
+		m, err := bundle.Parse(f.Bytes)
 		if err != nil {
 			bad = append(bad, fmt.Sprintf("%s: %v", dir, err))
 			continue

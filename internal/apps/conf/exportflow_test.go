@@ -2,6 +2,7 @@ package conf
 
 import (
 	"archive/zip"
+	"github.com/d0u9/rhumb/bundle"
 	"github.com/d0u9/rhumb/deploy"
 	"github.com/d0u9/rhumb/engine"
 	"os"
@@ -164,7 +165,7 @@ func TestInspectExport_ZipIntoDirectory(t *testing.T) {
 	}
 	defer r.Close()
 	if len(r.File) != 2 || r.File[0].Name != "srv/quicproxy/u-node-group-10/config.yaml" ||
-		r.File[1].Name != "srv/quicproxy/u-node-group-10/"+engine.ManifestFile {
+		r.File[1].Name != "srv/quicproxy/u-node-group-10/"+bundle.ManifestFile {
 		t.Fatalf("zip holds %v", r.File)
 	}
 }
@@ -440,7 +441,7 @@ command: ["{bin}/example-web"]
 }
 
 func TestDescribeBundles(t *testing.T) {
-	files := []engine.File{{Path: "n/example-web/i/" + engine.ManifestFile, Bytes: []byte(
+	files := []engine.File{{Path: "n/example-web/i/" + bundle.ManifestFile, Bytes: []byte(
 		"schema: 1\nnode: n\ninstance: i\nservice: example-web\nruntime: host\nplatform: linux/amd64\n")}}
 	got, err := describeBundles(files, deploy.Options{Services: exampleDefs(t), Download: deploy.DownloadInstall})
 	if err != nil || got["n/example-web/i"] != "systemd · linux/amd64 · example-web latest release, downloaded on the machine" {
@@ -450,8 +451,8 @@ func TestDescribeBundles(t *testing.T) {
 
 func TestBundleDirs(t *testing.T) {
 	files := []engine.File{
-		{Path: "b/s/i2/" + engine.ManifestFile}, {Path: "b/s/i2/a.conf"},
-		{Path: "a/s/i1/" + engine.ManifestFile}, {Path: "u/alex/app/x"},
+		{Path: "b/s/i2/" + bundle.ManifestFile}, {Path: "b/s/i2/a.conf"},
+		{Path: "a/s/i1/" + bundle.ManifestFile}, {Path: "u/alex/app/x"},
 	}
 	if got := bundleDirs(files); strings.Join(got, ",") != "a/s/i1,b/s/i2" {
 		t.Fatalf("bundleDirs = %v", got)
@@ -459,7 +460,7 @@ func TestBundleDirs(t *testing.T) {
 }
 
 func TestDescribeBundles_NodeDownload(t *testing.T) {
-	files := []engine.File{{Path: "n/example-web/i/" + engine.ManifestFile, Bytes: []byte(
+	files := []engine.File{{Path: "n/example-web/i/" + bundle.ManifestFile, Bytes: []byte(
 		"schema: 1\nnode: n\ninstance: i\nservice: example-web\nruntime: host\nplatform: linux/amd64\ndownload: build\n")}}
 	got, err := describeBundles(files, deploy.Options{Services: exampleDefs(t)})
 	if err != nil || got["n/example-web/i"] != "systemd · linux/amd64 · example-web latest release, downloaded now" {

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/d0u9/rhumb/bundle"
 	rcli "github.com/d0u9/rhumb/cli"
-	"github.com/d0u9/rhumb/engine"
 	"gopkg.in/yaml.v3"
 )
 
@@ -172,11 +172,11 @@ instances:
 	if err := exportAction(strings.NewReader(""), &report, []string{"*"}, map[string]string{"to": destination, "yes": "true"}, cfg); err != nil {
 		t.Fatalf("Export: %v\n%s", err, &report)
 	}
-	data, err := os.ReadFile(filepath.Join(destination, "node-1", "example", "app-a", engine.ManifestFile))
+	data, err := os.ReadFile(filepath.Join(destination, "node-1", "example", "app-a", bundle.ManifestFile))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var manifest engine.DeployManifest
+	var manifest bundle.Manifest
 	if err := yaml.Unmarshal(data, &manifest); err != nil {
 		t.Fatal(err)
 	}
@@ -249,11 +249,11 @@ func TestMigrationApplyPreservesContainerManifest(t *testing.T) {
 			if err != nil || len(targets) != 1 || targets[0].Name() != tc.target {
 				t.Fatalf("exported targets = %v, err = %v", targets, err)
 			}
-			data, err := os.ReadFile(filepath.Join(destination, tc.toNode, "example", tc.target, engine.ManifestFile))
+			data, err := os.ReadFile(filepath.Join(destination, tc.toNode, "example", tc.target, bundle.ManifestFile))
 			if err != nil {
 				t.Fatal(err)
 			}
-			var manifest engine.DeployManifest
+			var manifest bundle.Manifest
 			if err := yaml.Unmarshal(data, &manifest); err != nil {
 				t.Fatal(err)
 			}
