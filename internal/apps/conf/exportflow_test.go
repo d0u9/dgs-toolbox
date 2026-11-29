@@ -478,3 +478,30 @@ func TestSplitUnits_RoutesNarrowAProgram(t *testing.T) {
 		t.Fatalf("routes = %v", routes)
 	}
 }
+
+// A binary file of a bundle is named on screen, not printed, and copy
+// refuses it rather than putting its bytes on the clipboard.
+func TestInspectExport_ShowNamesABinaryFile(t *testing.T) {
+	m := newInspectModel(buildExportableRoot(t))
+	copied := false
+	m.copy = func(string) error { copied = true; return nil }
+	m.width, m.height = 120, 40
+	m.setTab(tabUsers)
+	if !m.list.SelectID("user:friend-a") {
+		t.Fatal("no friend-a row")
+	}
+	m = pressInspect(t, m, "x")
+	m = pressInspect(t, m, "n")
+	if m.export.stage != exportShow {
+		t.Fatalf("n did not show the files: %v", m.export.err)
+	}
+	m.export.files = []engine.File{{Path: "n/app/i/logo.png", Bytes: []byte("\x89PNG\r\n\x00\xff")}}
+	m.export.shown = 0
+	if v := m.View(); !strings.Contains(v, "binary file, 8 bytes") || strings.Contains(v, "PNG") {
+		t.Fatalf("binary file on screen:\n%s", v)
+	}
+	m, cmd := pressKey(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("c")})
+	if cmd != nil || copied || !strings.Contains(m.export.copied, "binary file") {
+		t.Fatalf("copy of a binary file: cmd %v, copied %t, outcome %q", cmd != nil, copied, m.export.copied)
+	}
+}

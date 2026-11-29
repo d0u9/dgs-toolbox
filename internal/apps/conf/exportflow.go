@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"dgs-toolbox/internal/tui/clipboard"
 	tuiconfirm "dgs-toolbox/internal/tui/confirm"
@@ -481,6 +482,10 @@ func (m InspectModel) updateShow(key string) (InspectModel, tea.Cmd) {
 		flow.scroll = max(0, flow.scroll-1)
 	case "c":
 		f := flow.files[flow.shown]
+		if !utf8.Valid(f.Bytes) {
+			flow.copied = fmt.Sprintf("! %s is a binary file; it is not copied", f.Path)
+			return m, nil
+		}
 		if len(f.Bytes) > clipboard.MaxSize {
 			flow.copied = fmt.Sprintf("! %s is larger than %s, more than a terminal clipboard takes", f.Path, plural(clipboard.MaxSize, "byte"))
 			return m, nil
@@ -919,7 +924,11 @@ func (m InspectModel) showView() string {
 	f := flow.files[flow.shown]
 	header := titleStyle.Render(ansi.Truncate(f.Path, max(1, inner-8), "…")) +
 		mutedStyle.Render(fmt.Sprintf("  %d/%d", flow.shown+1, len(flow.files)))
-	lines := text.Wrapped(strings.TrimRight(string(f.Bytes), "\n"), inner)
+	content := strings.TrimRight(string(f.Bytes), "\n")
+	if !utf8.Valid(f.Bytes) {
+		content = fmt.Sprintf("binary file, %s", plural(len(f.Bytes), "byte"))
+	}
+	lines := text.Wrapped(content, inner)
 	room := max(1, h-8)
 	scroll := min(flow.scroll, max(0, len(lines)-room))
 	visible := lines[scroll:min(len(lines), scroll+room)]
