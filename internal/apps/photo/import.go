@@ -284,10 +284,10 @@ type importModel struct {
 	pendingReturn        bool
 	profileNames         []string // the configured profiles, in name order
 	profiles             map[string]config.PhotoImportProfile
-	profileIndex         int    // the profile under the cursor; len(profileNames) is Manual
-	profileFocus         bool   // Setup's cursor is in Profiles
-	activeProfile        string // the profile the scan ran with, "" for Manual
-	releaseCheckRename   func() // set while the profile's destinations are opted in and locked
+	profileIndex         int               // the profile under the cursor; len(profileNames) is Manual
+	profileFocus         bool              // Setup's cursor is in Profiles
+	activeProfile        string            // the profile the scan ran with, "" for Manual
+	releaseCheckRename   func()            // set while the profile's destinations are opted in and locked
 	profileMissing       map[string]string // per profile, a directory not there when last checked
 }
 
