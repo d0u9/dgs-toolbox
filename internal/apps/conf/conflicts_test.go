@@ -10,6 +10,7 @@ import (
 
 	"github.com/d0u9/rhumb/bundle"
 	rcli "github.com/d0u9/rhumb/cli"
+	"github.com/d0u9/rhumb/migrate"
 	"gopkg.in/yaml.v3"
 )
 
@@ -113,7 +114,7 @@ func TestMigrationPreviewUsesNetworkValidation(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			root, secrets := conflictCheckRoot(t, tc.node)
 			m := newMigrationTable(mustLoadMigration(t, root), root, secrets)
-			m.scenario = rcli.MigrationRelocate
+			m.scenario = migrate.Relocate
 			m.selectNode("node-1")
 			m.rows[0].after = "node-2"
 			m.generateReport()
@@ -205,7 +206,7 @@ func TestMigrationApplyPreservesContainerManifest(t *testing.T) {
 				t.Fatal(err)
 			}
 			m := newMigrationTable(mustLoadMigration(t, root), root, secrets)
-			m.scenario = rcli.MigrationRelocate
+			m.scenario = migrate.Relocate
 			m.selectNode("node-1")
 			m.rows[0].after = tc.toNode
 			if tc.renameMember {

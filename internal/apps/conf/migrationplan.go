@@ -10,11 +10,11 @@ import (
 	"sort"
 	"strings"
 
-	rcli "github.com/d0u9/rhumb/cli"
-
 	"dgs-toolbox/internal/cred/publish"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/d0u9/rhumb/migrate"
 )
 
 const migrationPlanVersion = 1
@@ -87,7 +87,7 @@ func applyMigrationPlan(m *migrationTable, p migrationPlan) error {
 		m.rows[i].after = saved.To
 	}
 	switch p.Scenario {
-	case rcli.MigrationRelocate, rcli.MigrationReplace:
+	case migrate.Relocate, migrate.Replace:
 		m.scenario = p.Scenario
 	default:
 		return fmt.Errorf("migration plan has unknown scenario %q", p.Scenario)

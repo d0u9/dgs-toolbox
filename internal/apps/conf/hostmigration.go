@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	rcli "github.com/d0u9/rhumb/cli"
 	"github.com/d0u9/rhumb/inventory"
+	"github.com/d0u9/rhumb/migrate"
 )
 
 func hostMigrationRows(host string, h inventory.Host) []migrationRow {
@@ -35,6 +35,6 @@ func hostMigrationRows(host string, h inventory.Host) []migrationRow {
 	return rows
 }
 
-func hostChangeFromRow(row migrationRow) rcli.HostChange {
-	return rcli.HostChange{Kind: strings.TrimPrefix(row.kind, "host-"), Interface: row.iface, Address: row.address, Network: row.network, From: row.before, To: row.after}
+func hostChangeFromRow(row migrationRow) migrate.HostChange {
+	return migrate.HostChange{Kind: strings.TrimPrefix(row.kind, "host-"), Interface: row.iface, Address: row.address, Network: row.network, From: row.before, To: row.after}
 }

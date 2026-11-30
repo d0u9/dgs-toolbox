@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	rcli "github.com/d0u9/rhumb/cli"
 	"github.com/d0u9/rhumb/engine"
+	"github.com/d0u9/rhumb/inventory"
 	"github.com/d0u9/rhumb/target"
 	"github.com/d0u9/rhumb/validate"
 )
@@ -17,7 +17,7 @@ func TestGeneratorExampleLoadsValidatesAndRenders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if broken := rcli.BrokenFiles(loaded.Inv); len(broken) > 0 {
+	if broken := inventory.BrokenFiles(loaded.Inv); len(broken) > 0 {
 		t.Fatalf("broken inventory: %v", broken)
 	}
 	if len(loaded.ServiceProblems) > 0 {

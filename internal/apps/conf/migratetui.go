@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	rcli "github.com/d0u9/rhumb/cli"
+	"github.com/d0u9/rhumb/migrate"
 
 	"github.com/d0u9/rhumb/engine"
 
@@ -51,7 +52,7 @@ type migrationTable struct {
 	confirmLeave  bool
 	nodes         []inventory.Node
 	selectedNode  string
-	scenario      string // rcli.MigrationRelocate or rcli.MigrationReplace
+	scenario      string // migrate.Relocate or migrate.Replace
 	rows          []migrationRow
 	list          scrolllist.Model
 	mode          string // plans, scenario, nodes, table, report, save, plan-name
@@ -88,8 +89,8 @@ func (m *migrationTable) listMode() bool {
 }
 
 func (m *migrationTable) refreshScenarios() {
-	items := make([]scrolllist.Item, 0, len(rcli.MigrationScenarios))
-	for _, scenario := range rcli.MigrationScenarios {
+	items := make([]scrolllist.Item, 0, len(migrate.Scenarios))
+	for _, scenario := range migrate.Scenarios {
 		items = append(items, scrolllist.Item{ID: scenario.ID, Label: scenario.Label, Detail: scenario.Detail})
 	}
 	m.list.SetItems(items)
@@ -266,9 +267,7 @@ func (m *migrationTable) refreshSecretRows() {
 	m.rows = m.editableRows()
 	before, after := m.l, m.l
 	if m.hasMigrationEdits() {
-		cfg := config.Config{}
-		cfg.Conf.Root, cfg.Conf.Secrets = m.root, m.secrets
-		err := rcli.MigrateSnapshot(nil, io.Discard, []string{"node"}, m.flags(), settings(cfg), func(old, next engine.Loaded) bool {
+		err := migrate.Snapshot(io.Discard, m.options(), func(old, next engine.Loaded) bool {
 			before, after = old, next
 			return true
 		})
@@ -711,20 +710,17 @@ func (m *migrationTable) update(msg tea.KeyMsg, width, height int) tea.Cmd {
 }
 
 func (m *migrationTable) generateReport() {
-	digest, err := rcli.MigrationInputDigest(m.root)
+	digest, err := migrate.InputDigest(m.root)
 	if err != nil {
 		m.notice = err.Error()
 		return
 	}
-	flags := m.flags()
-	cfg := config.Config{}
-	cfg.Conf.Root, cfg.Conf.Secrets = m.root, m.secrets
-	report, err := rcli.MigrationReport(flags, settings(cfg))
+	report, err := migrate.Report(m.options())
 	if err != nil {
 		m.notice = err.Error()
 		return
 	}
-	after, err := rcli.MigrationInputDigest(m.root)
+	after, err := migrate.InputDigest(m.root)
 	if err != nil {
 		m.notice = err.Error()
 		return
@@ -783,55 +779,65 @@ var hostRowHints = map[string]string{
 	"host-ip":     "This edits the interface IP. All references, DNS and reservations follow it.",
 }
 
-func (m *migrationTable) flags() map[string]string {
-	flags := map[string]string{}
-	var networks, instances, routes, published []string
-	var hostChanges []rcli.HostChange
-	nodeTo := m.selectedNode
-	byNetwork := map[string]rcli.NetworkChange{}
+// options is the table's typed migration plan, shared by preview and apply.
+func (m *migrationTable) options() migrate.Options {
+	o := migrate.Options{Root: m.root, Secrets: m.secrets, Scenario: m.scenario, Node: migrate.Rename{From: m.selectedNode, To: m.selectedNode}}
 	for _, row := range m.rows {
 		switch row.kind {
 		case "host-ip", "host-mac", "host-endpoint", "host-target":
 			if row.after != row.before {
-				hostChanges = append(hostChanges, hostChangeFromRow(row))
+				o.Hosts = append(o.Hosts, hostChangeFromRow(row))
 			}
 		case "node":
-			nodeTo = row.after
+			o.Node.To = row.after
 		case "network":
-			change := byNetwork[row.network]
-			change.From, change.To = row.network, row.after
-			byNetwork[row.network] = change
+			if row.after != row.before {
+				o.Networks = append(o.Networks, migrate.Rename{From: row.network, To: row.after})
+			}
 		case "instance":
 			if row.after != row.before {
-				instances = append(instances, "from="+row.before+",to="+row.after)
+				o.Instances = append(o.Instances, migrate.Rename{From: row.before, To: row.after})
 			}
 		case "route":
 			if row.after != row.before {
-				routes = append(routes, "from="+row.before+",to="+row.after)
+				change := migrate.Rename{From: row.before, To: row.after}
+				change.To = change.Target()
+				o.Routes = append(o.Routes, change)
 			}
 		case "published":
 			if row.after != row.before {
-				published = append(published, "instance="+row.instance+",port="+row.port+",to="+row.after)
+				o.Published = append(o.Published, migrate.PublishedChange{Instance: row.instance, Port: row.port, To: row.after})
 			}
 		}
 	}
-	for _, change := range byNetwork {
-		if change.To != change.From {
-			networks = append(networks, "from="+change.From+",to="+change.To)
-		}
+	sort.Slice(o.Networks, func(i, j int) bool { return o.Networks[i].From < o.Networks[j].From })
+	return o
+}
+
+func (m *migrationTable) flags() map[string]string {
+	o := m.options()
+	flags := map[string]string{"node": "from=" + o.Node.From + ",to=" + o.Node.To, "scenario": o.Scenario}
+	var networks, instances, routes, published []string
+	for _, c := range o.Networks {
+		networks = append(networks, "from="+c.From+",to="+c.To)
 	}
-	sort.Strings(networks)
-	encNetworks, _ := json.Marshal(networks)
-	encInstances, _ := json.Marshal(instances)
-	encRoutes, _ := json.Marshal(routes)
-	encPublished, _ := json.Marshal(published)
-	if len(hostChanges) != 0 {
-		data, _ := json.Marshal(hostChanges)
+	for _, c := range o.Instances {
+		instances = append(instances, "from="+c.From+",to="+c.To)
+	}
+	for _, c := range o.Routes {
+		routes = append(routes, "from="+c.From+",to="+c.To)
+	}
+	for _, c := range o.Published {
+		published = append(published, "instance="+c.Instance+",port="+c.Port+",to="+c.To)
+	}
+	for key, value := range map[string][]string{"network": networks, "instance": instances, "route": routes, "published": published} {
+		data, _ := json.Marshal(value)
+		flags[key] = string(data)
+	}
+	if len(o.Hosts) != 0 {
+		data, _ := json.Marshal(o.Hosts)
 		flags["host-edit"] = string(data)
 	}
-	flags["node"] = "from=" + m.selectedNode + ",to=" + nodeTo
-	flags["scenario"] = m.scenario
-	flags["network"], flags["instance"], flags["route"], flags["published"] = string(encNetworks), string(encInstances), string(encRoutes), string(encPublished)
 	return flags
 }
 

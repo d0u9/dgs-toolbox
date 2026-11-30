@@ -9,13 +9,13 @@ import (
 	"strings"
 	"testing"
 
-	rcli "github.com/d0u9/rhumb/cli"
+	"github.com/d0u9/rhumb/migrate"
 )
 
 func TestHostMigrationRowsFlagsAndPlanRoundTrip(t *testing.T) {
 	root, secrets := buildBoundHostRoot(t)
 	m := newMigrationTable(mustLoadMigration(t, root), root, secrets)
-	m.scenario = rcli.MigrationRelocate
+	m.scenario = migrate.Relocate
 	m.selectNode("srv")
 	foundBackend := false
 	for _, row := range m.rows {
@@ -40,7 +40,7 @@ func TestHostMigrationRowsFlagsAndPlanRoundTrip(t *testing.T) {
 			t.Errorf("missing editable %s row", kind)
 		}
 	}
-	var edits []rcli.HostChange
+	var edits []migrate.HostChange
 	if err := json.Unmarshal([]byte(m.flags()["host-edit"]), &edits); err != nil {
 		t.Fatalf("host flags: %v; %v", err, m.flags())
 	}
@@ -90,7 +90,7 @@ func TestHostMigrationRowsFlagsAndPlanRoundTrip(t *testing.T) {
 func TestHostChangeAfterReportRefusesApply(t *testing.T) {
 	root, secrets := buildBoundHostRoot(t)
 	m := newMigrationTable(mustLoadMigration(t, root), root, secrets)
-	m.scenario = rcli.MigrationRelocate
+	m.scenario = migrate.Relocate
 	m.selectNode("srv")
 	for i := range m.rows {
 		if m.rows[i].kind == "host-ip" {
