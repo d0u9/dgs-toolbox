@@ -278,8 +278,8 @@ func (m *migrationTable) refreshSecretRows() {
 			return
 		}
 	}
-	oldPaths := secretstore.ImpliedPaths(before.Inv, before.Manifests, before.Derived)
-	newPaths := secretstore.ImpliedPaths(after.Inv, after.Manifests, after.Derived)
+	oldPaths := engine.ImpliedSecrets(before.Inv, before.Manifests, before.Derived)
+	newPaths := engine.ImpliedSecrets(after.Inv, after.Manifests, after.Derived)
 	newSet := map[secretstore.Path]bool{}
 	for _, path := range newPaths {
 		newSet[path] = true

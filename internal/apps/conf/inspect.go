@@ -1369,7 +1369,7 @@ func textInstanceDetail(l InspectData, id, service, node, user string, inst inve
 			}
 		}
 	}
-	for _, path := range selfPathsOf(r, id, inst) {
+	for _, path := range engine.SelfSecrets(r, id, inst) {
 		note := "self"
 		if who := portsHandingOut(inst, path.Name, path.Key); len(who) > 0 {
 			note = "handed to everything granted on " + strings.Join(who, ", ")
@@ -1743,36 +1743,6 @@ func renderPortDetail(l InspectData, id string) (string, error) {
 	}
 	section(&b, plural(len(principals), "account")+", values not shown", columns(rows))
 	return b.String(), nil
-}
-
-// selfPathsOf is every secret path an instance's own secrets imply, in the
-// order a reader walks the tree: one per name, per key of a set, per field
-// of a record. It mirrors secretstore.ImpliedPaths, which computes the same
-// set for the whole inventory.
-func selfPathsOf(manifest confgen.Manifest, id string, inst inventory.Instance) []secretstore.Path {
-	keys := inst.SelfKeys()
-	var out []secretstore.Path
-	for _, name := range inst.SelfNames(manifest.Self.Names()) {
-		decl := manifest.Self[name]
-		leaves := func(key string) {
-			fields := decl.FieldNames()
-			if len(fields) == 0 {
-				out = append(out, secretstore.Path{Instance: id, Port: secretstore.SelfPort, Name: name, Key: key})
-				return
-			}
-			for _, field := range fields {
-				out = append(out, secretstore.Path{Instance: id, Port: secretstore.SelfPort, Name: name, Key: key, Field: field})
-			}
-		}
-		if !decl.Set {
-			leaves("")
-			continue
-		}
-		for _, key := range keys[name] {
-			leaves(key)
-		}
-	}
-	return out
 }
 
 // portsHandingOut names the ports of an instance that hand one of its own

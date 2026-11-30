@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"dgs-toolbox/internal/tui/scrolllist"
+	"github.com/d0u9/rhumb/engine"
 	"github.com/d0u9/rhumb/secretstore"
 )
 
@@ -84,7 +85,7 @@ func buildSecrets(l InspectData, dir string) secretsModel {
 		return m
 	}
 
-	implied := secretstore.ImpliedPaths(l.Inv, l.Manifests, l.Derived)
+	implied := engine.ImpliedSecrets(l.Inv, l.Manifests, l.Derived)
 	res, err := secretstore.Sync(dir, implied)
 	if err != nil {
 		m.loadErr = err
