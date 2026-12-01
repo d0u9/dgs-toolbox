@@ -23,10 +23,10 @@ func TestGeneratorExampleLoadsValidatesAndRenders(t *testing.T) {
 	if len(loaded.ServiceProblems) > 0 {
 		t.Fatal(loaded.ServiceProblems)
 	}
-	if issues := validate.Validate(loaded.Inv, loaded.Manifests, loaded.Exports, loaded.Derived, nil); len(issues) > 0 {
+	if issues := validate.Validate(loaded.Resolved, loaded.Manifests, loaded.Exports, loaded.Derived, nil); len(issues) > 0 {
 		t.Fatal(issues)
 	}
-	targets := target.List(loaded.Inv, loaded.Derived)
+	targets := target.List(loaded.Resolved, loaded.Derived)
 	if len(targets) == 0 {
 		t.Fatal("example has no render targets")
 	}

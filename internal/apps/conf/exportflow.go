@@ -724,7 +724,7 @@ func (m InspectModel) brokenIn(instances []string) error {
 		want[instance] = true
 	}
 	var broken []string
-	for _, t := range target.List(m.l.Inv, m.l.Derived) {
+	for _, t := range target.List(m.l.Resolved, m.l.Derived) {
 		if t.Broken != "" && want[t.Instance] {
 			broken = append(broken, fmt.Sprintf("%s: %s", t.Instance, t.Broken))
 		}

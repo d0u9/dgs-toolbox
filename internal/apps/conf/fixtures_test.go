@@ -14,6 +14,7 @@ import (
 	"github.com/d0u9/rhumb/derive"
 	"github.com/d0u9/rhumb/engine"
 	"github.com/d0u9/rhumb/inventory"
+	"github.com/d0u9/rhumb/resolve"
 	"gopkg.in/yaml.v3"
 )
 
@@ -89,12 +90,13 @@ universal: internet
 	for _, svc := range confRoot.Services {
 		manifests[svc.Name] = svc.Manifest
 	}
-	model, err := derive.Derive(inv, manifests)
+	graph := resolve.Resolve(inv)
+	model, err := derive.Derive(graph, manifests)
 	if err != nil {
 		t.Fatalf("derive.Derive: %v", err)
 	}
 	implied := engine.ImpliedSecrets(inv, manifests, model)
-	if err := engine.GenerateSecrets(secretsDir, implied, inv, manifests); err != nil {
+	if err := engine.GenerateSecrets(secretsDir, implied, graph, manifests); err != nil {
 		t.Fatalf("secretstore.Generate: %v", err)
 	}
 

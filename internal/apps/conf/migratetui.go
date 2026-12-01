@@ -26,7 +26,6 @@ import (
 	"dgs-toolbox/internal/tui/scrolllist"
 	"dgs-toolbox/internal/tui/text"
 
-	"github.com/d0u9/rhumb/derive"
 	"github.com/d0u9/rhumb/inventory"
 	"github.com/d0u9/rhumb/secretstore"
 
@@ -237,10 +236,9 @@ func (m *migrationTable) selectNode(id string) {
 	}
 	m.rows = append(m.rows, publishedRows...)
 	routes := make([]string, 0, len(m.l.Inv.Routes))
-	for name, route := range m.l.Inv.Routes {
-		for _, raw := range route.Hops {
-			hop, err := derive.ParseHop(raw)
-			if err == nil && instances[hop.Instance] {
+	for name := range m.l.Inv.Routes {
+		for _, hop := range m.l.Resolved.Hops(name) {
+			if hop.Instance != "" && instances[hop.Instance] {
 				routes = append(routes, name)
 				break
 			}

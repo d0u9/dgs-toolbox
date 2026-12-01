@@ -116,7 +116,7 @@ func newInspectModel(rootPath, secretsDir string) InspectModel {
 		return m
 	}
 	m.l = l
-	m.nodes = buildTree(target.List(l.Inv, l.Derived), l.Derived.ExportInstances)
+	m.nodes = buildTree(target.List(l.Resolved, l.Derived), l.Derived.ExportInstances)
 	fillNodeGroups(l.Inv, m.nodes)
 	m.nodeGroups = groupTree(m.nodes, l.Inv.IsUser, nil)
 
@@ -286,8 +286,8 @@ func buildServiceGroups(l InspectData) []*serviceGroup {
 	clients := map[string]int{} // instance ID -> client files reaching it
 	for _, ci := range l.Derived.ExportInstances {
 		for _, route := range ci.Routes {
-			if r, ok := l.Inv.Routes[route]; ok && len(r.Hops) > 0 {
-				if hop, err := derive.ParseHop(r.Hops[0]); err == nil {
+			if hops := l.Resolved.Hops(route); len(hops) > 0 {
+				if hop := hops[0]; hop.Instance != "" {
 					clients[hop.Instance]++
 				}
 			}
@@ -1314,9 +1314,9 @@ func textInstanceDetail(l InspectData, id, service, node, user string, inst inve
 	line(&b, field("values", strings.Join(valueParts, fieldSeparator)))
 
 	var routes []string
-	for name, r := range l.Inv.Routes {
-		for _, raw := range r.Hops {
-			if hop, err := derive.ParseHop(raw); err == nil && hop.Instance == id {
+	for name := range l.Inv.Routes {
+		for _, hop := range l.Resolved.Hops(name) {
+			if hop.Instance != "" && hop.Instance == id {
 				routes = append(routes, name)
 			}
 		}
@@ -1517,12 +1517,12 @@ func userInstanceRows(l InspectData, user, node string, access []string) [][]str
 // noClientReason says why a granted route derives no client instance, which
 // is a fact about the service it enters rather than something missing here.
 func noClientReason(l InspectData, route string) string {
-	r, ok := l.Inv.Routes[route]
-	if !ok || len(r.Hops) == 0 {
+	hops := l.Resolved.Hops(route)
+	if len(hops) == 0 {
 		return "(no such route)"
 	}
-	hop, err := derive.ParseHop(r.Hops[0])
-	if err != nil {
+	hop := hops[0]
+	if hop.Instance == "" {
 		return "(unreadable entry hop)"
 	}
 	for _, n := range l.Inv.Nodes {
@@ -1656,8 +1656,8 @@ func filesOf(l InspectData, service string) int {
 	for _, inst := range instancesOfService(l, service) {
 		for _, ci := range l.Derived.ExportInstances {
 			for _, route := range ci.Routes {
-				if r, ok := l.Inv.Routes[route]; ok && len(r.Hops) > 0 {
-					if hop, err := derive.ParseHop(r.Hops[0]); err == nil && hop.Instance == inst {
+				if hops := l.Resolved.Hops(route); len(hops) > 0 {
+					if hops[0].Instance == inst {
 						n++
 					}
 				}
@@ -1712,9 +1712,9 @@ func renderPortDetail(l InspectData, id string) (string, error) {
 	}
 
 	var routes []string
-	for name, r := range l.Inv.Routes {
-		for _, raw := range r.Hops {
-			if hop, err := derive.ParseHop(raw); err == nil && hop.Instance == instance && hop.Port == port {
+	for name := range l.Inv.Routes {
+		for _, hop := range l.Resolved.Hops(name) {
+			if hop.Instance != "" && hop.Instance == instance && hop.Port == port {
 				routes = append(routes, name)
 			}
 		}
