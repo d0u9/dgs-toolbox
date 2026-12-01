@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/d0u9/rhumb/engine"
-	"github.com/d0u9/rhumb/inventory"
 	"github.com/d0u9/rhumb/target"
 	"github.com/d0u9/rhumb/validate"
 )
@@ -17,13 +16,7 @@ func TestGeneratorExampleLoadsValidatesAndRenders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if broken := inventory.BrokenFiles(loaded.Inv); len(broken) > 0 {
-		t.Fatalf("broken inventory: %v", broken)
-	}
-	if len(loaded.ServiceProblems) > 0 {
-		t.Fatal(loaded.ServiceProblems)
-	}
-	if issues := validate.Validate(loaded.Resolved, loaded.Manifests, loaded.Exports, loaded.Derived, nil); len(issues) > 0 {
+	if issues := validate.Check(engine.CheckInput(loaded, nil)); len(issues) > 0 {
 		t.Fatal(issues)
 	}
 	targets := target.List(loaded.Resolved, loaded.Derived)
