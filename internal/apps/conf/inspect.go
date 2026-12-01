@@ -1255,7 +1255,7 @@ func hostInventoryLines(h inventory.Host) []string {
 }
 
 func renderInstanceDetail(l InspectData, id string) (string, error) {
-	if p, node, ok := derive.ProgramAt(l.Resolved, id, resolve.IncludeBroken); ok {
+	if p, node, ok := l.Resolved.Program(id, resolve.IncludeBroken); ok {
 		return textInstanceDetail(l, id, p.Service, node.ID, "", *p, p.Values)
 	}
 	// A derived client instance.
@@ -1723,7 +1723,7 @@ func renderPortDetail(l InspectData, id string) (string, error) {
 }
 
 func inspectPortOwner(l InspectData, id string, policy resolve.BrokenPolicy) (*inventory.Program, inventory.Node, bool) {
-	if p, node, ok := derive.ProgramAt(l.Resolved, id, policy); ok {
+	if p, node, ok := l.Resolved.Program(id, policy); ok {
 		return p, node, true
 	}
 	if o, node, ok := l.Resolved.Override(id, policy); ok {

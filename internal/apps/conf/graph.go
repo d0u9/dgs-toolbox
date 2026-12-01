@@ -482,7 +482,7 @@ func portShape(instance, port string) string { return instance + ":" + port }
 // findInstance returns the authored instance with this ID and the node it
 // runs on. A derived client instance is not authored and has neither.
 func findInstance(l InspectData, id string) (inventory.Program, string, bool) {
-	if program, node, ok := derive.ProgramAt(l.Resolved, id, resolve.SkipBroken); ok {
+	if program, node, ok := l.Resolved.Program(id, resolve.SkipBroken); ok {
 		return *program, node.ID, true
 	}
 	return inventory.Program{}, "", false
