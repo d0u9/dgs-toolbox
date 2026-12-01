@@ -60,7 +60,7 @@ defaults: element
 output: share.txt
 `)
 	writeFile(t, filepath.Join(root, "services", "quicproxy", "exports", "link", "templates", "link.tmpl"),
-		"hysteria2://{{ (upstream).address }}:{{ (upstream).port }}\n")
+		"hysteria2://{{ (upstream).Address }}:{{ (upstream).Number }}\n")
 	writeFile(t, filepath.Join(root, "users.yaml"), `
 users:
   friend-a:

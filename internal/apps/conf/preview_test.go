@@ -61,7 +61,7 @@ upstream:
 	writeFile(t, filepath.Join(root, "services", "ssserver", "templates", "server.json.tmpl"), "{}\n")
 	writeFile(t, filepath.Join(root, "services", "ssserver", "defaults.yaml"), "{}\n")
 	writeFile(t, filepath.Join(root, "services", "ssserver", "exports", "ss-json", "templates", "client.json.tmpl"),
-		"password: {{ join \":\" (upstream).shared }}:{{ (upstream).secret }}\n")
+		"password: {{ join \":\" (upstream).Shared }}:{{ (upstream).Secret }}\n")
 	writeFile(t, filepath.Join(root, "services", "ssserver", "exports", "ss-json", "defaults.yaml"), "{}\n")
 	writeFile(t, filepath.Join(root, "nodes", "srv.yaml"), `
 id: srv
@@ -175,7 +175,7 @@ upstream:
   values: {}
 `)
 	writeFile(t, filepath.Join(root, "services", "ssserver", "exports", "ss-json", "templates", "client.json.tmpl"),
-		"hop: {{ (upstream).values.port_hopping }}\n")
+		"hop: {{ (upstream).Values.port_hopping }}\n")
 	writeFile(t, filepath.Join(root, "nodes", "srv.yaml"), `
 id: srv
 host: srv
@@ -211,7 +211,7 @@ defaults: element
 output: config.json
 `)
 	writeFile(t, filepath.Join(root, "services", "ssserver", "exports", "ss-json", "templates", "client.json.tmpl"),
-		"hop: {{ (upstream).values.port_hopping }}\n")
+		"hop: {{ (upstream).Values.port_hopping }}\n")
 	writeFile(t, filepath.Join(root, "nodes", "srv.yaml"), `
 id: srv
 host: srv
@@ -254,9 +254,9 @@ forwards: true
 	writeFile(t, filepath.Join(root, "services", "realm", "templates", "config.toml.tmpl"), "{}\n")
 	writeFile(t, filepath.Join(root, "services", "realm", "defaults.yaml"), "{}\n")
 	writeFile(t, filepath.Join(root, "services", "ssserver", "exports", "ss-json", "templates", "client.json.tmpl"),
-		"server: {{ or (upstream).published (upstream).address }}:{{ (upstream).port }}\n"+
-			"sni: {{ (upstream).exit.published }}\n"+
-			"password: {{ join \":\" (upstream).shared }}:{{ (upstream).secret }}\n")
+		"server: {{ or (upstream).Published (upstream).Address }}:{{ (upstream).Number }}\n"+
+			"sni: {{ (upstream).Exit.Published }}\n"+
+			"password: {{ join \":\" (upstream).Shared }}:{{ (upstream).Secret }}\n")
 	writeFile(t, filepath.Join(root, "nodes", "srv.yaml"), `
 id: srv
 host: srv
@@ -299,7 +299,8 @@ routes:
 // TestPreview_AForwarderReadsAnAddressAndNoCredential is the relay's own
 // side of the same rule: it dials a port that authenticates every principal
 // separately and still holds no account there, because nothing granted it
-// one. Reading a secret for it would fail on a file that does not exist.
+// one. Reading a secret for it fails the render rather than writing an
+// empty one.
 func TestPreview_AForwarderReadsAnAddressAndNoCredential(t *testing.T) {
 	root, secretsDir := buildSharedRoot(t)
 	writeFile(t, filepath.Join(secretsDir, "srv/ss-srv", "self", "psk", "main"), "server-psk")
@@ -312,8 +313,8 @@ forwards: true
 `)
 	writeFile(t, filepath.Join(root, "services", "realm", "defaults.yaml"), "{}\n")
 	writeFile(t, filepath.Join(root, "services", "realm", "templates", "config.toml.tmpl"),
-		"remote = {{ printf \"%s:%v\" (upstream).address (upstream).port | toJSON }}\n"+
-			"secret = {{ toJSON (upstream).secret }}\n")
+		"remote = {{ printf \"%s:%v\" (upstream).Address (upstream).Number | toJSON }}\n"+
+			"secret = {{ toJSON (upstream).Secret }}\n")
 	writeFile(t, filepath.Join(root, "nodes", "relay.yaml"), `
 id: relay
 host: relay
@@ -331,12 +332,16 @@ routes:
 `)
 
 	p := renderPreview(t, root, secretsDir, "relay/fwd-relay")
+	if p.err == nil || !strings.Contains(p.err.Error(), "does not authenticate per principal") {
+		t.Fatalf("preview error = %v, want no account", p.err)
+	}
+	writeFile(t, filepath.Join(root, "services", "realm", "templates", "config.toml.tmpl"),
+		"remote = {{ printf \"%s:%v\" (upstream).Address (upstream).Number | toJSON }}\n")
+	p = renderPreview(t, root, secretsDir, "relay/fwd-relay")
 	if p.err != nil {
 		t.Fatalf("preview error: %v", p.err)
 	}
-	got := strings.Join(p.lines, "\n")
-	want := "remote = \"203.0.113.10:38250\"\nsecret = \"\""
-	if got != want {
+	if got, want := strings.Join(p.lines, "\n"), "remote = \"203.0.113.10:38250\""; got != want {
 		t.Fatalf("preview = %q, want %q", got, want)
 	}
 }
@@ -724,7 +729,7 @@ output: fwd.txt
 auth: none
 `)
 	writeFile(t, filepath.Join(root, "services", "fwd", "templates", "fwd.tmpl"),
-		"{{ or (upstream).published (upstream).address }}")
+		"{{ or (upstream).Published (upstream).Address }}")
 	writeFile(t, filepath.Join(root, "services", "fwd", "defaults.yaml"), "{}\n")
 	writeFile(t, filepath.Join(root, "services", "web", "confgen.yaml"), `
 template: templates/web.tmpl
@@ -786,7 +791,7 @@ universal: internet
 	return root, t.TempDir()
 }
 
-// (upstream).published is given only on an edge resolved on the universal
+// (upstream).Published is given only on an edge resolved on the universal
 // network, where the name is taken to resolve. A same-node or private-network
 // edge keeps the address it was given, so `or published address` falls back
 // to loopback or the LAN address rather than sending the client out to the
