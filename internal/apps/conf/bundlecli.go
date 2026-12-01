@@ -160,10 +160,10 @@ func exportBundles(in io.Reader, out io.Writer, args []string, flags map[string]
 	if len(existing) > 0 && flags["overwrite"] != "true" {
 		if flags["yes"] == "true" {
 			return fmt.Errorf("%s already %s; pass --overwrite to rebuild %s",
-				plural(len(existing), "bundle"), rcli.Exists(len(existing)), rcli.Them(len(existing)))
+				plural(len(existing), "bundle"), exists(len(existing)), them(len(existing)))
 		}
 		ok, err := rcli.Confirm(in, out, fmt.Sprintf("%s already %s. Rebuild %s and build the rest? [y/N] ",
-			plural(len(existing), "bundle"), rcli.Exists(len(existing)), rcli.Them(len(existing))))
+			plural(len(existing), "bundle"), exists(len(existing)), them(len(existing))))
 		if err != nil {
 			return err
 		}

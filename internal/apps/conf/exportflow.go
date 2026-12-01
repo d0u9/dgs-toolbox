@@ -559,7 +559,7 @@ func (m *InspectModel) planExport() {
 	}
 	if len(existing) > 0 && !flow.overwrite {
 		flow.err = fmt.Errorf("%s already %s; tick Replace to overwrite %s",
-			plural(len(existing), "file"), rcli.Exists(len(existing)), rcli.Them(len(existing)))
+			plural(len(existing), "file"), exists(len(existing)), them(len(existing)))
 		return
 	}
 
@@ -591,7 +591,7 @@ func (m *InspectModel) planBundles(files []engine.File) {
 	}
 	if len(existing) > 0 && !flow.overwrite {
 		flow.err = fmt.Errorf("%s already %s; tick Replace to rebuild %s",
-			plural(len(existing), "bundle"), rcli.Exists(len(existing)), rcli.Them(len(existing)))
+			plural(len(existing), "bundle"), exists(len(existing)), them(len(existing)))
 		return
 	}
 	// Empty leaves it to each bundle's node, and on the machine where the

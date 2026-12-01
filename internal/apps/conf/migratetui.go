@@ -10,7 +10,6 @@ import (
 	"sort"
 	"strings"
 
-	rcli "github.com/d0u9/rhumb/cli"
 	"github.com/d0u9/rhumb/migrate"
 
 	"github.com/d0u9/rhumb/engine"
@@ -742,7 +741,7 @@ func (m *migrationTable) applyPlan() {
 	cfg := config.Config{}
 	cfg.Conf.Root, cfg.Conf.Secrets = m.root, m.secrets
 	var out bytes.Buffer
-	err := rcli.Migrate(nil, &out, []string{"node"}, flags, settings(cfg))
+	err := runRhumbCommand("migrate", nil, &out, []string{"node"}, flags, settings(cfg))
 	result := strings.TrimSpace(out.String())
 	// The apply output starts with the report already on screen; keep what
 	// follows it.
