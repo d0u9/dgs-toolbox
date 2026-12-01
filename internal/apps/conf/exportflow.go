@@ -792,7 +792,7 @@ func expandHome(path string) string {
 }
 
 func (m InspectModel) renderer() engine.Renderer {
-	r := engine.Renderer{Data: m.l, RootPath: m.rootPath, SecretsDir: m.secretsDir}
+	r := engine.Renderer{Data: m.l, RootPath: m.rootPath, Secrets: engine.SecretsAt(m.secretsDir)}
 	if m.export != nil {
 		r.Routes = m.export.routes
 	}

@@ -687,7 +687,7 @@ func renderPreviewFiles(t *testing.T, root, secretsDir, instance string) (map[st
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	r := engine.Renderer{Data: l, RootPath: root, SecretsDir: secretsDir}
+	r := engine.Renderer{Data: l, RootPath: root, Secrets: engine.SecretsAt(secretsDir)}
 	out, err := r.RenderTarget(instance)
 	if err != nil {
 		return nil, err
@@ -706,7 +706,7 @@ func renderPreview(t *testing.T, root, secretsDir, instance string) rendered {
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	r := engine.Renderer{Data: l, RootPath: root, SecretsDir: secretsDir}
+	r := engine.Renderer{Data: l, RootPath: root, Secrets: engine.SecretsAt(secretsDir)}
 	out, err := r.RenderTarget(instance)
 	if err != nil {
 		return rendered{err: err}

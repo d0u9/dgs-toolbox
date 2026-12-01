@@ -30,7 +30,7 @@ func TestGeneratorExampleLoadsValidatesAndRenders(t *testing.T) {
 	if len(targets) == 0 {
 		t.Fatal("example has no render targets")
 	}
-	renderer := engine.Renderer{Data: loaded, RootPath: root, SecretsDir: secrets}
+	renderer := engine.Renderer{Data: loaded, RootPath: root, Secrets: engine.SecretsAt(secrets)}
 	for _, tg := range targets {
 		if tg.Broken != "" {
 			t.Fatal(tg.Broken)
