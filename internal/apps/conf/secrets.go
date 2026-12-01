@@ -5,6 +5,7 @@ package conf
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -270,21 +271,14 @@ func sharedHolders(l InspectData, instance, name, key string) []string {
 	if len(handedBy) == 0 {
 		return nil
 	}
-	on := map[string]bool{}
-	for _, port := range handedBy {
-		on[port] = true
-	}
-	seen := map[string]bool{}
 	var out []string
-	for _, g := range l.Derived.Grants {
-		if g.Instance != instance || !on[g.Port] || seen[g.Principal.Name] {
-			continue
+	for _, port := range handedBy {
+		for _, p := range l.Derived.Principals(instance, port) {
+			out = append(out, p.Name)
 		}
-		seen[g.Principal.Name] = true
-		out = append(out, g.Principal.Name)
 	}
 	sort.Strings(out)
-	return out
+	return slices.Compact(out)
 }
 
 func (e secretEntry) detail(l InspectData) string {
@@ -307,15 +301,11 @@ func (e secretEntry) detail(l InspectData) string {
 		// A node principal's ID carries its profile, and a node name may
 		// contain a hyphen of its own, so the answer comes from the grant
 		// that produced the path rather than from splitting the name.
-		for _, g := range l.Derived.Grants {
-			if g.Instance != e.path.Instance || g.Port != e.path.Port {
-				continue
+		for _, p := range l.Derived.Principals(e.path.Instance, e.path.Port) {
+			if p.Group == e.path.Group && p.Slot == e.path.Name {
+				account = p.Name
+				break
 			}
-			if g.Principal.Group != e.path.Group || g.Principal.Slot != e.path.Name {
-				continue
-			}
-			account = g.Principal.Name
-			break
 		}
 		if account == "" {
 			if u, ok := l.Inv.Users[e.path.Group]; ok {

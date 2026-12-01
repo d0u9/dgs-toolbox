@@ -14,7 +14,6 @@ import (
 
 	"dgs-toolbox/internal/desktop"
 	"dgs-toolbox/internal/webgraph"
-	"github.com/d0u9/rhumb/derive"
 	"github.com/d0u9/rhumb/engine"
 	"github.com/d0u9/rhumb/inventory"
 	"github.com/d0u9/rhumb/resolve"
@@ -124,11 +123,6 @@ func buildGraph(l InspectData, title string) webgraph.Graph {
 	// repeats the principal those boxes already name, and pushes the route
 	// — the only part a reader is tracing — to the end of a string that
 	// then reads like a machine.
-	clientOf := map[string]derive.ExportInstance{}
-	for _, ci := range l.Derived.ExportInstances {
-		clientOf[ci.ID] = ci
-	}
-
 	// source is the shape an instance's outgoing edges leave from: its
 	// process box when it has ports of its own, and its single shape when
 	// it has none.
@@ -176,7 +170,7 @@ func buildGraph(l InspectData, title string) webgraph.Graph {
 					addJoins(&g, sh.Instance, node, inst, joined)
 				}
 			}
-			if ci, isClient := clientOf[sh.Instance]; isClient {
+			if ci, isClient := l.Derived.ExportInstance(sh.Instance); isClient {
 				label = strings.Join(ci.Routes, ", ")
 				if box == "" {
 					// A person with no node file has no device box, so
@@ -526,10 +520,7 @@ func instanceByID(l InspectData, id string) *inventory.Program {
 }
 
 func principalOn(l InspectData, e topology.Edge) string {
-	for _, ci := range l.Derived.ExportInstances {
-		if ci.ID != e.From {
-			continue
-		}
+	if ci, ok := l.Derived.ExportInstance(e.From); ok {
 		// The name is the service's to choose, the way derive chose it for
 		// the account table: a service naming accounts by person drops the
 		// credential, and a label that kept it would name an account the

@@ -117,7 +117,7 @@ func newInspectModel(rootPath, secretsDir string) InspectModel {
 		return m
 	}
 	m.l = l
-	m.nodes = buildTree(target.List(l.Resolved, l.Derived), l.Derived.ExportInstances)
+	m.nodes = buildTree(target.List(l.Resolved, l.Derived), slices.Collect(l.Derived.ExportInstances()))
 	fillNodeGroups(l.Inv, m.nodes)
 	m.nodeGroups = groupTree(m.nodes, l.Inv.IsUser, nil)
 
@@ -285,7 +285,7 @@ func buildServiceGroups(l InspectData) []*serviceGroup {
 	}
 
 	clients := map[string]int{} // instance ID -> client files reaching it
-	for _, ci := range l.Derived.ExportInstances {
+	for ci := range l.Derived.ExportInstances() {
 		for _, route := range ci.Routes {
 			if hops := l.Resolved.Hops(route); len(hops) > 0 {
 				if hop := hops[0]; hop.Instance != "" {
@@ -1202,7 +1202,7 @@ func renderNodeDetail(l InspectData, id string) (string, error) {
 	for inst := range n.Programs() {
 		rows = append(rows, []string{inst.ID, inst.Service})
 	}
-	for _, ci := range l.Derived.ExportInstances {
+	for ci := range l.Derived.ExportInstances() {
 		if ci.Node == id {
 			rows = append(rows, []string{ci.ID, ci.Export + "  (derived)"})
 		}
@@ -1259,10 +1259,7 @@ func renderInstanceDetail(l InspectData, id string) (string, error) {
 		return textInstanceDetail(l, id, p.Service, node.ID, "", *p, p.Values)
 	}
 	// A derived client instance.
-	for _, ci := range l.Derived.ExportInstances {
-		if ci.ID != id {
-			continue
-		}
+	if ci, ok := l.Derived.ExportInstance(id); ok {
 		return textInstanceDetail(l, id, ci.Export, ci.Node, ci.User, inventory.Program{Ports: ci.Ports}, ci.Values)
 	}
 	return "", fmt.Errorf("instance %q not found", id)
@@ -1312,24 +1309,15 @@ func textInstanceDetail(l InspectData, id, service, node, user string, inst inve
 	}
 	sort.Strings(routes)
 	derivedFor := ""
-	for _, ci := range l.Derived.ExportInstances {
-		if ci.ID == id {
-			// A derived client enters a route rather than being a hop of
-			// one, so the scan above never finds it.
-			derivedFor = strings.Join(ci.Routes, ", ")
-		}
+	if ci, ok := l.Derived.ExportInstance(id); ok {
+		// A derived client enters a route rather than being a hop of one,
+		// so the scan above never finds it.
+		derivedFor = strings.Join(ci.Routes, ", ")
 	}
 
 	var upstream *derive.Edge
-	for i := range l.Derived.Edges {
-		e := &l.Derived.Edges[i]
-		from := e.FromInstance
-		if from == "" {
-			from = e.From.Instance
-		}
-		if from == id {
-			upstream = e
-		}
+	for e := range l.Derived.EdgesFrom(id) {
+		upstream = &e
 	}
 	upstreamText := ""
 	if upstream != nil {
@@ -1459,7 +1447,7 @@ func renderUserDetail(l InspectData, id string) (string, error) {
 	// always both.
 	var grantRows [][]string
 	seenGrant := map[string]bool{}
-	for _, g := range l.Derived.Grants {
+	for g := range l.Derived.Grants() {
 		if g.Principal.Kind != derive.PrincipalUser || g.Principal.Group != id {
 			continue
 		}
@@ -1485,13 +1473,12 @@ func userInstanceRows(l InspectData, user, node string, access []string) [][]str
 	var rows [][]string
 	for _, route := range access {
 		var found *derive.ExportInstance
-		for i := range l.Derived.ExportInstances {
-			ci := &l.Derived.ExportInstances[i]
+		for ci := range l.Derived.ExportInstances() {
 			if !slices.Contains(ci.Routes, route) {
 				continue
 			}
 			if (user != "" && ci.User == user) || (node != "" && ci.Node == node) {
-				found = ci
+				found = &ci
 			}
 		}
 		if found != nil {
@@ -1638,7 +1625,7 @@ func renderServiceDetail(l InspectData, id string) (string, error) {
 func filesOf(l InspectData, service string) int {
 	n := 0
 	for _, inst := range instancesOfService(l, service) {
-		for _, ci := range l.Derived.ExportInstances {
+		for ci := range l.Derived.ExportInstances() {
 			for _, route := range ci.Routes {
 				if hops := l.Resolved.Hops(route); len(hops) > 0 {
 					if hops[0].Instance == inst {
