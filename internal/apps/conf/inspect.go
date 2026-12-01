@@ -284,17 +284,6 @@ func buildServiceGroups(l InspectData) []*serviceGroup {
 		}
 	}
 
-	clients := map[string]int{} // instance ID -> client files reaching it
-	for ci := range l.Derived.ExportInstances() {
-		for _, route := range ci.Routes {
-			if hops := l.Resolved.Hops(route); len(hops) > 0 {
-				if hop := hops[0]; hop.Instance != "" {
-					clients[hop.Instance]++
-				}
-			}
-		}
-	}
-
 	for _, n := range l.Inv.Nodes {
 		if n.Broken != "" {
 			continue
@@ -303,7 +292,7 @@ func buildServiceGroups(l InspectData) []*serviceGroup {
 			g := group(inst.Service)
 			g.instances = append(g.instances, serviceInstance{
 				id: inst.ID, node: n.ID,
-				ports: portsOf(l, inst.ID, inst.Ports), clients: clients[inst.ID],
+				ports: portsOf(l, inst.ID, inst.Ports), clients: clientFiles(l, inst.ID),
 			})
 		}
 	}
@@ -1472,16 +1461,7 @@ func renderUserDetail(l InspectData, id string) (string, error) {
 func userInstanceRows(l InspectData, user, node string, access []string) [][]string {
 	var rows [][]string
 	for _, route := range access {
-		var found *derive.ExportInstance
-		for ci := range l.Derived.ExportInstances() {
-			if !slices.Contains(ci.Routes, route) {
-				continue
-			}
-			if (user != "" && ci.User == user) || (node != "" && ci.Node == node) {
-				found = &ci
-			}
-		}
-		if found != nil {
+		if found, ok := l.Derived.ExportInstanceFor(route, user, node); ok {
 			rows = append(rows, []string{route, found.ID, found.Export})
 			continue
 		}
@@ -1625,14 +1605,18 @@ func renderServiceDetail(l InspectData, id string) (string, error) {
 func filesOf(l InspectData, service string) int {
 	n := 0
 	for _, inst := range instancesOfService(l, service) {
-		for ci := range l.Derived.ExportInstances() {
-			for _, route := range ci.Routes {
-				if hops := l.Resolved.Hops(route); len(hops) > 0 {
-					if hops[0].Instance == inst {
-						n++
-					}
-				}
-			}
+		n += clientFiles(l, inst)
+	}
+	return n
+}
+
+// clientFiles is how many client files enter at instance: one per export
+// instance and route.
+func clientFiles(l InspectData, instance string) int {
+	n := 0
+	for e := range l.Derived.EdgesInto(instance) {
+		if e.FromInstance != "" {
+			n++
 		}
 	}
 	return n
