@@ -1288,15 +1288,19 @@ func textInstanceDetail(l InspectData, id, service, node, user string, inst inve
 	}
 	line(&b, field("values", strings.Join(valueParts, fieldSeparator)))
 
+	origins := l.Resolved.OriginRoutes(id)
 	var routes []string
 	for name := range l.Inv.Routes {
+		if slices.Contains(origins, name) {
+			continue
+		}
 		for _, hop := range l.Resolved.Hops(name) {
 			if hop.Instance != "" && hop.Instance == id {
 				routes = append(routes, name)
 			}
 		}
 	}
-	sort.Strings(routes)
+	slices.Sort(routes)
 	derivedFor := ""
 	if ci, ok := l.Derived.ExportInstance(id); ok {
 		// A derived client enters a route rather than being a hop of one,
@@ -1317,6 +1321,7 @@ func textInstanceDetail(l InspectData, id, service, node, user string, inst inve
 	}
 	line(&b,
 		field("hop of", strings.Join(routes, ", ")),
+		field("route-origin", strings.Join(origins, ", ")),
 		field("derived for", derivedFor),
 		field("upstream", upstreamText),
 	)
@@ -1615,7 +1620,7 @@ func filesOf(l InspectData, service string) int {
 func clientFiles(l InspectData, instance string) int {
 	n := 0
 	for e := range l.Derived.EdgesInto(instance) {
-		if e.FromInstance != "" {
+		if l.Derived.EdgeSource(e).Kind == derive.SourceRouteUser {
 			n++
 		}
 	}
@@ -1659,21 +1664,27 @@ func renderPortDetail(l InspectData, id string) (string, error) {
 		return "", fmt.Errorf("instance %q has no port %q", instance, port)
 	}
 
-	var routes []string
+	var routes, origins []string
 	for name := range l.Inv.Routes {
 		for _, hop := range l.Resolved.Hops(name) {
 			if hop.Instance != "" && hop.Instance == instance && hop.Port == port {
-				routes = append(routes, name)
+				if _, ok := l.Resolved.Origin(name); ok {
+					origins = append(origins, name)
+				} else {
+					routes = append(routes, name)
+				}
 			}
 		}
 	}
-	sort.Strings(routes)
+	slices.Sort(routes)
+	slices.Sort(origins)
 
 	var b strings.Builder
 	line(&b, fmt.Sprintf("%s on %s", portLabel(port, number), node), field("bind", found.Bind))
 	line(&b,
 		field("instance", fmt.Sprintf("%s (%s)", instance, found.Service)),
 		field("routes", strings.Join(routes, ", ")),
+		field("route-origin", strings.Join(origins, ", ")),
 	)
 
 	// The account table, which is this port's alone: another port of the
