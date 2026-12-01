@@ -1435,16 +1435,16 @@ func renderUserDetail(l InspectData, id string) (string, error) {
 	// the server's own table calls it: the username and the credential,
 	// always both.
 	var grantRows [][]string
-	seenGrant := map[string]bool{}
-	for g := range l.Derived.Grants() {
+	seenAccess := map[string]bool{}
+	for g := range l.Derived.Accesses() {
 		if g.Principal.Kind != derive.PrincipalUser || g.Principal.Group != id {
 			continue
 		}
 		path := secretstore.Path{Instance: g.Instance, Port: g.Port, Group: g.Principal.Group, Name: g.Principal.Slot}
-		if seenGrant[path.String()] {
+		if seenAccess[path.String()] {
 			continue
 		}
-		seenGrant[path.String()] = true
+		seenAccess[path.String()] = true
 		grantRows = append(grantRows, []string{path.String(), g.Principal.Name})
 	}
 	sort.Slice(grantRows, func(i, j int) bool { return grantRows[i][0] < grantRows[j][0] })
