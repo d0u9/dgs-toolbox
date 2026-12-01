@@ -22,6 +22,7 @@ import (
 	"github.com/d0u9/rhumb/deploy"
 	"github.com/d0u9/rhumb/derive"
 	"github.com/d0u9/rhumb/inventory"
+	"github.com/d0u9/rhumb/resolve"
 	"github.com/d0u9/rhumb/secretstore"
 	"github.com/d0u9/rhumb/target"
 
@@ -298,10 +299,7 @@ func buildServiceGroups(l InspectData) []*serviceGroup {
 		if n.Broken != "" {
 			continue
 		}
-		for _, inst := range n.Instances {
-			if inst.Service == "" {
-				continue // an override of a derived instance, not one of its own.
-			}
+		for inst := range n.Programs() {
 			g := group(inst.Service)
 			g.instances = append(g.instances, serviceInstance{
 				id: inst.ID, node: n.ID,
@@ -1201,10 +1199,7 @@ func renderNodeDetail(l InspectData, id string) (string, error) {
 	// instance of its own, so it is listed once, from the derivation that
 	// gives it its service and role.
 	var rows [][]string
-	for _, inst := range n.Instances {
-		if inst.Service == "" {
-			continue
-		}
+	for inst := range n.Programs() {
 		rows = append(rows, []string{inst.ID, inst.Service})
 	}
 	for _, ci := range l.Derived.ExportInstances {
@@ -1260,26 +1255,20 @@ func hostInventoryLines(h inventory.Host) []string {
 }
 
 func renderInstanceDetail(l InspectData, id string) (string, error) {
-	// A real, authored instance.
-	for _, n := range l.Inv.Nodes {
-		for _, inst := range n.Instances {
-			if inst.ID != id || inst.Service == "" {
-				continue
-			}
-			return textInstanceDetail(l, id, inst.Service, n.ID, "", inst, inst.Values)
-		}
+	if p, node, ok := derive.ProgramAt(l.Resolved, id, resolve.IncludeBroken); ok {
+		return textInstanceDetail(l, id, p.Service, node.ID, "", *p, p.Values)
 	}
 	// A derived client instance.
 	for _, ci := range l.Derived.ExportInstances {
 		if ci.ID != id {
 			continue
 		}
-		return textInstanceDetail(l, id, ci.Export, ci.Node, ci.User, inventory.Instance{Ports: ci.Ports}, ci.Values)
+		return textInstanceDetail(l, id, ci.Export, ci.Node, ci.User, inventory.Program{Ports: ci.Ports}, ci.Values)
 	}
 	return "", fmt.Errorf("instance %q not found", id)
 }
 
-func textInstanceDetail(l InspectData, id, service, node, user string, inst inventory.Instance, values map[string]any) (string, error) {
+func textInstanceDetail(l InspectData, id, service, node, user string, inst inventory.Program, values map[string]any) (string, error) {
 	var b strings.Builder
 	ports := inst.Ports
 
@@ -1371,7 +1360,7 @@ func textInstanceDetail(l InspectData, id, service, node, user string, inst inve
 	}
 	for _, path := range engine.SelfSecrets(r, id, inst) {
 		note := "self"
-		if who := portsHandingOut(inst, path.Name, path.Key); len(who) > 0 {
+		if who := portsHandingOut(inst.Ports, path.Name, path.Key); len(who) > 0 {
 			note = "handed to everything granted on " + strings.Join(who, ", ")
 		}
 		secretRows = append(secretRows, []string{path.String(), note})
@@ -1525,14 +1514,9 @@ func noClientReason(l InspectData, route string) string {
 	if hop.Instance == "" {
 		return "(unreadable entry hop)"
 	}
-	for _, n := range l.Inv.Nodes {
-		for _, inst := range n.Instances {
-			if inst.ID != hop.Instance {
-				continue
-			}
-			if len(l.Manifests[inst.Service].Exports) == 0 {
-				return fmt.Sprintf("no file (%s declares no exports)", inst.Service)
-			}
+	if inst, _, ok := inspectPortOwner(l, hop.Instance, resolve.IncludeBroken); ok {
+		if len(l.Manifests[inst.Service].Exports) == 0 {
+			return fmt.Sprintf("no file (%s declares no exports)", inst.Service)
 		}
 	}
 	return "no client file"
@@ -1674,7 +1658,7 @@ func instancesOfService(l InspectData, service string) []string {
 		if n.Broken != "" {
 			continue
 		}
-		for _, inst := range n.Instances {
+		for inst := range n.Programs() {
 			if inst.Service == service {
 				out = append(out, inst.ID)
 			}
@@ -1694,18 +1678,11 @@ func renderPortDetail(l InspectData, id string) (string, error) {
 	}
 	instance, port := id[:i], id[i+1:]
 
-	var found *inventory.Instance
-	var node string
-	for _, n := range l.Inv.Nodes {
-		for i := range n.Instances {
-			if n.Instances[i].ID == instance {
-				found, node = &n.Instances[i], n.ID
-			}
-		}
-	}
-	if found == nil {
+	found, owner, ok := inspectPortOwner(l, instance, resolve.IncludeBroken)
+	if !ok {
 		return "", fmt.Errorf("instance %q not found", instance)
 	}
+	node := owner.ID
 	number, ok := found.Ports[port]
 	if !ok {
 		return "", fmt.Errorf("instance %q has no port %q", instance, port)
@@ -1745,16 +1722,27 @@ func renderPortDetail(l InspectData, id string) (string, error) {
 	return b.String(), nil
 }
 
+func inspectPortOwner(l InspectData, id string, policy resolve.BrokenPolicy) (*inventory.Program, inventory.Node, bool) {
+	if p, node, ok := derive.ProgramAt(l.Resolved, id, policy); ok {
+		return p, node, true
+	}
+	if o, node, ok := l.Resolved.Override(id, policy); ok {
+		p := o.Pinned()
+		return &p, node, true
+	}
+	return nil, inventory.Node{}, false
+}
+
 // portsHandingOut names the ports of an instance that hand one of its own
 // secrets to everything granted on them, so a reader sees which credential
 // travels and which stays on the machine.
-func portsHandingOut(inst inventory.Instance, name, key string) []string {
+func portsHandingOut(ports inventory.Ports, name, key string) []string {
 	want := name
 	if key != "" {
 		want = name + "." + key
 	}
 	var out []string
-	for portName, port := range inst.Ports {
+	for portName, port := range ports {
 		for _, ref := range port.Self {
 			if ref == want {
 				out = append(out, portName)
@@ -1768,7 +1756,7 @@ func portsHandingOut(inst inventory.Instance, name, key string) []string {
 
 // containerLabel is the container networks inst joins, each followed by the
 // address it holds there when that address is fixed.
-func containerLabel(inst inventory.Instance) string {
+func containerLabel(inst inventory.Program) string {
 	parts := make([]string, 0, len(inst.Containers))
 	for _, name := range inst.ContainerNames() {
 		if addr := inst.Containers[name]; addr != "" {

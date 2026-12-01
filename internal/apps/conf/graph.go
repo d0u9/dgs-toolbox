@@ -17,6 +17,7 @@ import (
 	"github.com/d0u9/rhumb/derive"
 	"github.com/d0u9/rhumb/engine"
 	"github.com/d0u9/rhumb/inventory"
+	"github.com/d0u9/rhumb/resolve"
 	"github.com/d0u9/rhumb/topology"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -155,9 +156,9 @@ func buildGraph(l InspectData, title string) webgraph.Graph {
 		}
 		procID := sh.Instance
 		procLabel := sh.Instance
-		if ok && inst.Process != "" {
-			procID = node + "/" + inst.Process
-			procLabel = inst.Process
+		if name, member := processOf(l, sh.Instance); member {
+			procID = node + "/" + name
+			procLabel = name
 		}
 
 		kind := kindPort
@@ -246,10 +247,8 @@ func buildGraph(l InspectData, title string) webgraph.Graph {
 		if n.Broken != "" {
 			continue
 		}
-		for _, inst := range n.Instances {
-			if inst.Service != "" {
-				authored[inst.ID] = true
-			}
+		for inst := range n.Programs() {
+			authored[inst.ID] = true
 		}
 	}
 	for _, e := range t.Edges {
@@ -332,7 +331,7 @@ func bridgeBox(node, network string) string { return node + "/container:" + netw
 // network it joins beyond the one it is drawn in, carrying its address there
 // when fixed. The process can sit in one box only, and without the line a
 // network it shares with others would look like one it is absent from.
-func addJoins(g *webgraph.Graph, from, node string, inst inventory.Instance, joined []inventory.ContainerNetwork) {
+func addJoins(g *webgraph.Graph, from, node string, inst inventory.Program, joined []inventory.ContainerNetwork) {
 	for _, c := range joined[min(1, len(joined)):] {
 		g.Edges = append(g.Edges, webgraph.Edge{
 			From: from, To: bridgeBox(node, c.Name), Label: inst.Containers[c.Name], Kind: kindJoins, Membership: true,
@@ -347,8 +346,8 @@ func bridgeUsed(l InspectData, nodeID, network string) bool {
 		if n.ID != nodeID || n.Broken != "" {
 			continue
 		}
-		for _, inst := range n.Instances {
-			if _, ok := inst.Containers[network]; ok && inst.Service != "" {
+		for inst := range n.Programs() {
+			if _, ok := inst.Containers[network]; ok {
 				return true
 			}
 		}
@@ -368,7 +367,7 @@ func nodeContainers(l InspectData, nodeID string) []inventory.ContainerNetwork {
 
 // containersOf is the container networks inst joins on its node, in the
 // node's order.
-func containersOf(l InspectData, nodeID string, inst inventory.Instance) []inventory.ContainerNetwork {
+func containersOf(l InspectData, nodeID string, inst inventory.Program) []inventory.ContainerNetwork {
 	for _, n := range l.Inv.Nodes {
 		if n.ID == nodeID && n.Broken == "" {
 			return n.JoinedContainers(inst)
@@ -380,7 +379,7 @@ func containersOf(l InspectData, nodeID string, inst inventory.Instance) []inven
 // joinedLabels says, for a process box, what its container box does not: a
 // fixed address on the network it sits in, and every further network it
 // joins, with its address there when fixed.
-func joinedLabels(inst inventory.Instance, joined []inventory.ContainerNetwork) []string {
+func joinedLabels(inst inventory.Program, joined []inventory.ContainerNetwork) []string {
 	var out []string
 	for i, c := range joined {
 		addr := inst.Containers[c.Name]
@@ -482,18 +481,19 @@ func portShape(instance, port string) string { return instance + ":" + port }
 
 // findInstance returns the authored instance with this ID and the node it
 // runs on. A derived client instance is not authored and has neither.
-func findInstance(l InspectData, id string) (inventory.Instance, string, bool) {
-	for _, n := range l.Inv.Nodes {
-		if n.Broken != "" {
-			continue
-		}
-		for _, inst := range n.Instances {
-			if inst.ID == id && inst.Service != "" {
-				return inst, n.ID, true
-			}
-		}
+func findInstance(l InspectData, id string) (inventory.Program, string, bool) {
+	if program, node, ok := derive.ProgramAt(l.Resolved, id, resolve.SkipBroken); ok {
+		return *program, node.ID, true
 	}
-	return inventory.Instance{}, "", false
+	return inventory.Program{}, "", false
+}
+
+// processOf is the process an authored instance belongs to, if any.
+func processOf(l InspectData, id string) (string, bool) {
+	if inst, _, ok := l.Resolved.Instance(id, resolve.SkipBroken); ok {
+		return inst.ProcessName()
+	}
+	return "", false
 }
 
 // principalOn names what crosses one edge: the account a person's device
@@ -520,18 +520,9 @@ func publishedOn(l InspectData, e topology.Edge) string {
 }
 
 // instanceByID finds an authored instance in the inventory.
-func instanceByID(l InspectData, id string) *inventory.Instance {
-	for _, n := range l.Inv.Nodes {
-		if n.Broken != "" {
-			continue
-		}
-		for i := range n.Instances {
-			if n.Instances[i].ID == id {
-				return &n.Instances[i]
-			}
-		}
-	}
-	return nil
+func instanceByID(l InspectData, id string) *inventory.Program {
+	p, _, _ := inspectPortOwner(l, id, resolve.SkipBroken)
+	return p
 }
 
 func principalOn(l InspectData, e topology.Edge) string {
@@ -660,7 +651,7 @@ func instanceTooltip(l InspectData, sh topology.Shape) string {
 		lines = append(lines, "for "+sh.Owner+" (unmanaged)")
 	}
 	for _, n := range l.Inv.Nodes {
-		for _, inst := range n.Instances {
+		for inst := range n.Programs() {
 			if inst.ID != sh.Instance {
 				continue
 			}

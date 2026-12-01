@@ -11,6 +11,7 @@ import (
 
 	"dgs-toolbox/internal/tui/scrolllist"
 	"github.com/d0u9/rhumb/engine"
+	"github.com/d0u9/rhumb/resolve"
 	"github.com/d0u9/rhumb/secretstore"
 )
 
@@ -263,15 +264,8 @@ func renderSecretDetail(m secretsModel, l InspectData, id string) (string, error
 // rhumb docs/inventory.md#a-secret-several-people-hold.
 func sharedHolders(l InspectData, instance, name, key string) []string {
 	var handedBy []string
-	for _, n := range l.Inv.Nodes {
-		if n.Broken != "" {
-			continue
-		}
-		for _, inst := range n.Instances {
-			if inst.ID == instance {
-				handedBy = portsHandingOut(inst, name, key)
-			}
-		}
+	if inst, _, ok := inspectPortOwner(l, instance, resolve.SkipBroken); ok {
+		handedBy = portsHandingOut(inst.Ports, name, key)
 	}
 	if len(handedBy) == 0 {
 		return nil

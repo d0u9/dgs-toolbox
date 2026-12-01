@@ -216,10 +216,7 @@ func (m *migrationTable) selectNode(id string) {
 	}
 	instances := map[string]bool{}
 	var publishedRows []migrationRow
-	for _, inst := range node.Instances {
-		if inst.Service == "" {
-			continue
-		}
+	for inst := range node.Programs() {
 		local := inventory.LocalName(inst.ID)
 		instances[inst.ID] = true
 		m.rows = append(m.rows, migrationRow{kind: "instance", label: "INSTANCE " + local, source: inst.Path + ": id", before: local, after: local})
