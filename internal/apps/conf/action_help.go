@@ -67,14 +67,19 @@ directory exists, so a bundle on an unmounted disk is left alone.
 Launchd agents are looked for under --label-prefix (default
 conf.label_prefix, else rhumb), the prefix the bundles were built with.
 Lists only; --yes stops each launchd agent and removes what is listed.`,
-	"secret": `Generate the credentials the inventory implies and are not on disk yet.
+	"secret": `Generate the credentials the inventory implies, or move a secret path.
 
-Example:
+Examples:
   dgs conf secret sync
+  dgs conf secret mv host-a/app-01 host-b/app-01
 
-The required argument is literally sync. Reads configured conf.root and
-conf.secrets and generates missing credentials implied by the inventory.
-Existing credentials are not regenerated or deleted. --yes skips confirmation.`,
+sync reads configured conf.root and conf.secrets and generates missing
+credentials implied by the inventory. Existing credentials are not
+regenerated or deleted. --yes skips confirmation.
+
+mv moves a node, instance or single secret under conf.secrets after a
+rename. It never replaces an existing file; run sync afterwards to confirm
+the tree is in step.`,
 	"dns": `Print backend-neutral DNS records as JSON.
 
 Example:

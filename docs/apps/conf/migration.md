@@ -269,7 +269,8 @@ paths. It checks source bytes,
 rejects a different destination value, and reads back each new file. The old
 files remain for rollback; a retry accepts matching copies left by a partial
 attempt. Added or removed secret paths without a one-to-one instance rename
-still block apply. `dgs conf secret mv` remains unimplemented.
+still block apply. `dgs conf secret mv <old> <new>` moves a secret path by
+hand; it never replaces an existing file.
 While the old paths are retained, `dgs conf --check` reports them as orphaned
 and exits unsuccessfully. The operator must match those reports against the
 reviewed copy list and investigate every other problem. Retire old paths only

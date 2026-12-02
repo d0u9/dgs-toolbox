@@ -255,7 +255,7 @@ func TestMigrationTableShowsDerivedSecretsWithoutPersistingThem(t *testing.T) {
 		if row.kind != "secret" {
 			continue
 		}
-		if row.before != row.after {
+		if strings.Contains(row.after, "/u-node-group-1008/") && !strings.Contains(row.before, "u-node-group-1008") {
 			changed = true
 		}
 		m.list.SelectID(fmt.Sprintf("row:%d", i))
@@ -265,7 +265,7 @@ func TestMigrationTableShowsDerivedSecretsWithoutPersistingThem(t *testing.T) {
 		}
 	}
 	if !changed {
-		t.Fatal("instance rename did not update any derived secret path")
+		t.Fatalf("instance rename moved no derived secret to the new instance: %+v", m.rows)
 	}
 	for _, row := range migrationPlanFromTable(m).Rows {
 		if row.Kind == "secret" {
@@ -459,5 +459,24 @@ func TestMigrationReportAppliesOnlyAfterConfirmation(t *testing.T) {
 	}
 	if !strings.Contains(string(m.report), "## Apply result") || !strings.Contains(string(m.report), ".rhumb-migration-backup-") {
 		t.Fatalf("apply result missing:\n%s", m.report)
+	}
+}
+
+// Every kind of row the table builds has an entry in migrationRowKinds, and
+// every editable kind writes into the plan.
+func TestMigrationRowKindsCoverEveryRow(t *testing.T) {
+	root, secrets := buildExportableRoot(t)
+	m := newMigrationTable(mustLoadMigration(t, root), root, secrets)
+	m.selectNode("srv")
+	for _, row := range m.rows {
+		k := row.rowKind()
+		if !k.derived && (k.key == nil || k.apply == nil || k.section == "") {
+			t.Errorf("row kind %q is incomplete", row.kind)
+		}
+	}
+	for kind, k := range migrationRowKinds {
+		if !k.derived && (k.key == nil || k.apply == nil) {
+			t.Errorf("row kind %q is incomplete", kind)
+		}
 	}
 }

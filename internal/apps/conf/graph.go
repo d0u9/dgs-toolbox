@@ -49,7 +49,7 @@ const (
 // principal that crosses it, because the port it lands on already says the
 // rest.
 func buildGraph(l InspectData, title string) webgraph.Graph {
-	t := topology.Build(l.Inv, l.Derived)
+	t := topology.Build(l.Resolved, l.Derived)
 
 	g := webgraph.Graph{
 		Title: title,
@@ -151,7 +151,7 @@ func buildGraph(l InspectData, title string) webgraph.Graph {
 		procID := sh.Instance
 		procLabel := sh.Instance
 		if name, member := processOf(l, sh.Instance); member {
-			procID = node + "/" + name
+			procID = inventory.QualifiedID(node, name)
 			procLabel = name
 		}
 
@@ -241,7 +241,7 @@ func buildGraph(l InspectData, title string) webgraph.Graph {
 		if n.Broken != "" {
 			continue
 		}
-		for inst := range n.Programs() {
+		for inst := range l.Resolved.Programs(n) {
 			authored[inst.ID] = true
 		}
 	}
@@ -340,7 +340,7 @@ func bridgeUsed(l InspectData, nodeID, network string) bool {
 		if n.ID != nodeID || n.Broken != "" {
 			continue
 		}
-		for inst := range n.Programs() {
+		for inst := range l.Resolved.Programs(n) {
 			if _, ok := inst.Containers[network]; ok {
 				return true
 			}
@@ -642,7 +642,7 @@ func instanceTooltip(l InspectData, sh topology.Shape) string {
 		lines = append(lines, "for "+sh.Owner+" (unmanaged)")
 	}
 	for _, n := range l.Inv.Nodes {
-		for inst := range n.Programs() {
+		for inst := range l.Resolved.Programs(n) {
 			if inst.ID != sh.Instance {
 				continue
 			}

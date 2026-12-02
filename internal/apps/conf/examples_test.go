@@ -16,7 +16,7 @@ func TestGeneratorExampleLoadsValidatesAndRenders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if issues := validate.Check(engine.CheckInput(loaded, nil)); len(issues) > 0 {
+	if issues := validate.Check(engine.CheckInput(loaded)); len(issues) > 0 {
 		t.Fatal(issues)
 	}
 	targets := target.List(loaded.Resolved, loaded.Derived)

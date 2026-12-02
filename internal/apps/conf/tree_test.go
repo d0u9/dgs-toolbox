@@ -77,8 +77,8 @@ func TestBuildTree_UserHolderNames(t *testing.T) {
 
 func TestBuildTree_SeveralRoutesKeepInstanceName(t *testing.T) {
 	targets := []target.Target{
-		{User: "alice", Instance: "alice" + inventory.QualifiedSep + "multi-json", Service: "proxy", Export: "json", Routes: []string{"route-a", "route-b"}},
-		{Node: "node-1", Instance: "node-1" + inventory.QualifiedSep + "multi-link", Service: "proxy", Export: "link", Profile: "browser", Routes: []string{"route-a", "route-b"}},
+		{User: "alice", Instance: inventory.QualifiedID("alice", "multi-json"), Service: "proxy", Export: "json", Routes: []string{"route-a", "route-b"}},
+		{Node: "node-1", Instance: inventory.QualifiedID("node-1", "multi-link"), Service: "proxy", Export: "link", Profile: "browser", Routes: []string{"route-a", "route-b"}},
 	}
 	exports := []derive.ExportInstance{{ID: targets[0].Instance, Credential: "work"}}
 	_, labels := treeLabels(buildTree(targets, exports))

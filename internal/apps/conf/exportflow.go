@@ -302,6 +302,11 @@ func (m InspectModel) exportSelection() ([]string, map[string][]string) {
 
 // startExport opens the export form for the current selection.
 func (m *InspectModel) startExport() {
+	// Export writes plaintext from the root: refuse one rhumb check rejects.
+	if err := engine.RefuseInvalid(m.l); err != nil {
+		m.notice = err.Error()
+		return
+	}
 	instances, routes := m.exportSelection()
 	if len(instances) == 0 {
 		m.notice = "nothing to export here"

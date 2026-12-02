@@ -2,7 +2,6 @@ package conf
 
 import (
 	"bytes"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -40,10 +39,7 @@ func TestHostMigrationRowsFlagsAndPlanRoundTrip(t *testing.T) {
 			t.Errorf("missing editable %s row", kind)
 		}
 	}
-	var edits []migrate.HostChange
-	if err := json.Unmarshal([]byte(m.flags()["host-edit"]), &edits); err != nil {
-		t.Fatalf("host flags: %v; %v", err, m.flags())
-	}
+	edits := m.options().Hosts
 	if len(edits) != 4 {
 		t.Fatalf("host edits = %+v", edits)
 	}
@@ -78,8 +74,8 @@ func TestHostMigrationRowsFlagsAndPlanRoundTrip(t *testing.T) {
 	if err := applyMigrationPlan(reopened, saved); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(m.flags(), reopened.flags()) {
-		t.Fatalf("plan changed meaning: %v / %v", m.flags(), reopened.flags())
+	if !reflect.DeepEqual(m.options(), reopened.options()) {
+		t.Fatalf("plan changed meaning: %v / %v", m.options(), reopened.options())
 	}
 	saved.SourceHost = "different-host"
 	if err := applyMigrationPlan(reopened, saved); err == nil || !(strings.Contains(err.Error(), "new plan") || strings.Contains(err.Error(), "recreate")) {

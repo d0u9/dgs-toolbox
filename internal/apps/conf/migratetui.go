@@ -2,7 +2,6 @@ package conf
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -10,11 +9,9 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/d0u9/rhumb/engine"
 	"github.com/d0u9/rhumb/migrate"
 
-	"github.com/d0u9/rhumb/engine"
-
-	"dgs-toolbox/internal/config"
 	"dgs-toolbox/internal/cred/publish"
 	"dgs-toolbox/internal/tui"
 	"dgs-toolbox/internal/tui/clipboard"
@@ -215,7 +212,7 @@ func (m *migrationTable) selectNode(id string) {
 	}
 	instances := map[string]bool{}
 	var publishedRows []migrationRow
-	for inst := range node.Programs() {
+	for inst := range m.l.Resolved.Programs(*node) {
 		local := inventory.LocalName(inst.ID)
 		instances[inst.ID] = true
 		m.rows = append(m.rows, migrationRow{kind: "instance", label: "INSTANCE " + local, source: inst.Path + ": id", before: local, after: local})
@@ -250,7 +247,7 @@ func (m *migrationTable) selectNode(id string) {
 
 func (m *migrationTable) editableRows() []migrationRow {
 	for i, row := range m.rows {
-		if row.kind == "secret" {
+		if row.rowKind().derived {
 			return m.rows[:i]
 		}
 	}
@@ -271,57 +268,14 @@ func (m *migrationTable) refreshSecretRows() {
 			return
 		}
 	}
-	oldPaths := engine.ImpliedSecrets(before.Inv, before.Manifests, before.Derived)
-	newPaths := engine.ImpliedSecrets(after.Inv, after.Manifests, after.Derived)
-	newSet := map[secretstore.Path]bool{}
-	for _, path := range newPaths {
-		newSet[path] = true
-	}
-	used := map[secretstore.Path]bool{}
-	instanceTo := map[string]string{}
-	for _, row := range m.editableRows() {
-		if row.kind == "instance" {
-			instanceTo[row.before] = row.after
-		}
-	}
-	newNode := m.selectedNode
-	for _, row := range m.editableRows() {
-		if row.kind == "node" {
-			newNode = row.after
-			break
-		}
-	}
-	for _, old := range oldPaths {
-		candidate := old
-		if to := instanceTo[old.Instance]; to != "" {
-			candidate.Instance = to
-		} else if newNode != m.selectedNode && strings.HasPrefix(old.Instance, m.selectedNode+"-") {
-			candidate.Instance = newNode + strings.TrimPrefix(old.Instance, m.selectedNode)
-		}
-		_, related := instanceTo[old.Instance]
-		related = related || strings.HasPrefix(old.Instance, m.selectedNode+"-")
-		if newSet[candidate] {
-			used[candidate] = true
-			if related || candidate != old {
-				m.rows = append(m.rows, migrationRow{kind: "secret", label: "SECRET " + old.Instance, before: old.String(), after: candidate.String(), source: "Derived secret path; move manually if changed"})
-			}
-		} else {
-			m.rows = append(m.rows, migrationRow{kind: "secret", label: "SECRET " + old.Instance, before: old.String(), after: "(no implied target)", source: "Derived secret path; review manually"})
-		}
-	}
-	for _, path := range newPaths {
-		if used[path] {
-			continue
-		}
-		oldExists := false
-		for _, old := range oldPaths {
-			if old == path {
-				oldExists = true
-				break
-			}
-		}
-		if !oldExists {
-			m.rows = append(m.rows, migrationRow{kind: "secret", label: "SECRET " + path.Instance, before: "(new)", after: path.String(), source: "Derived secret path; review manually"})
+	for _, move := range migrate.SecretMoves(before, after, m.options()) {
+		switch {
+		case move.From == secretstore.Path{}:
+			m.rows = append(m.rows, migrationRow{kind: "secret", label: "SECRET " + move.To.Instance, before: "(new)", after: move.To.String(), source: "Derived secret path; review manually"})
+		case move.To == secretstore.Path{}:
+			m.rows = append(m.rows, migrationRow{kind: "secret", label: "SECRET " + move.From.Instance, before: move.From.String(), after: "(no implied target)", source: "Derived secret path; review manually"})
+		case move.From != move.To:
+			m.rows = append(m.rows, migrationRow{kind: "secret", label: "SECRET " + move.From.Instance, before: move.From.String(), after: move.To.String(), source: "Derived secret path; apply moves it"})
 		}
 	}
 	if len(m.rows) == len(m.editableRows()) {
@@ -348,7 +302,7 @@ func (m *migrationTable) refreshRows() {
 	sections := map[int]string{}
 	lastSection := ""
 	for i, row := range m.rows {
-		section := migrationSection(row.kind)
+		section := row.rowKind().section
 		if section != lastSection {
 			sections[i] = section
 			lastSection = section
@@ -359,27 +313,6 @@ func (m *migrationTable) refreshRows() {
 	m.list.SetDividers(sections)
 	if selected != "" {
 		m.list.SelectID(selected)
-	}
-}
-
-func migrationSection(kind string) string {
-	switch kind {
-	case "node":
-		return "NODE"
-	case "network":
-		return "NETWORKS"
-	case "host-mac", "host-ip":
-		return "INTERFACE ADDRESSES"
-	case "host-endpoint", "host-target":
-		return "CONNECTION ENDPOINTS"
-	case "instance":
-		return "INSTANCES"
-	case "published":
-		return "PUBLISHED"
-	case "secret":
-		return "SECRETS"
-	default:
-		return "ROUTES"
 	}
 }
 
@@ -641,7 +574,7 @@ func (m *migrationTable) update(msg tea.KeyMsg, width, height int) tea.Cmd {
 			}
 		} else if m.mode == "table" && len(m.rows) > 0 {
 			m.editRow = m.selectedRow()
-			if m.editRow < 0 || m.rows[m.editRow].kind == "secret" {
+			if m.editRow < 0 || m.rows[m.editRow].rowKind().derived {
 				return nil
 			}
 			m.form = form.New(form.Field{ID: "value", Kind: form.Text, Label: "New value", Value: m.rows[m.editRow].after})
@@ -735,13 +668,11 @@ func (m *migrationTable) applyPlan() {
 		m.notice = "Generate and review the report before applying"
 		return
 	}
-	flags := m.flags()
-	flags["expected-inputs"] = m.reportDigest
-	flags["apply"], flags["yes"] = "true", "true"
-	cfg := config.Config{}
-	cfg.Conf.Root, cfg.Conf.Secrets = m.root, m.secrets
+	options := m.options()
+	options.ExpectedInputs = m.reportDigest
+	options.Confirm = func(string) (bool, error) { return true, nil }
 	var out bytes.Buffer
-	err := runRhumbCommand("migrate", nil, &out, []string{"node"}, flags, settings(cfg))
+	err := migrate.Apply(&out, options)
 	result := strings.TrimSpace(out.String())
 	// The apply output starts with the report already on screen; keep what
 	// follows it.
@@ -768,71 +699,16 @@ func (m *migrationTable) applyPlan() {
 	m.reportScroll = len(m.report)
 }
 
-var hostRowHints = map[string]string{
-	"host-target": "Target format: interface/address. This switches the endpoint; it does not edit either IP.",
-	"host-ip":     "This edits the interface IP. All references, DNS and reservations follow it.",
-}
-
 // options is the table's typed migration plan, shared by preview and apply.
 func (m *migrationTable) options() migrate.Options {
 	o := migrate.Options{Root: m.root, Secrets: m.secrets, Scenario: m.scenario, Node: migrate.Rename{From: m.selectedNode, To: m.selectedNode}}
 	for _, row := range m.rows {
-		switch row.kind {
-		case "host-ip", "host-mac", "host-endpoint", "host-target":
-			if row.after != row.before {
-				o.Hosts = append(o.Hosts, hostChangeFromRow(row))
-			}
-		case "node":
-			o.Node.To = row.after
-		case "network":
-			if row.after != row.before {
-				o.Networks = append(o.Networks, migrate.Rename{From: row.network, To: row.after})
-			}
-		case "instance":
-			if row.after != row.before {
-				o.Instances = append(o.Instances, migrate.Rename{From: row.before, To: row.after})
-			}
-		case "route":
-			if row.after != row.before {
-				change := migrate.Rename{From: row.before, To: row.after}
-				change.To = change.Target()
-				o.Routes = append(o.Routes, change)
-			}
-		case "published":
-			if row.after != row.before {
-				o.Published = append(o.Published, migrate.PublishedChange{Instance: row.instance, Port: row.port, To: row.after})
-			}
+		if k := row.rowKind(); !k.derived && row.after != row.before {
+			k.apply(&o, row)
 		}
 	}
 	sort.Slice(o.Networks, func(i, j int) bool { return o.Networks[i].From < o.Networks[j].From })
 	return o
-}
-
-func (m *migrationTable) flags() map[string]string {
-	o := m.options()
-	flags := map[string]string{"node": "from=" + o.Node.From + ",to=" + o.Node.To, "scenario": o.Scenario}
-	var networks, instances, routes, published []string
-	for _, c := range o.Networks {
-		networks = append(networks, "from="+c.From+",to="+c.To)
-	}
-	for _, c := range o.Instances {
-		instances = append(instances, "from="+c.From+",to="+c.To)
-	}
-	for _, c := range o.Routes {
-		routes = append(routes, "from="+c.From+",to="+c.To)
-	}
-	for _, c := range o.Published {
-		published = append(published, "instance="+c.Instance+",port="+c.Port+",to="+c.To)
-	}
-	for key, value := range map[string][]string{"network": networks, "instance": instances, "route": routes, "published": published} {
-		data, _ := json.Marshal(value)
-		flags[key] = string(data)
-	}
-	if len(o.Hosts) != 0 {
-		data, _ := json.Marshal(o.Hosts)
-		flags["host-edit"] = string(data)
-	}
-	return flags
 }
 
 func (m *migrationTable) save(path string) {
@@ -879,10 +755,10 @@ func (m *migrationTable) view(width, height int) string {
 		}
 		row := m.rows[index]
 		body = "Before:\n    " + row.before + "\nAfter:\n    " + row.after + "\nSource:\n    " + row.source + "\n\nScenario: " + m.scenario + "\n\nEnter edits. s saves the plan; r builds the report."
-		if hint := hostRowHints[row.kind]; hint != "" {
+		if hint := row.rowKind().hint; hint != "" {
 			body += "\n\n" + hint
 		}
-		if row.kind == "secret" {
+		if row.rowKind().derived {
 			body = "Before:\n    " + row.before + "\nAfter:\n    " + row.after + "\n\n" + row.source + "\n\nSecret paths are derived and read-only."
 		}
 		detailTitle = row.label

@@ -105,6 +105,9 @@ func exportBundles(in io.Reader, out io.Writer, args []string, flags map[string]
 	if err != nil {
 		return err
 	}
+	if err := engine.RefuseInvalid(l); err != nil {
+		return err
+	}
 	r := engine.Renderer{Data: l, RootPath: s.Root, Secrets: engine.SecretsAt(s.Secrets)}
 	selector := strings.Join(args, " ")
 	matched, err := target.Match(selector, target.List(l.Resolved, l.Derived))

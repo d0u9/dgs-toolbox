@@ -230,7 +230,7 @@ func TestInspectExport_RefusesToOverwriteUnasked(t *testing.T) {
 }
 
 func TestInspectExport_EscCloses(t *testing.T) {
-	m := newInspectModel(buildInspectRoot(t), "")
+	m := newInspectModel(buildExportableRoot(t))
 	m.list.SelectID("node:srv")
 	m = pressInspect(t, m, "x")
 	if !m.CapturesShellKey("esc") {
@@ -314,7 +314,7 @@ func TestInspectExport_DestinationFromFileExplorer(t *testing.T) {
 }
 
 func TestInspectExport_TabClickIgnoredWhileOpen(t *testing.T) {
-	m := newInspectModel(buildInspectRoot(t), "")
+	m := newInspectModel(buildExportableRoot(t))
 	m.list.SelectID("node:srv")
 	m = pressInspect(t, m, "x")
 	next, _ := m.Update(tui.TabSelectedMsg{Index: tabUsers})
@@ -504,5 +504,16 @@ func TestInspectExport_ShowNamesABinaryFile(t *testing.T) {
 	m, cmd := pressKey(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("c")})
 	if cmd != nil || copied || !strings.Contains(m.export.copied, "binary file") {
 		t.Fatalf("copy of a binary file: cmd %v, copied %t, outcome %q", cmd != nil, copied, m.export.copied)
+	}
+}
+
+// An export writes plaintext from the root, so a root rhumb check rejects
+// opens no export and says why.
+func TestInspectExport_RefusesAnInvalidRoot(t *testing.T) {
+	m := newInspectModel(buildInspectRoot(t), "")
+	m.list.SelectID("node:srv")
+	m = pressInspect(t, m, "x")
+	if m.export != nil || !strings.HasPrefix(m.notice, "invalid inventory:") {
+		t.Fatalf("export = %v, notice = %q; want no export and the first problem", m.export, m.notice)
 	}
 }

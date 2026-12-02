@@ -288,7 +288,7 @@ func buildServiceGroups(l InspectData) []*serviceGroup {
 		if n.Broken != "" {
 			continue
 		}
-		for inst := range n.Programs() {
+		for inst := range l.Resolved.Programs(n) {
 			g := group(inst.Service)
 			g.instances = append(g.instances, serviceInstance{
 				id: inst.ID, node: n.ID,
@@ -1188,7 +1188,7 @@ func renderNodeDetail(l InspectData, id string) (string, error) {
 	// instance of its own, so it is listed once, from the derivation that
 	// gives it its service and role.
 	var rows [][]string
-	for inst := range n.Programs() {
+	for inst := range l.Resolved.Programs(*n) {
 		rows = append(rows, []string{inst.ID, inst.Service})
 	}
 	for ci := range l.Derived.ExportInstances() {
@@ -1634,7 +1634,7 @@ func instancesOfService(l InspectData, service string) []string {
 		if n.Broken != "" {
 			continue
 		}
-		for inst := range n.Programs() {
+		for inst := range l.Resolved.Programs(n) {
 			if inst.Service == service {
 				out = append(out, inst.ID)
 			}

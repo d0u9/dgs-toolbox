@@ -90,10 +90,10 @@ func New() tui.App {
 		}, {
 			ID:          "secret",
 			Help:        actionHelp["secret"],
-			Usage:       "sync",
-			Description: "Generate the credentials the inventory implies and are not on disk yet.",
+			Usage:       "sync | mv <old> <new>",
+			Description: "Generate the credentials the inventory implies, or move a secret path after a rename.",
 			MinArgs:     1,
-			MaxArgs:     1,
+			MaxArgs:     3,
 			Flags: []tui.ActionFlag{
 				{Name: "yes", Shorthand: "y", Bool: true, Usage: "generate without asking"},
 			},

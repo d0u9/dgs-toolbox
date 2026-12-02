@@ -16,10 +16,10 @@ func settings(g config.Config) rcli.Settings {
 }
 
 func writeCheckReport(out io.Writer, g config.Config) error {
-	return runRhumbCommand("check", nil, out, nil, nil, settings(g))
+	return rcli.Check(nil, out, nil, nil, settings(g))
 }
 func writeTargetReport(out io.Writer, g config.Config) error {
-	return runRhumbCommand("targets", nil, out, nil, nil, settings(g))
+	return rcli.Targets(nil, out, nil, nil, settings(g))
 }
 
 func exportAction(in io.Reader, out io.Writer, args []string, flags map[string]string, g config.Config) error {
@@ -31,32 +31,23 @@ func exportAction(in io.Reader, out io.Writer, args []string, flags map[string]s
 			return fmt.Errorf("--%s chooses how a bundle is built; it needs --bundle", name)
 		}
 	}
-	return runRhumbCommand("export", in, out, args, flags, settings(g))
+	return rcli.Export(in, out, args, flags, settings(g))
 }
 
 func secretAction(in io.Reader, out io.Writer, args []string, flags map[string]string, g config.Config) error {
-	return runRhumbCommand("secret", in, out, args, flags, settings(g))
+	return rcli.Secret(in, out, args, flags, settings(g))
 }
 
 func initAction(in io.Reader, out io.Writer, args []string, flags map[string]string, g config.Config) error {
-	return runRhumbCommand("init", in, out, args, flags, settings(g))
+	return rcli.Init(in, out, args, flags, settings(g))
 }
 
 func reservationsAction(in io.Reader, out io.Writer, args []string, flags map[string]string, g config.Config) error {
-	return runRhumbCommand("reservations", in, out, args, flags, settings(g))
+	return rcli.Reservations(in, out, args, flags, settings(g))
 }
 
 func dnsAction(in io.Reader, out io.Writer, args []string, flags map[string]string, g config.Config) error {
-	return runRhumbCommand("dns", in, out, args, flags, settings(g))
-}
-
-func runRhumbCommand(name string, in io.Reader, out io.Writer, args []string, flags map[string]string, s rcli.Settings) error {
-	for _, command := range rcli.Commands {
-		if command.Name == name {
-			return command.Run(in, out, args, flags, s)
-		}
-	}
-	return fmt.Errorf("unknown rhumb command %q", name)
+	return rcli.DNS(in, out, args, flags, settings(g))
 }
 
 func exists(n int) string {

@@ -87,7 +87,7 @@ func buildSecrets(l InspectData, dir string) secretsModel {
 		return m
 	}
 
-	implied := engine.ImpliedSecrets(l.Inv, l.Manifests, l.Derived)
+	implied := engine.ImpliedSecrets(l.Derived)
 	res, err := secretstore.Sync(dir, implied)
 	if err != nil {
 		m.loadErr = err

@@ -37,23 +37,12 @@ type migrationPlanRow struct {
 	To   string `yaml:"to"`
 }
 
-func migrationRowKey(row migrationRow) string {
-	switch row.kind {
-	case "host-ip", "host-mac", "host-endpoint", "host-target":
-		return row.host + "/" + row.iface + "/" + row.address + "/" + row.network
-	case "network":
-		return row.network
-	case "published":
-		return row.instance + ":" + row.port
-	default:
-		return row.before
-	}
-}
+func migrationRowKey(row migrationRow) string { return row.rowKind().key(row) }
 
 func migrationPlanFromTable(m *migrationTable) migrationPlan {
 	p := migrationPlan{Version: migrationPlanVersion, SourceNode: m.selectedNode, SourceHost: nodeByID(m.l.Inv, m.selectedNode).Host, Scenario: m.scenario}
 	for _, row := range m.rows {
-		if row.kind == "secret" {
+		if row.rowKind().derived {
 			continue
 		}
 		p.Rows = append(p.Rows, migrationPlanRow{Kind: row.kind, Key: migrationRowKey(row), From: row.before, To: row.after})
