@@ -108,8 +108,7 @@ func Stream(ctx context.Context, path string, perm, dirPerm fs.FileMode, write f
 		}
 		return err
 	}
-	_ = atomicfile.SyncDirectory(dir)
-	return nil
+	return atomicfile.Options{Durability: atomicfile.Truth}.Published(dir)
 }
 
 type contextWriter struct {

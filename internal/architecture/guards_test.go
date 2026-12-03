@@ -1,6 +1,7 @@
 package architecture
 
 import (
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/printer"
@@ -160,4 +161,42 @@ func checkUnusedAllowances(t *testing.T, allowed map[string]bool) {
 			t.Errorf("stale allowlist entry %q", key)
 		}
 	}
+}
+
+// TestWritesNameTheirDurability fails on an atomicfile.Options that leaves
+// Durability to its zero value: whether a file can be rebuilt after a crash
+// is a decision each write states.
+func TestWritesNameTheirDurability(t *testing.T) {
+	err := fs.WalkDir(os.DirFS(repoRoot), "internal", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || filepath.Ext(path) != ".go" || strings.HasSuffix(path, "_test.go") || strings.HasPrefix(path, "internal/atomicfile/") {
+			return err
+		}
+		positions := token.NewFileSet()
+		source, err := parser.ParseFile(positions, filepath.Join(repoRoot, path), nil, parser.SkipObjectResolution)
+		if err != nil {
+			return err
+		}
+		ast.Inspect(source, func(node ast.Node) bool {
+			literal, ok := node.(*ast.CompositeLit)
+			if !ok || !isOptionsType(literal.Type) {
+				return true
+			}
+			for _, element := range literal.Elts {
+				if pair, ok := element.(*ast.KeyValueExpr); ok && fmt.Sprint(pair.Key) == "Durability" {
+					return true
+				}
+			}
+			t.Errorf("%s: atomicfile.Options without Durability", positions.Position(literal.Pos()))
+			return true
+		})
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func isOptionsType(expression ast.Expr) bool {
+	selector, ok := expression.(*ast.SelectorExpr)
+	return ok && fmt.Sprint(selector.X) == "atomicfile" && selector.Sel.Name == "Options"
 }

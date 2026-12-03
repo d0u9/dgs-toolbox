@@ -93,7 +93,7 @@ func Cached(ctx context.Context, sources []string, dir string) (string, error) {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return "", err
 	}
-	if err := atomicfile.Write(path, output, atomicfile.Options{Pattern: ".dgs-imagepdf-*.dgs-part"}); err != nil {
+	if err := atomicfile.Write(path, output, atomicfile.Options{Pattern: ".dgs-imagepdf-*.dgs-part", Durability: atomicfile.Cache}); err != nil {
 		return "", err
 	}
 	sum := sha256.Sum256(output)

@@ -190,7 +190,7 @@ func (c *Cache) writeFile() {
 	if os.MkdirAll(filepath.Dir(c.file), 0o755) != nil {
 		return
 	}
-	_ = atomicfile.Write(c.file, data, atomicfile.Options{Pattern: ".items-*.part"})
+	_ = atomicfile.Write(c.file, data, atomicfile.Options{Pattern: ".items-*.part", Durability: atomicfile.Cache})
 }
 
 func clone(items []tree.Item) []tree.Item {

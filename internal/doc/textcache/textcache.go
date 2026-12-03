@@ -73,5 +73,5 @@ func (s Store) Save(digest string, page, count int, text ocr.Page) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	return atomicfile.Write(path, data, atomicfile.Options{Pattern: ".page-*"})
+	return atomicfile.Write(path, data, atomicfile.Options{Pattern: ".page-*", Durability: atomicfile.Cache})
 }

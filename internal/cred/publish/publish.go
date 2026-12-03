@@ -30,7 +30,7 @@ func Create(path string, data []byte, perm, dirPerm fs.FileMode) error {
 		return err
 	}
 	options := atomicfile.Options{
-		Pattern: "." + filepath.Base(path) + ".*.dgs-part", Mode: perm, SyncFile: true,
+		Pattern: "." + filepath.Base(path) + ".*.dgs-part", Mode: perm, Durability: atomicfile.Truth,
 	}
 	return atomicfile.WithStaged(dir, data, options, func(tempPath string) error {
 		back, err := os.ReadFile(tempPath)
@@ -48,8 +48,7 @@ func Create(path string, data []byte, perm, dirPerm fs.FileMode) error {
 			}
 			return err
 		}
-		_ = atomicfile.SyncDirectory(dir)
-		return nil
+		return options.Published(dir)
 	})
 }
 
@@ -61,6 +60,6 @@ func Replace(path string, data []byte, perm fs.FileMode) error {
 		perm = info.Mode().Perm()
 	}
 	return atomicfile.Write(path, data, atomicfile.Options{
-		Pattern: "." + filepath.Base(path) + ".*.dgs-part", Mode: perm, SyncFile: true,
+		Pattern: "." + filepath.Base(path) + ".*.dgs-part", Mode: perm, Durability: atomicfile.Truth,
 	})
 }

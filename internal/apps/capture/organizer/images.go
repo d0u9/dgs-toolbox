@@ -125,7 +125,7 @@ func publishImage(data []byte, destination string) error {
 	if _, err := os.Lstat(destination); err == nil {
 		return nil
 	}
-	return atomicfile.WithStaged("", data, atomicfile.Options{Pattern: "dgs-capture-*.jpg"}, func(staged string) error {
+	return atomicfile.WithStaged("", data, atomicfile.Options{Pattern: "dgs-capture-*.jpg", Durability: atomicfile.Cache}, func(staged string) error {
 		_, err := verifiedcopy.Copy(context.Background(), verifiedcopy.Request{Source: staged, Destination: destination})
 		if errors.Is(err, verifiedcopy.ErrDestinationExists) {
 			return nil

@@ -128,7 +128,7 @@ func CreateNamed(path string, named File, waypoints []Waypoint, routes []Route, 
 	}
 	// A recording cannot be made again, so its bytes and its name are
 	// flushed before CreateNamed reports success.
-	options := atomicfile.Options{Pattern: "." + filepath.Base(path) + ".*.tmp", Mode: 0o644, Umask: true, SyncFile: true}
+	options := atomicfile.Options{Pattern: "." + filepath.Base(path) + ".*.tmp", Mode: 0o644, Umask: true, Durability: atomicfile.Truth}
 	return atomicfile.WithStaged(filepath.Dir(path), b.Bytes(), options, func(staged string) error {
 		err := verifiedcopy.Publish(staged, path, verifiedcopy.RequireExclusive)
 		if errors.Is(err, os.ErrExist) {
@@ -137,7 +137,7 @@ func CreateNamed(path string, named File, waypoints []Waypoint, routes []Route, 
 		if err != nil {
 			return err
 		}
-		return atomicfile.SyncDirectory(filepath.Dir(path))
+		return options.Published(filepath.Dir(path))
 	})
 }
 
@@ -555,7 +555,7 @@ func replaceFile(path string, data []byte) error {
 		return err
 	}
 	return atomicfile.Write(path, data, atomicfile.Options{
-		Pattern: "." + filepath.Base(path) + ".*.tmp", Mode: info.Mode().Perm(),
+		Pattern: "." + filepath.Base(path) + ".*.tmp", Mode: info.Mode().Perm(), Durability: atomicfile.Truth,
 	})
 }
 

@@ -22,7 +22,7 @@ func Update(path string, edit func(staged string) error) error {
 	if err != nil {
 		return err
 	}
-	options := atomicfile.Options{Pattern: "." + filepath.Base(path) + ".*.tmp", Mode: info.Mode().Perm()}
+	options := atomicfile.Options{Pattern: "." + filepath.Base(path) + ".*.tmp", Mode: info.Mode().Perm(), Durability: atomicfile.Truth}
 	return atomicfile.WithStaged(filepath.Dir(path), data, options, func(stagePath string) error {
 		if err := edit(stagePath); err != nil {
 			return err
@@ -34,6 +34,12 @@ func Update(path string, edit func(staged string) error) error {
 		if bytes.Equal(data, updated) {
 			return nil
 		}
-		return atomicfile.Replace(stagePath, path)
+		if err := options.Sync(stagePath); err != nil {
+			return err
+		}
+		if err := atomicfile.Replace(stagePath, path); err != nil {
+			return err
+		}
+		return options.Published(filepath.Dir(path))
 	})
 }

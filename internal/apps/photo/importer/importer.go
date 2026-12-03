@@ -1112,7 +1112,7 @@ func writeState(path string, state *State) error {
 	// A temporary name of its own, so two imports into one Destination never
 	// interleave their writes into one file before either is renamed.
 	temporary, err := atomicfile.Stage(filepath.Dir(path), data, atomicfile.Options{
-		Pattern: "." + filepath.Base(path) + ".*.tmp", SyncFile: true,
+		Pattern: "." + filepath.Base(path) + ".*.tmp", Durability: atomicfile.Truth,
 	})
 	if err != nil {
 		return err

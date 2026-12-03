@@ -101,7 +101,7 @@ func writeDisk(path string, d diskState) error {
 		return nil
 	}
 	// The very bytes go back, so the next step finds what it expects.
-	return atomicfile.Write(target, d.data, atomicfile.Options{Pattern: filepath.Base(target) + ".*.tmp", SyncFile: true})
+	return atomicfile.Write(target, d.data, atomicfile.Options{Pattern: filepath.Base(target) + ".*.tmp", Durability: atomicfile.Truth})
 }
 
 type fileHistory struct{ undo, redo []snapshot }

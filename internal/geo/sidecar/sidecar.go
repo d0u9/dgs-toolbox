@@ -329,5 +329,5 @@ func Save(source string, file File) error {
 	if err != nil {
 		return err
 	}
-	return atomicfile.Write(path, append(data, '\n'), atomicfile.Options{Pattern: filepath.Base(path) + ".*.tmp"})
+	return atomicfile.Write(path, append(data, '\n'), atomicfile.Options{Pattern: filepath.Base(path) + ".*.tmp", Durability: atomicfile.Truth})
 }

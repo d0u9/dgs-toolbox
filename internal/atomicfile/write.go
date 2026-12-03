@@ -22,8 +22,45 @@ type Options struct {
 	// Umask filters Mode through the process umask, as for a file created
 	// directly; otherwise Mode is set exactly.
 	Umask bool
-	// SyncFile flushes the staged bytes before the file is closed.
-	SyncFile bool
+	// Durability is what survives a crash once the write has returned.
+	Durability Durability
+}
+
+// Durability is what a write promises across a crash or power loss.
+type Durability uint8
+
+const (
+	// Cache promises only that a reader sees the old bytes or the new ones.
+	// A crash may lose the write; the reader rebuilds what it caches.
+	Cache Durability = iota
+	// Truth is for a file nothing can rebuild: an original, a sidecar, a
+	// state file. Its bytes are flushed before it is published, and its
+	// directory after, so a returned write survives a power loss.
+	Truth
+)
+
+// Published flushes dir after a file was published in it, for Truth.
+func (o Options) Published(dir string) error {
+	if o.Durability != Truth {
+		return nil
+	}
+	return SyncDirectory(dir)
+}
+
+// Sync flushes a staged file changed after Stage, for Truth.
+func (o Options) Sync(path string) error {
+	if o.Durability != Truth {
+		return nil
+	}
+	file, err := os.OpenFile(path, os.O_RDWR, 0)
+	if err != nil {
+		return err
+	}
+	err = file.Sync()
+	if closeErr := file.Close(); err == nil {
+		err = closeErr
+	}
+	return err
 }
 
 type stagedFile interface {
@@ -75,7 +112,7 @@ func write(file stagedFile, data []byte, options Options) error {
 	if err == nil && options.Mode != 0 && !options.Umask {
 		err = file.Chmod(options.Mode)
 	}
-	if err == nil && options.SyncFile {
+	if err == nil && options.Durability == Truth {
 		err = file.Sync()
 	}
 	if closeErr := file.Close(); err == nil {
@@ -95,10 +132,14 @@ func WithStaged(dir string, data []byte, options Options, use func(string) error
 	return use(name)
 }
 
-// Write stages bytes beside path and then atomically replaces its name.
+// Write stages bytes beside path and then atomically replaces its name, as
+// durably as options say.
 func Write(path string, data []byte, options Options) error {
 	return WithStaged(filepath.Dir(path), data, options, func(staged string) error {
-		return Replace(staged, path)
+		if err := Replace(staged, path); err != nil {
+			return err
+		}
+		return options.Published(filepath.Dir(path))
 	})
 }
 
