@@ -281,6 +281,68 @@ func TestActionAndWorkspaceMayNotShareAFlagName(t *testing.T) {
 	NewRootCommand([]tui.App{app}, func(tui.Launch) error { return nil })
 }
 
+func TestSameNameActionAndWorkspaceRouteByArgumentsAndFlags(t *testing.T) {
+	for _, test := range []struct {
+		name, root string
+		args       []string
+		action     bool
+	}{
+		{name: "workspace"},
+		{name: "workspace flag", args: []string{"--root", "example-root"}, root: "example-root"},
+		{name: "positional argument", args: []string{"file"}, action: true},
+		{name: "action flag with its default value", args: []string{"--force=false"}, action: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var launched tui.Launch
+			var ranAction bool
+			app := tui.App{ID: "example", Name: "Example", NoConfigPart: true,
+				Commands: []tui.Command{{ID: "run", Name: "Run", Flags: []tui.Flag{{Name: "root"}}}},
+				Actions: []tui.Action{{ID: "run", MaxArgs: 1, Flags: []tui.ActionFlag{{Name: "force", Bool: true}},
+					Run: func(io.Reader, io.Writer, []string, map[string]string) error {
+						ranAction = true
+						return nil
+					}}},
+			}
+			command := NewRootCommand([]tui.App{app}, func(launch tui.Launch) error {
+				launched = launch
+				return nil
+			})
+			command.SetArgs(append([]string{"example", "run"}, test.args...))
+			if err := command.Execute(); err != nil {
+				t.Fatal(err)
+			}
+			if ranAction != test.action || (launched.Command != "") == test.action || launched.Flags["root"] != test.root {
+				t.Fatalf("ran action = %t, workspace launch = %#v", ranAction, launched)
+			}
+		})
+	}
+}
+
+func TestActionGroupUsesExplicitConfigurationAndWritesToStdout(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv(config.EnvPath, t.TempDir())
+	app := tui.App{ID: "example", Name: "Example", NoConfigPart: true, Actions: []tui.Action{{
+		ID: "tools", Actions: []tui.Action{{ID: "show",
+			RunWithConfig: func(_ io.Reader, out io.Writer, _ []string, _ map[string]string, global config.Config) error {
+				_, err := io.WriteString(out, global.Dir())
+				return err
+			}}},
+	}}}
+	command := NewRootCommand([]tui.App{app}, func(tui.Launch) error {
+		t.Fatal("a grouped action launched a workspace")
+		return nil
+	})
+	var output bytes.Buffer
+	command.SetOut(&output)
+	command.SetArgs([]string{"example", "tools", "show", "-c", dir})
+	if err := command.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if output.String() != dir {
+		t.Fatalf("grouped action output = %q, want the explicit configuration dir", output.String())
+	}
+}
+
 func TestPhotoImportPreviewAndCleanupFlagsRunWithoutTUI(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv(config.EnvPath, filepath.Join(root, "config"))
