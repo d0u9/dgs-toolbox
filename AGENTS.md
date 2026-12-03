@@ -51,6 +51,9 @@ embedded asset or special case for a named program.**
 - During development, use `go.work` to import local `../rhumb` rather than
   binding development to a released version: a change may require coordinated
   edits in both repositories. Keep those edits within the requested scope.
+- Go functions and methods may occupy at most 80 source lines, including
+  their signature and closing brace. `TestFunctionLength` in
+  `internal/architecture` enforces this limit.
 
 ## Data integrity
 
@@ -98,6 +101,8 @@ embedded asset or special case for a named program.**
   parameters as arguments with documented named defaults, and constructed-input
   tests beside the algorithm. Apps/handlers compose results; browser code only
   computes interaction geometry.
+- `TestImportBoundaries` in `internal/architecture` guards imports of the TUI,
+  configuration and app packages and restricts direct imports of `internal/tui`.
 
 ## Documentation and validation
 
@@ -111,3 +116,19 @@ embedded asset or special case for a named program.**
 - Run checks relevant to the change. Use `go test ./...` for repository-wide Go
   validation; timeline changes also use `make test-timeline` for native,
   WebAssembly and bundled plugin parity. Do not install or deploy just to test.
+
+## Known violations
+
+- Existing direct TUI importers and long functions are recorded in
+  [tui-imports.txt](internal/architecture/tui-imports.txt) and
+  [long-functions.txt](internal/architecture/long-functions.txt).
+  Remove entries as their violations are fixed.
+- Graph, GPX and document pages duplicate server startup and publish serve
+  errors without synchronization.
+- Home-directory expansion and photo extension keys are duplicated.
+- Config loading knows individual part names, and app-to-part links can go
+  unchecked.
+- TUI owns app declarations; CLI and TUI load config separately. Reports skip
+  workspace flags, flags have duplicate declarations and string-encoded
+  values, and action registration is over the function-length limit.
+- Atomic file replacement and creation have multiple owners.
