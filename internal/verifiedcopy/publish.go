@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+
+	"dgs-toolbox/internal/atomicfile"
 )
 
 // Publish gives the verified temporary file its final name without ever
@@ -21,7 +23,7 @@ import (
 // that root in with AllowCheckRename: check-then-rename can overwrite a file
 // another program writes to the same name in between.
 func Publish(temporary, final string) error {
-	return publish(temporary, final, renameExclusive, os.Link)
+	return publish(temporary, final, atomicfile.RenameExclusive, atomicfile.LinkExclusive)
 }
 
 func publish(temporary, final string, rename, link func(string, string) error) error {
@@ -45,7 +47,7 @@ func publish(temporary, final string, rename, link func(string, string) error) e
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	return os.Rename(temporary, final)
+	return atomicfile.Replace(temporary, final)
 }
 
 // LockName is the file AllowCheckRename holds in a root while it is opted in.
@@ -165,7 +167,7 @@ func unsupported(err error) bool {
 
 // ErrNoExclusiveRename says a filesystem can neither refuse an existing name
 // on rename nor hard-link, and the destination was not opted in.
-var ErrNoExclusiveRename = errors.New("exclusive rename is not available on this platform")
+var ErrNoExclusiveRename = atomicfile.ErrNoExclusiveRename
 
 // ErrUnsafePublication says a directory can neither refuse an existing name
 // on rename nor hard-link, so Publish would refuse every file there.
@@ -196,11 +198,11 @@ func CheckPublication(dir string) error {
 	defer os.Remove(from.Name())
 	to := from.Name() + ".published"
 	defer os.Remove(to)
-	err = renameExclusive(from.Name(), to)
+	err = atomicfile.RenameExclusive(from.Name(), to)
 	if err == nil || !unsupported(err) {
 		return err
 	}
-	if err = os.Link(from.Name(), to); err == nil || !unsupported(err) {
+	if err = atomicfile.LinkExclusive(from.Name(), to); err == nil || !unsupported(err) {
 		return err
 	}
 	return fmt.Errorf("%s: %w", dir, ErrUnsafePublication)

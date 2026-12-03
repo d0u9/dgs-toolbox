@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"dgs-toolbox/internal/atomicfile"
 	"dgs-toolbox/internal/geo/clean"
 	"dgs-toolbox/internal/geo/compose"
 	"dgs-toolbox/internal/geo/segment"
@@ -328,17 +329,5 @@ func Save(source string, file File) error {
 	if err != nil {
 		return err
 	}
-	temp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(temp.Name())
-	if _, err := temp.Write(append(data, '\n')); err != nil {
-		temp.Close()
-		return err
-	}
-	if err := temp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(temp.Name(), path)
+	return atomicfile.Write(path, append(data, '\n'), atomicfile.Options{Pattern: filepath.Base(path) + ".*.tmp"})
 }

@@ -14,6 +14,7 @@ import (
 	"sort"
 	"sync"
 
+	"dgs-toolbox/internal/atomicfile"
 	"dgs-toolbox/internal/doc/tree"
 )
 
@@ -189,19 +190,7 @@ func (c *Cache) writeFile() {
 	if os.MkdirAll(filepath.Dir(c.file), 0o755) != nil {
 		return
 	}
-	temp, err := os.CreateTemp(filepath.Dir(c.file), ".items-*.part")
-	if err != nil {
-		return
-	}
-	defer os.Remove(temp.Name())
-	if _, err := temp.Write(data); err != nil {
-		temp.Close()
-		return
-	}
-	if temp.Close() != nil {
-		return
-	}
-	os.Rename(temp.Name(), c.file)
+	_ = atomicfile.Write(c.file, data, atomicfile.Options{Pattern: ".items-*.part"})
 }
 
 func clone(items []tree.Item) []tree.Item {

@@ -1,6 +1,6 @@
 //go:build darwin
 
-package verifiedcopy
+package atomicfile
 
 import (
 	"os"
@@ -8,7 +8,8 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func renameExclusive(from, to string) error {
+// RenameExclusive moves a file without replacing an existing destination.
+func RenameExclusive(from, to string) error {
 	if err := unix.RenamexNp(from, to, unix.RENAME_EXCL); err != nil {
 		return &os.LinkError{Op: "renamex_np", Old: from, New: to, Err: err}
 	}

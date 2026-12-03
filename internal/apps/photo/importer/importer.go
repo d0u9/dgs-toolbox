@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"dgs-toolbox/internal/atomicfile"
 	"dgs-toolbox/internal/verifiedcopy"
 )
 
@@ -1110,27 +1111,20 @@ func writeState(path string, state *State) error {
 	}
 	// A temporary name of its own, so two imports into one Destination never
 	// interleave their writes into one file before either is renamed.
-	file, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*.tmp")
+	temporary, err := atomicfile.Stage(filepath.Dir(path), data, atomicfile.Options{
+		Pattern: "." + filepath.Base(path) + ".*.tmp", SyncFile: true,
+	})
 	if err != nil {
 		return err
 	}
-	temporary := file.Name()
-	if _, err = file.Write(data); err == nil {
-		err = file.Sync()
-	}
-	if closeErr := file.Close(); err == nil {
-		err = closeErr
-	}
-	if err == nil {
-		if before == nil {
-			err = verifiedcopy.Publish(temporary, path)
-		} else if current, statErr := os.Lstat(path); statErr != nil {
-			err = statErr
-		} else if !verifiedcopy.SameVersion(before, current) {
-			err = errors.New("state file changed before replacement")
-		} else {
-			err = os.Rename(temporary, path)
-		}
+	if before == nil {
+		err = verifiedcopy.Publish(temporary, path)
+	} else if current, statErr := os.Lstat(path); statErr != nil {
+		err = statErr
+	} else if !verifiedcopy.SameVersion(before, current) {
+		err = errors.New("state file changed before replacement")
+	} else {
+		err = atomicfile.Replace(temporary, path)
 	}
 	if err != nil {
 		_ = os.Remove(temporary)

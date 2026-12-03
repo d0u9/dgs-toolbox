@@ -8,6 +8,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+
+	"dgs-toolbox/internal/atomicfile"
 	"strings"
 )
 
@@ -91,20 +93,7 @@ func Cached(ctx context.Context, sources []string, dir string) (string, error) {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return "", err
 	}
-	f, err := os.CreateTemp(dir, ".dgs-imagepdf-*.dgs-part")
-	if err != nil {
-		return "", err
-	}
-	defer os.Remove(f.Name())
-	_, err = f.Write(output)
-	closeErr := f.Close()
-	if err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return "", err
-	}
-	if err := os.Rename(f.Name(), path); err != nil {
+	if err := atomicfile.Write(path, output, atomicfile.Options{Pattern: ".dgs-imagepdf-*.dgs-part"}); err != nil {
 		return "", err
 	}
 	sum := sha256.Sum256(output)

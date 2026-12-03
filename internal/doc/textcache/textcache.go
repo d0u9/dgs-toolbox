@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strconv"
 
+	"dgs-toolbox/internal/atomicfile"
 	"dgs-toolbox/internal/doc/ocr"
 )
 
@@ -72,17 +73,5 @@ func (s Store) Save(digest string, page, count int, text ocr.Page) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	temp, err := os.CreateTemp(filepath.Dir(path), ".page-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(temp.Name())
-	if _, err := temp.Write(data); err != nil {
-		temp.Close()
-		return err
-	}
-	if err := temp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(temp.Name(), path)
+	return atomicfile.Write(path, data, atomicfile.Options{Pattern: ".page-*"})
 }

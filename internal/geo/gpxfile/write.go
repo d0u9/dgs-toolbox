@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"dgs-toolbox/internal/atomicfile"
 	"dgs-toolbox/internal/geo"
 )
 
@@ -549,23 +550,9 @@ func replaceFile(path string, data []byte) error {
 	if err != nil {
 		return err
 	}
-	temp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*.tmp")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(temp.Name())
-	if _, err := temp.Write(data); err != nil {
-		temp.Close()
-		return err
-	}
-	if err := temp.Chmod(info.Mode().Perm()); err != nil {
-		temp.Close()
-		return err
-	}
-	if err := temp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(temp.Name(), path)
+	return atomicfile.Write(path, data, atomicfile.Options{
+		Pattern: "." + filepath.Base(path) + ".*.tmp", Mode: info.Mode().Perm(), ModeAt: atomicfile.AfterWrite,
+	})
 }
 
 // Part names the three kinds of element a file holds one after another.

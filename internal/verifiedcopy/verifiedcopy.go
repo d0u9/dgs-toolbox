@@ -24,7 +24,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
+
+	"dgs-toolbox/internal/atomicfile"
 )
 
 // PartSuffix ends the name an unpublished copy has while it is being written and
@@ -341,15 +342,7 @@ var syncDirectory = SyncDirectory
 // what the two ignored errors are — and this is the edge of what the user-space
 // API can promise either way.
 func SyncDirectory(path string) error {
-	directory, err := os.Open(path)
-	if err != nil {
-		return err
-	}
-	defer directory.Close()
-	if err := directory.Sync(); err != nil && !errors.Is(err, syscall.EINVAL) && !errors.Is(err, syscall.ENOTSUP) {
-		return err
-	}
-	return nil
+	return atomicfile.SyncDirectory(path)
 }
 
 func waitFor(ctx context.Context, wait func(context.Context) error) error {

@@ -12,6 +12,7 @@ import (
 	"text/template"
 	"time"
 
+	"dgs-toolbox/internal/atomicfile"
 	"dgs-toolbox/internal/imaging"
 	"dgs-toolbox/internal/timeline"
 	"dgs-toolbox/internal/verifiedcopy"
@@ -124,23 +125,13 @@ func publishImage(data []byte, destination string) error {
 	if _, err := os.Lstat(destination); err == nil {
 		return nil
 	}
-	staged, err := os.CreateTemp("", "dgs-capture-*.jpg")
-	if err != nil {
+	return atomicfile.WithStaged("", data, atomicfile.Options{Pattern: "dgs-capture-*.jpg"}, func(staged string) error {
+		_, err := verifiedcopy.Copy(context.Background(), verifiedcopy.Request{Source: staged, Destination: destination})
+		if errors.Is(err, verifiedcopy.ErrDestinationExists) {
+			return nil
+		}
 		return err
-	}
-	defer os.Remove(staged.Name())
-	if _, err := staged.Write(data); err != nil {
-		staged.Close()
-		return err
-	}
-	if err := staged.Close(); err != nil {
-		return err
-	}
-	_, err = verifiedcopy.Copy(context.Background(), verifiedcopy.Request{Source: staged.Name(), Destination: destination})
-	if errors.Is(err, verifiedcopy.ErrDestinationExists) {
-		return nil
-	}
-	return err
+	})
 }
 
 // dailyImages is where each of the Capture's pictures will go. The names come

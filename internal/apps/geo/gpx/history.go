@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"sync"
 
+	"dgs-toolbox/internal/atomicfile"
 	"dgs-toolbox/internal/geo/gpxfile"
 	"dgs-toolbox/internal/geo/sidecar"
 )
@@ -100,23 +101,7 @@ func writeDisk(path string, d diskState) error {
 		return nil
 	}
 	// The very bytes go back, so the next step finds what it expects.
-	temp, err := os.CreateTemp(filepath.Dir(target), filepath.Base(target)+".*.tmp")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(temp.Name())
-	if _, err := temp.Write(d.data); err != nil {
-		temp.Close()
-		return err
-	}
-	if err := temp.Sync(); err != nil {
-		temp.Close()
-		return err
-	}
-	if err := temp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(temp.Name(), target)
+	return atomicfile.Write(target, d.data, atomicfile.Options{Pattern: filepath.Base(target) + ".*.tmp", SyncFile: true})
 }
 
 type fileHistory struct{ undo, redo []snapshot }

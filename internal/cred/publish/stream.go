@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"dgs-toolbox/internal/atomicfile"
 	"dgs-toolbox/internal/verifiedcopy"
 )
 
@@ -107,10 +108,7 @@ func Stream(ctx context.Context, path string, perm, dirPerm fs.FileMode, write f
 		}
 		return err
 	}
-	if handle, err := os.Open(dir); err == nil {
-		handle.Sync()
-		handle.Close()
-	}
+	_ = atomicfile.SyncDirectory(dir)
 	return nil
 }
 
