@@ -2,6 +2,7 @@ package organizer
 
 import (
 	"bytes"
+	"errors"
 	"image"
 	"image/jpeg"
 	"image/png"
@@ -11,6 +12,7 @@ import (
 	"testing"
 
 	"dgs-toolbox/internal/apps/capture/indexschema"
+	"dgs-toolbox/internal/timeline"
 )
 
 // photoCapture is beenHere with pictures in a real directory, since this
@@ -246,5 +248,30 @@ func TestTimelineArchiveMovesTheYearsPictures(t *testing.T) {
 	}
 	if _, err := os.Stat(kept); err != nil {
 		t.Fatalf("a picture of the current year moved: %v", err)
+	}
+}
+
+func TestMoveImagesRefusesExistingDestination(t *testing.T) {
+	vault := t.TempDir()
+	ctx := Context{Settings: Settings{ObsidianVault: vault, ImageFolder: "assets/{{.Note}}"}}
+	source := filepath.Join(vault, "assets", "running", "picture.jpg")
+	destination := filepath.Join(vault, "archive", "assets", "2025", "picture.jpg")
+	pictures := map[string]string{source: "running picture", destination: "archived picture"}
+	for name, data := range pictures {
+		if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(name, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	year := timeline.Year{Year: "2025", Text: "- ![[picture.jpg]]"}
+	if err := moveImages(ctx, year, "running.md", "archive/2025.md"); !errors.Is(err, os.ErrExist) {
+		t.Errorf("move error = %v, want destination collision", err)
+	}
+	for name, want := range pictures {
+		if got, err := os.ReadFile(name); err != nil || string(got) != want {
+			t.Errorf("picture %s = %q, %v; want %q", filepath.Base(name), got, err, want)
+		}
 	}
 }

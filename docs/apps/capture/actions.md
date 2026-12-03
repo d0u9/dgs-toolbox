@@ -101,10 +101,11 @@ Puts the Capture under its day on the timeline's running note.
   entries embed pictures by filename. Every picture the moved entries embed by
   filename is moved, pasted ones too; its folder is the image folder template's
   for the day in its name, or for the first of the year when the name has
-  none. One already at its destination is kept: nothing is overwritten. The
-  Obsidian plugin keeps pictures beside the file that shows them by the same
-  rule when it archives or tidies a timeline ([plugins](../plugins/index.md));
-  both find the pictures with `internal/timeline`'s `Pictures`.
+  none. If an image with the same name already exists at the destination, the
+  Action fails and leaves both images in place. The Obsidian plugin uses the same
+  folder layout when it archives or tidies a timeline
+  ([plugins](../plugins/index.md)). Both find the pictures with
+  `internal/timeline`'s `Pictures`.
 
 Needs `createdAt`; `content` too when the timeline sets `contentRequired`,
 and is optional otherwise. Shaped by the template the timeline names, else

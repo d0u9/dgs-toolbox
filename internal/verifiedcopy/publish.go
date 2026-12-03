@@ -30,8 +30,12 @@ const RequireExclusive PublishPolicy = 1
 // that root in with AllowCheckRename: check-then-rename can overwrite a file
 // another program writes to the same name in between.
 func Publish(temporary, final string, policy ...PublishPolicy) error {
-	return publish(temporary, final, atomicfile.RenameExclusive, atomicfile.LinkExclusive, policy...)
+	return publish(temporary, final, RenameExclusive, atomicfile.LinkExclusive, policy...)
 }
+
+// RenameExclusive moves a file within its filesystem and refuses an existing
+// destination. A filesystem without exclusive rename support returns an error.
+func RenameExclusive(from, to string) error { return atomicfile.RenameExclusive(from, to) }
 
 func publish(temporary, final string, rename, link func(string, string) error, policy ...PublishPolicy) error {
 	err := rename(temporary, final)
@@ -205,7 +209,7 @@ func CheckPublication(dir string) error {
 	defer os.Remove(from.Name())
 	to := from.Name() + ".published"
 	defer os.Remove(to)
-	err = atomicfile.RenameExclusive(from.Name(), to)
+	err = RenameExclusive(from.Name(), to)
 	if err == nil || !unsupported(err) {
 		return err
 	}
