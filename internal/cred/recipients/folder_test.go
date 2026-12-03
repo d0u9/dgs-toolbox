@@ -119,7 +119,7 @@ func TestParsePublicKey(t *testing.T) {
 		"rsa 1024":            {text: rsaKey(t, 1024), refused: "shorter than 2048"},
 		"empty":               {text: " ", refused: "empty"},
 		"garbage":             {text: "hello", refused: "not an age or SSH public key"},
-		"bad age checksum":    {text: x25519[:len(x25519)-1] + "q", refused: "malformed"},
+		"bad age checksum":    {text: x25519[:len(x25519)-1] + otherLast(x25519), refused: "malformed"},
 		"plugin":              {text: "age1yubikey1qwt50d05nh5vutpdzmlg5wn80xq5negm4uj9ghv0snvdd3yysf5yw3rhl3t", refused: "plugin recipients (age1yubikey1…)"},
 		"post-quantum":        {text: "age1pq1qqqq", refused: "post-quantum"},
 		"options":             {text: `no-pty ` + ed, refused: "options"},
@@ -329,4 +329,13 @@ func TestExampleFolderLoads(t *testing.T) {
 	if len(folder.Hosts) == 0 || len(folder.Groups) == 0 {
 		t.Errorf("example has no hosts or groups: %+v", folder)
 	}
+}
+
+// otherLast is a bech32 character that is not key's last, so changing the
+// last character always breaks the checksum.
+func otherLast(key string) string {
+	if key[len(key)-1] == 'q' {
+		return "p"
+	}
+	return "q"
 }
