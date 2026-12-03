@@ -14,7 +14,7 @@ func TestResolvePathExpandsHome(t *testing.T) {
 	for input, want := range map[string]string{
 		"~":              home + separator,
 		"~/album":        home + separator + "album",
-		`~\album`:        home + separator + "album",
+		`~\album`:        filepath.Join(base, `~\album`),
 		`~/\album`:       home + separator + "album",
 		"~/old/../album": home + separator + "old/../album",
 		"~alice/album":   filepath.Join(base, "~alice", "album"),

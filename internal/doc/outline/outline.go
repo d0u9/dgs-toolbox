@@ -21,6 +21,7 @@ import (
 	"dgs-toolbox/internal/doc/snapshot"
 	"dgs-toolbox/internal/doc/tree"
 	"dgs-toolbox/internal/doc/view"
+	"dgs-toolbox/internal/homepath"
 
 	"gopkg.in/yaml.v3"
 )
@@ -117,13 +118,7 @@ func (o Outline) Validate() error {
 
 // Expand is folder with a leading ~ made home.
 func Expand(folder, home string) string {
-	if folder == "~" {
-		return home
-	}
-	if strings.HasPrefix(folder, "~/") {
-		return filepath.Join(home, folder[2:])
-	}
-	return folder
+	return homepath.Expand(folder, home)
 }
 
 // onDisk is an Outline file: rules by name, or, written before rules were

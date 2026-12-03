@@ -21,6 +21,7 @@ import (
 	"dgs-toolbox/internal/cred/publish"
 	"dgs-toolbox/internal/cred/sshagent"
 	"dgs-toolbox/internal/cred/sshconfig"
+	"dgs-toolbox/internal/homepath"
 )
 
 // ID names an Action.
@@ -81,13 +82,7 @@ type Env struct {
 
 // Expand resolves a leading ~ against the home directory.
 func (e Env) Expand(p string) string {
-	if p == "~" {
-		return e.Home
-	}
-	if strings.HasPrefix(p, "~/") {
-		return filepath.Join(e.Home, p[2:])
-	}
-	return p
+	return homepath.Expand(p, e.Home)
 }
 
 func (e Env) sshDir() string { return filepath.Join(e.Home, ".ssh") }

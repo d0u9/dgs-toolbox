@@ -13,6 +13,7 @@ import (
 
 	"dgs-toolbox/internal/apps/capture/indexschema"
 	"dgs-toolbox/internal/apps/capture/organizer"
+	"dgs-toolbox/internal/homepath"
 	"dgs-toolbox/internal/tui"
 	"dgs-toolbox/internal/tui/datafield"
 	"dgs-toolbox/internal/tui/divider"
@@ -1495,17 +1496,7 @@ func displayPath(path string) string {
 }
 
 func expandHome(path string) string {
-	if path != "~" && !strings.HasPrefix(path, "~/") {
-		return path
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return path
-	}
-	if path == "~" {
-		return home
-	}
-	return filepath.Join(home, strings.TrimPrefix(path, "~/"))
+	return homepath.User(path)
 }
 
 func fitHeight(content string, height, width int) string {

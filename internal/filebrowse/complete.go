@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"dgs-toolbox/internal/homepath"
 	"unicode/utf8"
 )
 
@@ -44,12 +46,12 @@ func Complete(path, base string) ([]string, string, error) {
 // ResolvePath expands ~ and resolves a relative path against base.
 func ResolvePath(path, base string) (string, error) {
 	trailing := strings.HasSuffix(path, string(os.PathSeparator)) || path == ""
-	if path == "~" || strings.HasPrefix(path, "~/") || strings.HasPrefix(path, `~\`) {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", err
-		}
-		path = home + string(os.PathSeparator) + strings.TrimLeft(path[1:], `/\`)
+	home, err := os.UserHomeDir()
+	path, expandedHome := homepath.ExpandWith(path, home, func(home, suffix string) string {
+		return home + string(os.PathSeparator) + strings.TrimLeft(suffix, `/\`)
+	})
+	if expandedHome && err != nil {
+		return "", err
 	}
 	if !filepath.IsAbs(path) {
 		path = filepath.Join(base, path)

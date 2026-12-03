@@ -10,7 +10,7 @@ import (
 func TestIncludePathExpansion(t *testing.T) {
 	home := t.TempDir()
 	for input, want := range map[string]string{
-		"~":               "~",
+		"~":               home,
 		"~/config":        filepath.Join(home, "config"),
 		"~alice/config":   filepath.Join("~alice", "config"),
 		"draft/../config": "config",

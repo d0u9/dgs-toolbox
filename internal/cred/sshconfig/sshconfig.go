@@ -13,6 +13,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"dgs-toolbox/internal/homepath"
 )
 
 // IncludePattern is what ~/.ssh/config includes to read one file per host.
@@ -154,10 +156,7 @@ func Includes(path, pattern, home string) (bool, error) {
 }
 
 func expand(path, home string) string {
-	if strings.HasPrefix(path, "~/") {
-		return filepath.Join(home, path[2:])
-	}
-	return filepath.Clean(path)
+	return filepath.Clean(homepath.Expand(path, home))
 }
 
 // WithInclude returns config with an Include of pattern as its first line. It

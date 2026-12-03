@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"dgs-toolbox/internal/homepath"
 	"time"
 )
 
@@ -152,11 +154,9 @@ func ExpandPath(path string, lookup func(string) (string, bool), home string) (s
 	if path == "" {
 		return "", errors.New("path is empty")
 	}
-	if path == "~" || strings.HasPrefix(path, "~/") {
-		if home == "" {
-			return "", errors.New("no home directory to expand ~")
-		}
-		path = home + path[1:]
+	path, expandedHome := homepath.ExpandWith(path, home, homepath.KeepSuffix)
+	if expandedHome && home == "" {
+		return "", errors.New("no home directory to expand ~")
 	}
 	var out strings.Builder
 	for i := 0; i < len(path); i++ {

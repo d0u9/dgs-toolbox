@@ -18,6 +18,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"dgs-toolbox/internal/homepath"
 	"dgs-toolbox/internal/tui/clipboard"
 	tuiconfirm "dgs-toolbox/internal/tui/confirm"
 	"dgs-toolbox/internal/tui/fileexplorer"
@@ -788,10 +789,10 @@ func exportDestination(dest, name string) string {
 }
 
 func expandHome(path string) string {
-	if path == "~" || strings.HasPrefix(path, "~/") {
-		if home, err := os.UserHomeDir(); err == nil {
-			return filepath.Join(home, strings.TrimPrefix(path, "~"))
-		}
+	if home, err := os.UserHomeDir(); err == nil {
+		path, _ = homepath.ExpandWith(path, home, func(home, suffix string) string {
+			return filepath.Join(home, suffix)
+		})
 	}
 	return path
 }

@@ -16,6 +16,7 @@ import (
 	"dgs-toolbox/internal/cred/vault"
 	"dgs-toolbox/internal/desktop"
 	"dgs-toolbox/internal/gitrepo"
+	"dgs-toolbox/internal/homepath"
 	"dgs-toolbox/internal/tui"
 	"dgs-toolbox/internal/tui/clipboard"
 	"dgs-toolbox/internal/tui/datafield"
@@ -991,10 +992,8 @@ func (m vaultModel) summary() string {
 }
 
 func expandTilde(p string) string {
-	if p == "~" || strings.HasPrefix(p, "~/") {
-		if home := homeDir(); home != "" {
-			return home + p[1:]
-		}
+	if home := homeDir(); home != "" {
+		p, _ = homepath.ExpandWith(p, home, homepath.KeepSuffix)
 	}
 	return p
 }

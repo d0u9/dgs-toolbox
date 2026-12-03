@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strings"
 	"unicode"
+
+	"dgs-toolbox/internal/homepath"
 )
 
 func (t Model) inputBase() string {
@@ -27,17 +29,7 @@ func (t Model) resolveInput(value string) string {
 }
 
 func expandInputHome(path string) string {
-	if path != "~" && !strings.HasPrefix(path, "~/") {
-		return path
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return path
-	}
-	if path == "~" {
-		return home
-	}
-	return filepath.Join(home, strings.TrimPrefix(path, "~/"))
+	return homepath.User(path)
 }
 
 // completePath answers Tab and Shift+Tab. With no candidate grid open, a

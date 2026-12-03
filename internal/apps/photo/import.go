@@ -20,6 +20,7 @@ import (
 	"dgs-toolbox/internal/apps/photo/postprocess"
 	"dgs-toolbox/internal/apps/photo/skipdirs"
 	"dgs-toolbox/internal/config"
+	"dgs-toolbox/internal/homepath"
 	"dgs-toolbox/internal/tui"
 	"dgs-toolbox/internal/tui/confirm"
 	"dgs-toolbox/internal/tui/contextmenu"
@@ -1937,17 +1938,7 @@ func pickerStart(path string) string {
 }
 
 func expandHome(path string) string {
-	if path != "~" && !strings.HasPrefix(path, "~/") {
-		return path
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return path
-	}
-	if path == "~" {
-		return home
-	}
-	return filepath.Join(home, strings.TrimPrefix(path, "~/"))
+	return homepath.User(path)
 }
 
 func displayPath(path string) string {

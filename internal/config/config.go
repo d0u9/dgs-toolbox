@@ -13,6 +13,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"dgs-toolbox/internal/homepath"
 )
 
 // EnvPath names the configuration directory, as --config does.
@@ -518,15 +520,10 @@ func validateTiles(tiles []GeoGPXTile) error {
 func (c Config) GeoGPXRoot() string {
 	home, _ := os.UserHomeDir()
 	root := c.Geo.GPX.Root
-	switch {
-	case root == "":
+	if root == "" {
 		return home
-	case root == "~":
-		return home
-	case strings.HasPrefix(root, "~/"):
-		return filepath.Join(home, root[2:])
 	}
-	return root
+	return homepath.Expand(root, home)
 }
 
 func (c Config) PhotoImportPaths() (source string, destinations []string) {
