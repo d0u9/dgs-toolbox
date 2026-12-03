@@ -2,6 +2,7 @@ package conf
 
 import (
 	"bytes"
+	"dgs-toolbox/internal/atomicfile"
 	"fmt"
 	"io"
 	"os"
@@ -12,7 +13,6 @@ import (
 	"github.com/d0u9/rhumb/engine"
 	"github.com/d0u9/rhumb/migrate"
 
-	"dgs-toolbox/internal/cred/publish"
 	"dgs-toolbox/internal/tui"
 	"dgs-toolbox/internal/tui/clipboard"
 	"dgs-toolbox/internal/tui/fieldset"
@@ -716,7 +716,7 @@ func (m *migrationTable) save(path string) {
 	if path == "" {
 		return
 	}
-	if err := publish.Create(path, m.report, 0o600, 0o700); err != nil {
+	if err := atomicfile.Create(path, m.report, 0o700, atomicfile.Options{Mode: 0o600, Durability: atomicfile.Truth}); err != nil {
 		m.notice = fmt.Sprintf("saving report: %v", err)
 		return
 	}

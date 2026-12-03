@@ -5,6 +5,7 @@ package record
 
 import (
 	"bytes"
+	"dgs-toolbox/internal/atomicfile"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,8 +16,6 @@ import (
 	"sort"
 	"strings"
 	"time"
-
-	"dgs-toolbox/internal/cred/publish"
 )
 
 // Suffix is appended to the age file's name.
@@ -90,8 +89,8 @@ func Create(path string, r Record) error {
 	if err != nil {
 		return err
 	}
-	if err := publish.Create(path, append(data, '\n'), 0o644, 0o755); err != nil {
-		if errors.Is(err, publish.ErrExists) {
+	if err := atomicfile.Create(path, append(data, '\n'), 0o755, atomicfile.Options{Mode: 0o644, Durability: atomicfile.Truth}); err != nil {
+		if errors.Is(err, fs.ErrExist) {
 			return fmt.Errorf("record %s already exists", path)
 		}
 		return err
@@ -107,7 +106,7 @@ func Replace(path string, r Record) error {
 	if err != nil {
 		return err
 	}
-	return publish.Replace(path, append(data, '\n'), 0o644)
+	return atomicfile.Write(path, append(data, '\n'), atomicfile.Options{Mode: atomicfile.ModeOf(path, 0o644), Durability: atomicfile.Truth})
 }
 
 // Usage is which files in a vault were encrypted to a key, by their records.

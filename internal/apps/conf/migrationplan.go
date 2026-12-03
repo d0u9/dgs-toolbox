@@ -3,14 +3,13 @@ package conf
 import (
 	"bytes"
 	"crypto/sha256"
+	"dgs-toolbox/internal/atomicfile"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
-
-	"dgs-toolbox/internal/cred/publish"
 
 	"gopkg.in/yaml.v3"
 
@@ -152,7 +151,7 @@ func writeMigrationPlan(path string, p migrationPlan, known *[32]byte) ([32]byte
 		return digest, err
 	}
 	if known == nil {
-		err = publish.Create(path, data, 0o600, 0o700)
+		err = atomicfile.Create(path, data, 0o700, atomicfile.Options{Mode: 0o600, Durability: atomicfile.Truth})
 	} else {
 		_, current, readErr := readMigrationPlan(path)
 		if readErr != nil {
@@ -161,7 +160,7 @@ func writeMigrationPlan(path string, p migrationPlan, known *[32]byte) ([32]byte
 		if current != *known {
 			return digest, fmt.Errorf("migration plan changed on disk; reopen it before saving")
 		}
-		err = publish.Replace(path, data, 0o600)
+		err = atomicfile.Write(path, data, atomicfile.Options{Mode: atomicfile.ModeOf(path, 0o600), Durability: atomicfile.Truth})
 	}
 	if err != nil {
 		return digest, err

@@ -1,14 +1,13 @@
 package recipients
 
 import (
+	"dgs-toolbox/internal/atomicfile"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
-
-	"dgs-toolbox/internal/cred/publish"
 )
 
 // CheckHostName reports why name cannot be a host name, or nil.
@@ -172,7 +171,8 @@ func writeJSON(dir, name string, value any) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	return publish.Replace(filepath.Join(dir, name+FileSuffix), data, 0o644)
+	path := filepath.Join(dir, name+FileSuffix)
+	return atomicfile.Write(path, data, atomicfile.Options{Mode: atomicfile.ModeOf(path, 0o644), Durability: atomicfile.Truth})
 }
 
 // RemoveFromGroups takes a host out of every group naming it, ignoring case. It

@@ -4,6 +4,7 @@
 package keygen
 
 import (
+	"dgs-toolbox/internal/atomicfile"
 	"errors"
 	"fmt"
 	"io"
@@ -15,7 +16,6 @@ import (
 	"filippo.io/age"
 
 	"dgs-toolbox/internal/cred/identities"
-	"dgs-toolbox/internal/cred/publish"
 )
 
 // Written is an identity file that now exists.
@@ -64,7 +64,7 @@ func write(dir, name string, content []byte) (Written, error) {
 		return Written{}, err
 	}
 	path := filepath.Join(dir, name)
-	if err := publish.Create(path, content, 0o600, 0o700); err != nil {
+	if err := atomicfile.Create(path, content, 0o700, atomicfile.Options{Mode: 0o600, Durability: atomicfile.Truth}); err != nil {
 		return Written{}, err
 	}
 	return Written{Path: path, PublicKeys: found}, nil

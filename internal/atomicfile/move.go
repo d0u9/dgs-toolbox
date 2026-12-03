@@ -35,6 +35,13 @@ func MoveExclusive(from, to string) error {
 
 // moveExclusive is MoveExclusive with its two operations given, for tests.
 func moveExclusive(from, to string, rename, link func(from, to string) error) error {
+	// On a filesystem that ignores case, a new name differing only in case
+	// is the file itself; renaming it to that name is the whole move.
+	if fromInfo, err := os.Lstat(from); err == nil {
+		if toInfo, err := os.Lstat(to); err == nil && os.SameFile(fromInfo, toInfo) {
+			return os.Rename(from, to)
+		}
+	}
 	err := rename(from, to)
 	if err == nil || errors.Is(err, os.ErrExist) || !Unsupported(err) {
 		return err

@@ -1,3 +1,5 @@
+// Package publish writes a large file that must not already exist, streamed
+// through a synced temporary file and read back before it is named.
 package publish
 
 import (
@@ -24,7 +26,7 @@ func Stream(ctx context.Context, path string, perm, dirPerm fs.FileMode, write f
 		return err
 	}
 	if _, err := os.Lstat(path); err == nil {
-		return fmt.Errorf("%s %w", path, ErrExists)
+		return fmt.Errorf("%s: %w", path, fs.ErrExist)
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -104,7 +106,7 @@ func Stream(ctx context.Context, path string, perm, dirPerm fs.FileMode, write f
 	}
 	if err := verifiedcopy.Publish(part, path); err != nil {
 		if errors.Is(err, fs.ErrExist) {
-			return fmt.Errorf("%s %w", path, ErrExists)
+			return fmt.Errorf("%s: %w", path, fs.ErrExist)
 		}
 		return err
 	}

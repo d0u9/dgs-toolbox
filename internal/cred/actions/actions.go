@@ -4,6 +4,7 @@
 package actions
 
 import (
+	"dgs-toolbox/internal/atomicfile"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -18,7 +19,6 @@ import (
 
 	"dgs-toolbox/internal/cred/identities"
 	"dgs-toolbox/internal/cred/opened"
-	"dgs-toolbox/internal/cred/publish"
 	"dgs-toolbox/internal/cred/sshagent"
 	"dgs-toolbox/internal/cred/sshconfig"
 	"dgs-toolbox/internal/homepath"
@@ -123,7 +123,7 @@ type Plan struct {
 func (p Plan) Apply() error {
 	for _, w := range p.Writes {
 		if _, err := os.Lstat(w.Path); err == nil {
-			return fmt.Errorf("%s %w", w.Path, publish.ErrExists)
+			return fmt.Errorf("%s %w", w.Path, fs.ErrExist)
 		}
 	}
 	for _, d := range p.Dirs {
@@ -137,7 +137,7 @@ func (p Plan) Apply() error {
 		}
 	}
 	for _, w := range p.Writes {
-		if err := publish.Create(w.Path, w.Data, w.Perm, w.DirPerm); err != nil {
+		if err := atomicfile.Create(w.Path, w.Data, w.DirPerm, atomicfile.Options{Mode: w.Perm, Durability: atomicfile.Truth}); err != nil {
 			return err
 		}
 	}
@@ -149,7 +149,7 @@ func (p Plan) Apply() error {
 		if err := os.MkdirAll(filepath.Dir(p.IncludeIn), 0o700); err != nil {
 			return err
 		}
-		if err := publish.Replace(p.IncludeIn, sshconfig.WithInclude(current, sshconfig.IncludePattern), 0o600); err != nil {
+		if err := atomicfile.Write(p.IncludeIn, sshconfig.WithInclude(current, sshconfig.IncludePattern), atomicfile.Options{Mode: atomicfile.ModeOf(p.IncludeIn, 0o600), Durability: atomicfile.Truth}); err != nil {
 			return err
 		}
 	}

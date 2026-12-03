@@ -1,14 +1,13 @@
 package organizer
 
 import (
+	"dgs-toolbox/internal/atomicfile"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"time"
-
-	"dgs-toolbox/internal/cred/publish"
 )
 
 // RecordFilename is the organizer's own file inside a Capture directory. It
@@ -184,7 +183,7 @@ func writeRecord(dir string, record Record) error {
 		return fmt.Errorf("encode record: %w", err)
 	}
 	path := filepath.Join(dir, RecordFilename)
-	if err := publish.Replace(path, append(data, '\n'), 0o600); err != nil {
+	if err := atomicfile.Write(path, append(data, '\n'), atomicfile.Options{Mode: atomicfile.ModeOf(path, 0o600), Durability: atomicfile.Truth}); err != nil {
 		return fmt.Errorf("write record: %w", err)
 	}
 	return nil

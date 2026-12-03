@@ -1,6 +1,7 @@
 package organizer
 
 import (
+	"dgs-toolbox/internal/atomicfile"
 	"errors"
 	"fmt"
 	"os"
@@ -9,7 +10,6 @@ import (
 	"sync"
 	"time"
 
-	"dgs-toolbox/internal/cred/publish"
 	"dgs-toolbox/internal/entrytemplate"
 	"dgs-toolbox/internal/timeline"
 )
@@ -306,7 +306,7 @@ func writeNote(path, target, content string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return fmt.Errorf("create the folder of %s: %w", target, err)
 	}
-	if err := publish.Replace(path, []byte(content), 0o644); err != nil {
+	if err := atomicfile.Write(path, []byte(content), atomicfile.Options{Mode: atomicfile.ModeOf(path, 0o644), Durability: atomicfile.Truth}); err != nil {
 		return fmt.Errorf("write %s: %w", target, err)
 	}
 	return nil

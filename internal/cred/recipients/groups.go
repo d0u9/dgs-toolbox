@@ -2,6 +2,7 @@ package recipients
 
 import (
 	"bytes"
+	"dgs-toolbox/internal/atomicfile"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,8 +11,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-
-	"dgs-toolbox/internal/cred/publish"
 )
 
 // GroupDraft retains the original members, including unresolved and repeated
@@ -137,7 +136,7 @@ func CreateGroup(root, name string, hosts []string) (string, error) {
 		return "", err
 	}
 	file := filepath.Join(GroupsDir, name+FileSuffix)
-	err = publish.Create(filepath.Join(root, file), append(data, '\n'), 0o644, 0o755)
+	err = atomicfile.Create(filepath.Join(root, file), append(data, '\n'), 0o755, atomicfile.Options{Mode: 0o644, Durability: atomicfile.Truth})
 	return file, err
 }
 

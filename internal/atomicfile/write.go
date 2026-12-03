@@ -14,7 +14,8 @@ import (
 
 // Options say how a staged file is created.
 type Options struct {
-	// Pattern names the temporary file, as for os.CreateTemp.
+	// Pattern names the temporary file, as for os.CreateTemp. Write and
+	// Create default it to .<name>.*.dgs-part beside the file.
 	Pattern string
 	// Mode is the published file's permissions. Zero keeps the private 0600
 	// os.CreateTemp gives.
@@ -122,7 +123,7 @@ func WithStaged(dir string, data []byte, options Options, use func(string) error
 // Write stages bytes beside path and then atomically replaces its name, as
 // durably as options say.
 func Write(path string, data []byte, options Options) error {
-	return WithStaged(filepath.Dir(path), data, options, func(staged string) error {
+	return WithStaged(filepath.Dir(path), data, options.named(path), func(staged string) error {
 		if err := Replace(staged, path); err != nil {
 			return err
 		}
