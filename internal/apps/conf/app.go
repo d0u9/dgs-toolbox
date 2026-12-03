@@ -131,24 +131,27 @@ func New() dgsapp.App {
 // the workspace's flags, and as conf is a direct app, every action's too.
 var settingFlags = []dgsapp.Flag{
 	{
-		Name:  "root",
-		Usage: "generator root, one subdirectory per service (default: conf.root)",
+		Name:    "root",
+		Usage:   "generator root, one subdirectory per service (default: conf.root)",
+		Actions: true,
 		Apply: func(global *config.Config, value string) error {
 			global.Conf.Root = value
 			return nil
 		},
 	},
 	{
-		Name:  "secrets",
-		Usage: "directory a manifest's secrets file is named relative to (default: conf.secrets)",
+		Name:    "secrets",
+		Usage:   "directory a manifest's secrets file is named relative to (default: conf.secrets)",
+		Actions: true,
 		Apply: func(global *config.Config, value string) error {
 			global.Conf.Secrets = value
 			return nil
 		},
 	},
 	{
-		Name:  "services",
-		Usage: "directory of deploy service definitions (default: conf.services)",
+		Name:    "services",
+		Usage:   "directory of deploy service definitions (default: conf.services)",
+		Actions: true,
 		Apply: func(global *config.Config, value string) error {
 			global.Conf.Services = value
 			return nil

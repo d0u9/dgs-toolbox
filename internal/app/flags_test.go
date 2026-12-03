@@ -50,7 +50,9 @@ func TestAppCheckRefusesFlagsAgainstTheirCommandKind(t *testing.T) {
 		"action that cannot run":                 {ID: "a", Actions: []Action{{ID: "x"}}},
 		"action with two runs":                   {ID: "a", Actions: []Action{{ID: "x", Run: run, RunWithConfig: runWithConfig}}},
 		"group that runs":                        {ID: "a", Actions: []Action{{ID: "g", Run: run, Actions: []Action{{ID: "x", Run: run}}}}},
-		"action repeats a direct workspace flag": {ID: "a", Direct: true, Commands: []Command{{ID: "w", Flags: []Flag{{Name: "root", Apply: apply}}}}, Actions: []Action{{ID: "x", Run: run, Flags: []Flag{{Name: "root"}}}}},
+		"action repeats a direct workspace flag": {ID: "a", Direct: true, Commands: []Command{{ID: "w", Flags: []Flag{{Name: "root", Apply: apply, Actions: true}}}}, Actions: []Action{{ID: "x", Run: run, Flags: []Flag{{Name: "root"}}}}},
+		"shared flag of a picker app":            {ID: "a", Commands: []Command{{ID: "w", Flags: []Flag{{Name: "root", Apply: apply, Actions: true}}}}},
+		"direct app of two commands":             {ID: "a", Direct: true, Commands: []Command{{ID: "w"}, {ID: "v"}}},
 		"report named as a flag":                 {ID: "a", Direct: true, Reports: []Report{{Flag: "root"}}, Commands: []Command{{ID: "w", Flags: []Flag{{Name: "root", Apply: apply}}}}},
 	} {
 		if err := app.Check(); err == nil {

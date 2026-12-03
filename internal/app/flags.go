@@ -48,6 +48,9 @@ type Flag struct {
 	Kind      Kind
 	Default   any
 	Apply     func(global *config.Config, value string) error
+	// Actions makes a direct app's workspace flag a flag of its actions too:
+	// it sets the configuration they read, such as where their data is.
+	Actions bool
 	// Bare is the value a string flag takes when supplied without a value.
 	Bare string
 	// Complete returns read-only shell completion candidates.

@@ -104,9 +104,12 @@ type Runner func(Launch) error
 // Check reports a declaration the CLI cannot run as written: a workspace
 // flag that is not a string with Apply (it sets the configuration), an action
 // flag with Apply (it is handed to the action), a leaf action without exactly
-// one of Run and RunWithConfig, a group that runs or takes flags, and a report
+// one of Run and RunWithConfig, a direct app without exactly one command, a group that runs or takes flags, and a report
 // flag a workspace flag of the same command also names.
 func (a App) Check() error {
+	if a.Direct && len(a.Commands) != 1 {
+		return fmt.Errorf("dgs %s: a direct app has exactly one command", a.ID)
+	}
 	names := map[string]bool{}
 	for _, report := range a.Reports {
 		names[report.Flag] = true
@@ -119,19 +122,22 @@ func (a App) Check() error {
 			if a.Direct && names[flag.Name] {
 				return fmt.Errorf("dgs %s --%s: a report and a workspace flag share the name", a.ID, flag.Name)
 			}
+			if flag.Actions && !a.Direct {
+				return fmt.Errorf("dgs %s %s --%s: only a direct app's workspace flag reaches its actions", a.ID, command.ID, flag.Name)
+			}
 		}
 	}
 	shared := map[string]bool{}
-	if a.Direct && len(a.Commands) == 1 {
+	if a.Direct {
 		for _, flag := range a.Commands[0].Flags {
-			shared[flag.Name] = true
+			shared[flag.Name] = flag.Actions
 		}
 	}
 	return checkActions(a.ID, a.Actions, shared)
 }
 
 // checkActions checks actions under path. shared are a direct app's
-// workspace flags, which already reach every action.
+// workspace flags that reach every action.
 func checkActions(path string, actions []Action, shared map[string]bool) error {
 	for _, action := range actions {
 		where := path + " " + action.ID
@@ -148,8 +154,8 @@ func checkActions(path string, actions []Action, shared map[string]bool) error {
 			return fmt.Errorf("dgs %s: an action has exactly one of Run and RunWithConfig", where)
 		}
 		for _, flag := range action.Flags {
-			if flag.Apply != nil {
-				return fmt.Errorf("dgs %s --%s: an action flag has no Apply", where, flag.Name)
+			if flag.Apply != nil || flag.Actions {
+				return fmt.Errorf("dgs %s --%s: an action flag has no Apply and does not reach other actions", where, flag.Name)
 			}
 			if shared[flag.Name] {
 				return fmt.Errorf("dgs %s --%s: the workspace already gives this flag to every action", where, flag.Name)

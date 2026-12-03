@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"slices"
 
 	dgsapp "dgs-toolbox/internal/app"
 	"github.com/spf13/cobra"
@@ -19,6 +20,23 @@ func addFlags(set *pflag.FlagSet, flags []dgsapp.Flag) registeredFlags {
 		registered.read = append(registered.read, registerFlag(set, flag))
 	}
 	return registered
+}
+
+// splitShared separates the flags a direct app's actions also take.
+func splitShared(flags []dgsapp.Flag) (own, shared []dgsapp.Flag) {
+	for _, flag := range flags {
+		if flag.Actions {
+			shared = append(shared, flag)
+		} else {
+			own = append(own, flag)
+		}
+	}
+	return own, shared
+}
+
+// with is f and g registered together.
+func (f registeredFlags) with(g registeredFlags) registeredFlags {
+	return registeredFlags{options: slices.Concat(f.options, g.options), read: slices.Concat(f.read, g.read)}
 }
 
 func registerFlag(set *pflag.FlagSet, flag dgsapp.Flag) func() any {

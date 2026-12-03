@@ -60,7 +60,7 @@ func NewRootCommand(apps []dgsapp.App, run dgsapp.Runner) *cobra.Command {
 }
 
 func newAppCommand(app dgsapp.App, run dgsapp.Runner, configPath *string) *cobra.Command {
-	if app.Direct && len(app.Commands) == 1 {
+	if app.Direct {
 		leaf := app.Commands[0]
 		command := &cobra.Command{
 			Use:   app.ID,
@@ -72,16 +72,18 @@ func newAppCommand(app dgsapp.App, run dgsapp.Runner, configPath *string) *cobra
 			command.Long = app.Help
 		}
 		chosen := addReports(command, app.Reports)
-		// A direct app's workspace flags set its configuration for every
-		// command under it, its actions too.
-		flags := addFlags(command.PersistentFlags(), leaf.Flags)
+		// The workspace flags marked Actions set the configuration for every
+		// command under the app; the rest are the workspace's alone.
+		own, shared := splitShared(leaf.Flags)
+		sharedFlags := addFlags(command.PersistentFlags(), shared)
+		flags := addFlags(command.Flags(), own).with(sharedFlags)
 		command.RunE = func(cmd *cobra.Command, _ []string) error {
 			if report, ok := chosen(); ok {
 				return runReport(cmd, report, *configPath, app.ID, flags)
 			}
 			return run(dgsapp.Launch{App: app.ID, Command: leaf.ID, ConfigPath: *configPath, Flags: flags.given(cmd)})
 		}
-		addActions(command, app.ID, app.Actions, configPath, nil, flags)
+		addActions(command, app.ID, app.Actions, configPath, nil, sharedFlags)
 		return command
 	}
 	command := &cobra.Command{

@@ -579,3 +579,16 @@ func TestDirectAppWorkspaceFlagsReachActions(t *testing.T) {
 		t.Fatalf("secrets root not scaffolded: %v", err)
 	}
 }
+
+// A workspace flag not marked Actions stays the workspace's: doc's --port
+// sets the page's port, and doc's actions refuse it.
+func TestWorkspaceFlagWithoutActionsStaysOffActions(t *testing.T) {
+	t.Setenv(config.EnvPath, t.TempDir())
+	command := NewRootCommand(apps.All(), func(dgsapp.Launch) error { return nil })
+	command.SetOut(io.Discard)
+	command.SetErr(io.Discard)
+	command.SetArgs([]string{"doc", "verify", "--port", "1"})
+	if err := command.Execute(); err == nil || !strings.Contains(err.Error(), "unknown flag: --port") {
+		t.Fatalf("doc verify --port: %v", err)
+	}
+}
