@@ -3,6 +3,8 @@ package app
 import (
 	"slices"
 	"testing"
+
+	"dgs-toolbox/internal/config"
 )
 
 func TestFlagsSeparateValuesFromWhetherTheyWereGiven(t *testing.T) {
@@ -34,4 +36,21 @@ func TestFlagsRejectAnUndeclaredName(t *testing.T) {
 		}
 	}()
 	NewFlags([]Flag{{Name: "source"}}, nil).String("unregistered")
+}
+
+func TestAppCheckRefusesFlagsAgainstTheirCommandKind(t *testing.T) {
+	apply := func(*config.Config, string) error { return nil }
+	for name, app := range map[string]App{
+		"workspace without Apply": {ID: "a", Commands: []Command{{ID: "w", Flags: []Flag{{Name: "root"}}}}},
+		"bool workspace flag":     {ID: "a", Commands: []Command{{ID: "w", Flags: []Flag{{Name: "on", Kind: KindBool, Apply: apply}}}}},
+		"action with Apply":       {ID: "a", Actions: []Action{{ID: "g", Actions: []Action{{ID: "x", Flags: []Flag{{Name: "dest", Apply: apply}}}}}}},
+	} {
+		if err := app.Check(); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	ok := App{ID: "a", Commands: []Command{{ID: "w", Flags: []Flag{{Name: "root", Apply: apply}}}}, Actions: []Action{{ID: "x", Flags: []Flag{{Name: "dest"}}}}}
+	if err := ok.Check(); err != nil {
+		t.Fatal(err)
+	}
 }

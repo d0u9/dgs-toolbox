@@ -305,7 +305,7 @@ func TestSameNameActionAndWorkspaceRouteByArgumentsAndFlags(t *testing.T) {
 			var launched dgsapp.Launch
 			var ranAction bool
 			app := dgsapp.App{ID: "example", Name: "Example", NoConfigPart: true,
-				Commands: []dgsapp.Command{{ID: "run", Name: "Run", Flags: []dgsapp.Flag{{Name: "root"}}}},
+				Commands: []dgsapp.Command{{ID: "run", Name: "Run", Flags: []dgsapp.Flag{{Name: "root", Apply: func(*config.Config, string) error { return nil }}}}},
 				Actions: []dgsapp.Action{{ID: "run", MaxArgs: 1, Flags: []dgsapp.Flag{{Name: "force", Kind: dgsapp.KindBool}},
 					Run: func(io.Reader, io.Writer, []string, dgsapp.Flags) error {
 						ranAction = true

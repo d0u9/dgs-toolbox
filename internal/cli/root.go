@@ -51,6 +51,9 @@ func NewRootCommand(apps []dgsapp.App, run dgsapp.Runner) *cobra.Command {
 	root.PersistentFlags().StringVarP(&configPath, "config", "c", "", "read configuration from this directory")
 
 	for _, app := range apps {
+		if err := app.Check(); err != nil {
+			panic(err)
+		}
 		root.AddCommand(newAppCommand(app, run, &configPath))
 	}
 	return root

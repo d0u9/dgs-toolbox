@@ -2,6 +2,7 @@
 package app
 
 import (
+	"fmt"
 	"io"
 
 	"dgs-toolbox/internal/config"
@@ -99,3 +100,31 @@ type Launch struct {
 // Runner is injected into the command tree to keep CLI tests independent of a
 // terminal and to make the boundary between Cobra and Bubble Tea explicit.
 type Runner func(Launch) error
+
+// Check reports a flag declared against its kind of command: a workspace flag
+// sets the configuration, so it is a string with Apply; an action flag is
+// handed to the action, so it has no Apply.
+func (a App) Check() error {
+	for _, command := range a.Commands {
+		for _, flag := range command.Flags {
+			if flag.Apply == nil || flag.Kind != KindString {
+				return fmt.Errorf("dgs %s %s --%s: a workspace flag is a string with Apply", a.ID, command.ID, flag.Name)
+			}
+		}
+	}
+	return checkActions(a.ID, a.Actions)
+}
+
+func checkActions(path string, actions []Action) error {
+	for _, action := range actions {
+		for _, flag := range action.Flags {
+			if flag.Apply != nil {
+				return fmt.Errorf("dgs %s %s --%s: an action flag has no Apply", path, action.ID, flag.Name)
+			}
+		}
+		if err := checkActions(path+" "+action.ID, action.Actions); err != nil {
+			return err
+		}
+	}
+	return nil
+}
