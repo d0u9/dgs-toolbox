@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"syscall"
 
 	"dgs-toolbox/internal/atomicfile"
 )
@@ -30,24 +29,17 @@ const RequireExclusive PublishPolicy = 1
 // that root in with AllowCheckRename: check-then-rename can overwrite a file
 // another program writes to the same name in between.
 func Publish(temporary, final string, policy ...PublishPolicy) error {
-	return publish(temporary, final, RenameExclusive, atomicfile.LinkExclusive, policy...)
+	return publish(temporary, final, atomicfile.RenameExclusive, atomicfile.LinkExclusive, policy...)
 }
 
-// RenameExclusive moves a file within its filesystem and refuses an existing
-// destination. A filesystem without exclusive rename support returns an error.
-func RenameExclusive(from, to string) error { return atomicfile.RenameExclusive(from, to) }
-
 func publish(temporary, final string, rename, link func(string, string) error, policy ...PublishPolicy) error {
-	err := rename(temporary, final)
-	if err == nil || errors.Is(err, os.ErrExist) || !unsupported(err) {
-		return err
-	}
-	if err := link(temporary, final); err == nil {
-		// The final name now holds the verified file. A temporary name left
+	err := atomicfile.Mover{Rename: rename, Link: link}.MoveExclusive(temporary, final)
+	if errors.Is(err, atomicfile.ErrSourceLeft) {
+		// The final name holds the verified file. A temporary name left
 		// behind is removed as stale by the next copy of this name.
-		_ = os.Remove(temporary)
 		return nil
-	} else if errors.Is(err, os.ErrExist) || !unsupported(err) {
+	}
+	if !errors.Is(err, ErrNoExclusiveRename) {
 		return err
 	}
 	if slices.Contains(policy, RequireExclusive) || !checkRenameAllowed(final) {
@@ -169,13 +161,6 @@ func checkRenameAllowed(final string) bool {
 // EPERM is among them because FAT and exFAT volumes, and some FUSE and SMB
 // mounts, answer link(2) with it. A real permission failure costs nothing by
 // trying the hard-link fallback; a failure there still refuses publication.
-func unsupported(err error) bool {
-	return errors.Is(err, syscall.ENOTSUP) || errors.Is(err, syscall.EOPNOTSUPP) ||
-		errors.Is(err, syscall.EINVAL) || errors.Is(err, syscall.ENOSYS) ||
-		errors.Is(err, syscall.EPERM) || errors.Is(err, syscall.EXDEV) ||
-		errors.Is(err, ErrNoExclusiveRename)
-}
-
 // ErrNoExclusiveRename says a filesystem can neither refuse an existing name
 // on rename nor hard-link, and the destination was not opted in.
 var ErrNoExclusiveRename = atomicfile.ErrNoExclusiveRename
@@ -209,11 +194,11 @@ func CheckPublication(dir string) error {
 	defer os.Remove(from.Name())
 	to := from.Name() + ".published"
 	defer os.Remove(to)
-	err = RenameExclusive(from.Name(), to)
-	if err == nil || !unsupported(err) {
+	err = atomicfile.RenameExclusive(from.Name(), to)
+	if err == nil || !atomicfile.Unsupported(err) {
 		return err
 	}
-	if err = atomicfile.LinkExclusive(from.Name(), to); err == nil || !unsupported(err) {
+	if err = atomicfile.LinkExclusive(from.Name(), to); err == nil || !atomicfile.Unsupported(err) {
 		return err
 	}
 	return fmt.Errorf("%s: %w", dir, ErrUnsafePublication)

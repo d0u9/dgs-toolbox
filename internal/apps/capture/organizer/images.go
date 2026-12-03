@@ -252,7 +252,7 @@ func moveImages(ctx Context, year timeline.Year, from, to string) error {
 		if err := os.MkdirAll(filepath.Dir(destinationPath), 0o755); err != nil {
 			return fmt.Errorf("create %s: %w", destination, err)
 		}
-		err = verifiedcopy.Publish(sourcePath, destinationPath, verifiedcopy.RequireExclusive)
+		err = atomicfile.MoveExclusive(sourcePath, destinationPath)
 		if err != nil && !errors.Is(err, os.ErrExist) {
 			return fmt.Errorf("move %s to %s: %w", name, destination, err)
 		}
