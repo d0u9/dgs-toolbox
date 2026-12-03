@@ -77,7 +77,7 @@ func TestCLIImportExtensionSelectionAndFailedMove(t *testing.T) {
 		t.Fatal(err)
 	}
 	flags := importCLIFlags(targets)
-	flags["ext"], flags["move"] = `[".jpg"]`, "true"
+	flags["ext"], flags["move"] = `[" .jPg "]`, "true"
 	var output bytes.Buffer
 	if err := importDirectoriesContext(context.Background(), &output, []string{source}, flags, config.Default()); err == nil {
 		t.Fatal("incomplete Move reported success")

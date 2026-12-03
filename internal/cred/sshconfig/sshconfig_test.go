@@ -7,6 +7,20 @@ import (
 	"testing"
 )
 
+func TestIncludePathExpansion(t *testing.T) {
+	home := t.TempDir()
+	for input, want := range map[string]string{
+		"~":               "~",
+		"~/config":        filepath.Join(home, "config"),
+		"~alice/config":   filepath.Join("~alice", "config"),
+		"draft/../config": "config",
+	} {
+		if got := expand(input, home); got != want {
+			t.Errorf("expand(%q) = %q, want %q", input, got, want)
+		}
+	}
+}
+
 func TestBlock(t *testing.T) {
 	h := Host{Alias: "server1", HostName: "203.0.113.10", User: "root", Port: "2222", IdentityFile: "~/.ssh/keys/server1"}
 	if err := h.Check(); err != nil {

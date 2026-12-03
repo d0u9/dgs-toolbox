@@ -15,6 +15,17 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
+func TestVaultPickerExpandsHomeWithoutCleaning(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	for input, want := range map[string]string{"~": home, "~/draft/../vaults/": home + "/draft/../vaults/", "~alice/vaults": "~alice/vaults"} {
+		if got := expandTilde(input); got != want {
+			t.Errorf("expandTilde(%q) = %q, want %q", input, got, want)
+		}
+	}
+}
+
 func ageFile(t *testing.T, path string, recipients ...age.Recipient) {
 	t.Helper()
 	var out bytes.Buffer

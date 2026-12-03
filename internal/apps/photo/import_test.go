@@ -16,6 +16,17 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
+func TestPhotoImportExpandsHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	for input, want := range map[string]string{"~": home, "~/photos": filepath.Join(home, "photos"), "~alice/photos": "~alice/photos"} {
+		if got := expandHome(input); got != want {
+			t.Errorf("expandHome(%q) = %q, want %q", input, got, want)
+		}
+	}
+}
+
 func TestPhotoAppInjectsConfiguredImportStateFilename(t *testing.T) {
 	app := New()
 	model := app.Commands[0].NewWithConfig(config.Config{

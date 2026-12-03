@@ -18,6 +18,17 @@ import (
 	"github.com/muesli/termenv"
 )
 
+func TestCaptureExpandsHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	for input, want := range map[string]string{"~": home, "~/notes": filepath.Join(home, "notes"), "~alice/notes": "~alice/notes"} {
+		if got := expandHome(input); got != want {
+			t.Errorf("expandHome(%q) = %q, want %q", input, got, want)
+		}
+	}
+}
+
 func TestScanIsTheInitialCaptureSession(t *testing.T) {
 	m := newModel()
 	if got := m.fields.Current(); got != capturesField {

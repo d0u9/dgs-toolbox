@@ -368,13 +368,14 @@ func TestGeoGPXTilesFileAddsTiles(t *testing.T) {
 }
 
 func TestGeoGPXRootExpandsHome(t *testing.T) {
-	home, _ := os.UserHomeDir()
-	if got := (Config{}).GeoGPXRoot(); got != home {
-		t.Fatalf("default root = %q", got)
-	}
-	config := Config{Geo: Geo{GPX: GeoGPX{Root: "~/tracks"}}}
-	if got := config.GeoGPXRoot(); got != filepath.Join(home, "tracks") {
-		t.Fatalf("root = %q", got)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	for input, want := range map[string]string{"": home, "~": home, "~/tracks": filepath.Join(home, "tracks"), "~alice/tracks": "~alice/tracks"} {
+		config := Config{Geo: Geo{GPX: GeoGPX{Root: input}}}
+		if got := config.GeoGPXRoot(); got != want {
+			t.Errorf("root %q = %q, want %q", input, got, want)
+		}
 	}
 }
 

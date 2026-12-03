@@ -44,6 +44,14 @@ func TestExpandPath(t *testing.T) {
 	}
 }
 
+func TestExpandPathRequiresHomeForTilde(t *testing.T) {
+	for _, path := range []string{"~", "~/records"} {
+		if _, err := ExpandPath(path, nil, ""); err == nil || !strings.Contains(err.Error(), "no home directory") {
+			t.Errorf("ExpandPath(%q) error = %v, want missing home error", path, err)
+		}
+	}
+}
+
 func TestLoadCredentials(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, PartFile)

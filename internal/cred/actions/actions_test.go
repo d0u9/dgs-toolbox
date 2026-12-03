@@ -17,6 +17,16 @@ import (
 	"dgs-toolbox/internal/cred/sshconfig"
 )
 
+func TestEnvExpandHome(t *testing.T) {
+	home := t.TempDir()
+	env := Env{Home: home}
+	for input, want := range map[string]string{"~": home, "~/records": filepath.Join(home, "records"), "~alice/records": "~alice/records"} {
+		if got := env.Expand(input); got != want {
+			t.Errorf("Expand(%q) = %q, want %q", input, got, want)
+		}
+	}
+}
+
 func sshEntry(t *testing.T) (opened.Entry, string) {
 	t.Helper()
 	_, private, _ := ed25519.GenerateKey(rand.Reader)

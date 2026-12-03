@@ -6,6 +6,26 @@ import (
 	"testing"
 )
 
+func TestResolvePathExpandsHome(t *testing.T) {
+	home, base := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	separator := string(filepath.Separator)
+	for input, want := range map[string]string{
+		"~":              home + separator,
+		"~/album":        home + separator + "album",
+		`~\album`:        home + separator + "album",
+		`~/\album`:       home + separator + "album",
+		"~/old/../album": home + separator + "old/../album",
+		"~alice/album":   filepath.Join(base, "~alice", "album"),
+	} {
+		got, err := ResolvePath(input, base)
+		if err != nil || got != want {
+			t.Errorf("ResolvePath(%q) = %q, %v; want %q", input, got, err, want)
+		}
+	}
+}
+
 func TestCompleteFolders(t *testing.T) {
 	root := t.TempDir()
 	for _, name := range []string{"books", "boxes", "中文甲", "中文乙", ".hidden"} {

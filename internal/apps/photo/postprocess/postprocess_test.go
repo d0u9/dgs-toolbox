@@ -14,6 +14,20 @@ import (
 	"dgs-toolbox/internal/verifiedcopy"
 )
 
+func TestPhotoPairExtensionsAreCaseInsensitive(t *testing.T) {
+	for _, name := range []string{"frame.JpEg", "frame.jPg"} {
+		if !isJPEG(name) || isRAW(name) {
+			t.Errorf("%q should be JPEG", name)
+		}
+	}
+	if name := "frame.DnG"; !isRAW(name) || isJPEG(name) {
+		t.Errorf("%q should be RAW", name)
+	}
+	if name := "frame"; isJPEG(name) || isRAW(name) {
+		t.Errorf("%q should match neither extension", name)
+	}
+}
+
 type captureReadFailure struct{ err error }
 
 func (r captureReadFailure) Read([]byte) (int, error) { return 0, r.err }

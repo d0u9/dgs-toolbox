@@ -12,6 +12,30 @@ import (
 	"github.com/muesli/termenv"
 )
 
+func TestPathInputExpandsHomeAndKeepsTildeInCompletions(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	photos := filepath.Join(home, "photos")
+	if err := os.Mkdir(photos, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(photos, "album.jpg"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for input, want := range map[string]string{"~": home, "~/photos": photos, "~alice/photos": "~alice/photos"} {
+		if got := expandInputHome(input); got != want {
+			t.Errorf("expandInputHome(%q) = %q, want %q", input, got, want)
+		}
+	}
+	model := New(home, 60, 12, WithFilter(Extensions("jpg")))
+	got, err := model.pathCompletions("~/photos/alb")
+	want := "~" + string(filepath.Separator) + filepath.Join("photos", "album.jpg")
+	if err != nil || len(got) != 1 || got[0] != want {
+		t.Errorf("home completions = %v, %v; want %q", got, err, want)
+	}
+}
+
 func TestDirectoryRowBackgroundOnlyOnFocus(t *testing.T) {
 	profile := lipgloss.ColorProfile()
 	lipgloss.SetColorProfile(termenv.TrueColor)
