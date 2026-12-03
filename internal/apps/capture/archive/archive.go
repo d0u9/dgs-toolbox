@@ -5,9 +5,11 @@
 package archive
 
 import (
+	"context"
+	"dgs-toolbox/internal/atomicfile"
+	"dgs-toolbox/internal/verifiedcopy"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 )
@@ -57,7 +59,13 @@ func Move(capturePath, root string) (string, error) {
 	} else if !errors.Is(err, crossDeviceError) {
 		return "", err
 	}
-	if err := copyTree(source, destination); err != nil {
+	// The Capture is deleted next, so every copy must be read back and on
+	// disk, its folder entries too, before anything of the source goes.
+	err = copyTree(source, destination)
+	if err == nil {
+		err = atomicfile.SyncDirectory(root)
+	}
+	if err != nil {
 		// The destination is the half-written copy, so it is what gets removed:
 		// the Capture itself has not been touched yet.
 		_ = os.RemoveAll(destination)
@@ -94,25 +102,11 @@ func copyTree(source, destination string) error {
 		if !info.Mode().IsRegular() {
 			return fmt.Errorf("%s: not a regular file", relative)
 		}
-		return copyFile(path, target, info.Mode().Perm())
+		_, err = verifiedcopy.Copy(context.Background(), verifiedcopy.Request{
+			Source: path, Destination: target, Mode: info.Mode().Perm(), PreserveModTime: true,
+		})
+		return err
 	})
-}
-
-func copyFile(source, destination string, mode os.FileMode) error {
-	in, err := os.Open(source)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	out, err := os.OpenFile(destination, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(out, in); err != nil {
-		out.Close()
-		return err
-	}
-	return out.Close()
 }
 
 // checkArchiveRoot compares filesystem identities so links and case-insensitive
