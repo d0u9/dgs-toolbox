@@ -18,7 +18,7 @@ func importCLIFlags(targets []string) map[string]any {
 	for _, target := range targets {
 		_ = os.MkdirAll(target, 0o755)
 	}
-	return map[string]any{"dest": targets, "workers": "2"}
+	return map[string]any{"dest": targets, "workers": 2}
 }
 
 func photoFlags(action string, values map[string]any) dgsapp.Flags {
@@ -111,7 +111,7 @@ func TestCLIImportRejectsBadOptionsBeforeWrites(t *testing.T) {
 			source, target := filepath.Join(root, "card"), filepath.Join(root, "library")
 			writeTree(t, source, "a.JPG")
 			flags := importCLIFlags([]string{target})
-			flags[option] = map[string]any{"workers": "9", "duplicates": "replace", "dest": []string(nil), "ext": []string{""}}[option]
+			flags[option] = map[string]any{"workers": 9, "duplicates": "replace", "dest": []string(nil), "ext": []string{""}}[option]
 			var output bytes.Buffer
 			if err := importDirectoriesContext(context.Background(), &output, []string{source}, photoFlags("import", flags), config.Default()); err == nil {
 				t.Fatal("invalid options accepted")

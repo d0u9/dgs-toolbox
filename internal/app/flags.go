@@ -3,21 +3,41 @@ package app
 import (
 	"fmt"
 	"maps"
-	"reflect"
 	"slices"
 
 	"dgs-toolbox/internal/config"
 )
 
+// Kind is the type of value a flag takes.
 type Kind int
 
 const (
+	// KindString takes one string.
 	KindString Kind = iota
+	// KindBool is given or not, or set with --name=false.
 	KindBool
+	// KindList takes a string each time it is given.
 	KindList
+	// KindInt takes one integer.
+	KindInt
 )
 
-var flagZeros = [...]any{KindString: "", KindBool: false, KindList: []string(nil)}
+var flagZeros = [...]any{KindString: "", KindBool: false, KindList: []string(nil), KindInt: 0}
+
+// kindOf is the kind a Go value belongs to.
+func kindOf(value any) (Kind, bool) {
+	switch value.(type) {
+	case string:
+		return KindString, true
+	case bool:
+		return KindBool, true
+	case []string:
+		return KindList, true
+	case int:
+		return KindInt, true
+	}
+	return 0, false
+}
 
 // Flag declares an option of a workspace or action. A workspace supplies Apply
 // to set its configuration field, and an action reads the option from Flags.
@@ -34,10 +54,13 @@ type Flag struct {
 	Complete func(prefix string, global config.Config) ([]string, error)
 }
 
+// ConfigOverride is the name and setter config.ApplyFlags reads.
 func (f Flag) ConfigOverride() (string, func(*config.Config, string) error) {
 	return f.Name, f.Apply
 }
 
+// DefaultValue is the value the flag takes when it is not given: Default, or
+// its kind's zero value.
 func (f Flag) DefaultValue() any {
 	if f.Default == nil {
 		return flagZeros[f.Kind]
@@ -46,7 +69,7 @@ func (f Flag) DefaultValue() any {
 }
 
 func (f Flag) checkedValue(value any) any {
-	if reflect.TypeOf(value) != reflect.TypeOf(flagZeros[f.Kind]) {
+	if kind, ok := kindOf(value); !ok || kind != f.Kind {
 		panic(fmt.Sprintf("flag --%s: expected %T, got %T", f.Name, flagZeros[f.Kind], value))
 	}
 	if list, ok := value.([]string); ok {
@@ -61,6 +84,8 @@ type Flags struct {
 	given    map[string]any
 }
 
+// NewFlags is the one constructor of Flags: the options declared and the
+// values given for them, each of its option's kind.
 func NewFlags(options []Flag, given map[string]any) Flags {
 	if len(options) == 0 && len(given) == 0 {
 		return Flags{}
@@ -90,24 +115,36 @@ func (f Flags) WithDefaults(defaults map[string]any) Flags {
 	return f
 }
 
+// String is the value of a string flag.
 func (f Flags) String(name string) string { return f.value(name, KindString).(string) }
-func (f Flags) Bool(name string) bool     { return f.value(name, KindBool).(bool) }
+
+// Bool is the value of a boolean flag.
+func (f Flags) Bool(name string) bool { return f.value(name, KindBool).(bool) }
+
+// Int is the value of an integer flag.
+func (f Flags) Int(name string) int { return f.value(name, KindInt).(int) }
+
+// List is every value given for a list flag, in order.
 func (f Flags) List(name string) []string {
 	return slices.Clone(f.value(name, KindList).([]string))
 }
 
+// Given reports whether the flag was given rather than defaulted.
 func (f Flags) Given(name string) bool {
 	f.flag(name)
 	_, given := f.given[name]
 	return given
 }
 
+// GivenString is a string flag's value and whether it was given.
 func (f Flags) GivenString(name string) (string, bool) {
 	return f.String(name), f.Given(name)
 }
 
+// AnyGiven reports whether any flag was given.
 func (f Flags) AnyGiven() bool { return len(f.given) > 0 }
 
+// Declared reports whether the command declares the flag.
 func (f Flags) Declared(name string) bool {
 	_, exists := f.declared[name]
 	return exists

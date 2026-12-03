@@ -71,7 +71,7 @@ func TestCLIRangeImportsOnlyThoseDays(t *testing.T) {
 	if err := os.MkdirAll(library, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	flags := map[string]any{"dest": []string{library}, "ext": []string(nil), "workers": "1", "duplicates": "skip", "incremental": true, "range": "20261002-"}
+	flags := map[string]any{"dest": []string{library}, "ext": []string(nil), "workers": 1, "duplicates": "skip", "incremental": true, "range": "20261002-"}
 	var out bytes.Buffer
 	if err := importDirectoriesContext(context.Background(), &out, []string{source}, photoFlags("import", flags), config.Default()); err != nil {
 		t.Fatal(err, out.String())

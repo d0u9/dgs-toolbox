@@ -51,7 +51,7 @@ func New() dgsapp.App {
 					{Name: "move", Kind: dgsapp.KindBool, Usage: "delete each source only after every destination verifies it"},
 					{Name: "incremental", Kind: dgsapp.KindBool, Default: true, Usage: "find existing copies by size and SHA-256 in each destination"},
 					{Name: "duplicates", Default: "skip", Usage: "name conflict policy: skip or keep-both"},
-					{Name: "workers", Default: "1", Usage: "whole-file workers per destination (1–8)"},
+					{Name: "workers", Kind: dgsapp.KindInt, Default: 1, Usage: "whole-file workers per destination (1–8)"},
 					{Name: "ext", Kind: dgsapp.KindList, Usage: "include this extension (e.g. JPG); repeat to select several; default all regular files"},
 					{Name: "range", Usage: "only shots taken in this capture-day range: YYYYMMDD-YYYYMMDD, -YYYYMMDD or YYYYMMDD-"},
 					{Name: "organize", Kind: dgsapp.KindBool, Usage: "organize imported JPG/RAW into YYYYMMDD folders"},

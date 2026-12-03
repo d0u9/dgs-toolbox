@@ -30,6 +30,9 @@ func registerFlag(command *cobra.Command, flag dgsapp.Flag) func() any {
 	case dgsapp.KindBool:
 		value := set.BoolP(flag.Name, flag.Shorthand, flag.DefaultValue().(bool), flag.Usage)
 		return func() any { return *value }
+	case dgsapp.KindInt:
+		value := set.IntP(flag.Name, flag.Shorthand, flag.DefaultValue().(int), flag.Usage)
+		return func() any { return *value }
 	case dgsapp.KindList:
 		value := set.StringArrayP(flag.Name, flag.Shorthand, flag.DefaultValue().([]string), flag.Usage)
 		return func() any { return *value }

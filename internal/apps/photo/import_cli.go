@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"syscall"
 	"text/tabwriter"
@@ -68,8 +67,8 @@ func importDirectoriesContext(ctx context.Context, out io.Writer, args []string,
 	if err := importer.ValidateTargets(source, targets); err != nil {
 		return err
 	}
-	workers, err := strconv.Atoi(flags.String("workers"))
-	if err != nil || workers < 1 || workers > importer.MaxWorkers {
+	workers := flags.Int("workers")
+	if workers < 1 || workers > importer.MaxWorkers {
 		return fmt.Errorf("workers must be 1–%d", importer.MaxWorkers)
 	}
 	conflict := importer.ConflictPolicy(flags.String("duplicates"))
@@ -475,7 +474,7 @@ func withImportProfile(args []string, flags dgsapp.Flags, global config.Config) 
 		defaults["duplicates"] = profile.Duplicates
 	}
 	if profile.Workers > 0 {
-		defaults["workers"] = strconv.Itoa(profile.Workers)
+		defaults["workers"] = profile.Workers
 	}
 	if profile.Incremental != nil {
 		defaults["incremental"] = *profile.Incremental

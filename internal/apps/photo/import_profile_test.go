@@ -74,20 +74,20 @@ func TestWithImportProfileFillsOnlyFlagsNotGiven(t *testing.T) {
 	if !slices.Equal(merged.List("dest"), []string{"/a", "/b"}) || !slices.Equal(merged.List("ext"), []string{"JPG"}) {
 		t.Errorf("profile dest = %v, ext = %v", merged.List("dest"), merged.List("ext"))
 	}
-	if merged.String("workers") != "4" || merged.String("duplicates") != "keep-both" || merged.Bool("incremental") || !merged.Bool("organize") || merged.Bool("move") {
+	if merged.Int("workers") != 4 || merged.String("duplicates") != "keep-both" || merged.Bool("incremental") || !merged.Bool("organize") || merged.Bool("move") {
 		t.Error("profile worker, duplicate, incremental, organize or move settings differ")
 	}
-	if !slices.Equal(args, []string{"/card"}) || flags.String("workers") != "1" {
+	if !slices.Equal(args, []string{"/card"}) || flags.Int("workers") != 1 {
 		t.Fatal("source not taken from the profile, or the caller's flags changed")
 	}
-	flags = photoFlags("import", map[string]any{"profile": "card", "workers": "2", "organize": false})
+	flags = photoFlags("import", map[string]any{"profile": "card", "workers": 2, "organize": false})
 	_, merged, _ = withImportProfile(nil, flags, global)
-	if merged.String("workers") != "2" || merged.Bool("organize") {
-		t.Fatalf("given flags overridden: workers %q organize %t", merged.String("workers"), merged.Bool("organize"))
+	if merged.Int("workers") != 2 || merged.Bool("organize") {
+		t.Fatalf("given flags overridden: workers %d organize %t", merged.Int("workers"), merged.Bool("organize"))
 	}
 	// Without --profile nothing changes.
 	args, merged, _ = withImportProfile([]string{"/x"}, photoFlags("import", nil), global)
-	if !slices.Equal(args, []string{"/x"}) || merged.String("workers") != "1" {
+	if !slices.Equal(args, []string{"/x"}) || merged.Int("workers") != 1 {
 		t.Fatal("a run without --profile changed")
 	}
 }
@@ -177,7 +177,7 @@ func TestFailedImportSaysSoInItsLastLine(t *testing.T) {
 	writeTree(t, source, "DCIM/IMG_0001.JPG")
 	// The destination's folder for DCIM is a file: nothing can be published.
 	writeTree(t, library, "DCIM")
-	flags := map[string]any{"dest": []string{library}, "ext": []string(nil), "workers": "1", "duplicates": "skip", "incremental": true}
+	flags := map[string]any{"dest": []string{library}, "ext": []string(nil), "workers": 1, "duplicates": "skip", "incremental": true}
 	var out bytes.Buffer
 	err := importDirectoriesContext(context.Background(), &out, []string{source}, photoFlags("import", flags), config.Default())
 	if err == nil || !strings.HasPrefix(err.Error(), "IMPORT FAILED: none of 1 files") {
