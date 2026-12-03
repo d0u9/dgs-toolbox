@@ -24,7 +24,7 @@ func TestPublishRefusesUnsafeFallback(t *testing.T) {
 				if err := os.WriteFile(final, []byte("photo B"), 0600); err != nil {
 					t.Fatal(err)
 				}
-				if atomicfile.Unsupported(linkError) {
+				if atomicfile.LinkUnsupported(linkError) {
 					return atomicfile.ErrNoExclusiveRename
 				}
 				return linkError

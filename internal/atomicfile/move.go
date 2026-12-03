@@ -11,13 +11,18 @@ import (
 // but could not remove the old name, so the file now has both.
 var ErrSourceLeft = errors.New("moved by a hard link but the old name is left")
 
-// Unsupported reports whether err means the filesystem lacks an operation,
-// rather than that the operation failed.
+// Unsupported reports whether err from an exclusive rename means the
+// filesystem lacks the operation, rather than that the rename failed.
 func Unsupported(err error) bool {
 	return errors.Is(err, syscall.ENOTSUP) || errors.Is(err, syscall.EOPNOTSUPP) ||
 		errors.Is(err, syscall.EINVAL) || errors.Is(err, syscall.ENOSYS) ||
-		errors.Is(err, syscall.EPERM) || errors.Is(err, syscall.EXDEV) ||
-		errors.Is(err, ErrNoExclusiveRename)
+		errors.Is(err, syscall.EXDEV) || errors.Is(err, ErrNoExclusiveRename)
+}
+
+// LinkUnsupported is Unsupported for a hard link. A filesystem without hard
+// links, such as FAT or some SMB mounts, answers EPERM.
+func LinkUnsupported(err error) bool {
+	return Unsupported(err) || errors.Is(err, syscall.EPERM)
 }
 
 // MoveExclusive moves from to to within one filesystem and never replaces
@@ -35,7 +40,7 @@ func moveExclusive(from, to string, rename, link func(from, to string) error) er
 		return err
 	}
 	if err := link(from, to); err != nil {
-		if !errors.Is(err, os.ErrExist) && Unsupported(err) {
+		if !errors.Is(err, os.ErrExist) && LinkUnsupported(err) {
 			return fmt.Errorf("%s: %w", to, ErrNoExclusiveRename)
 		}
 		return err

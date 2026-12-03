@@ -58,3 +58,15 @@ func TestMoveExclusive(t *testing.T) {
 		})
 	}
 }
+
+// A rename refused for permission is that failure, not a filesystem without
+// exclusive rename; a hard link refused with EPERM is a filesystem without
+// hard links.
+func TestPermissionErrorsByOperation(t *testing.T) {
+	if Unsupported(syscall.EPERM) {
+		t.Error("a rename's EPERM read as unsupported")
+	}
+	if !LinkUnsupported(syscall.EPERM) {
+		t.Error("a link's EPERM read as a failure")
+	}
+}

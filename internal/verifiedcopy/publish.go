@@ -198,7 +198,7 @@ func CheckPublication(dir string) error {
 	if err == nil || !atomicfile.Unsupported(err) {
 		return err
 	}
-	if err = atomicfile.LinkExclusive(from.Name(), to); err == nil || !atomicfile.Unsupported(err) {
+	if err = atomicfile.LinkExclusive(from.Name(), to); err == nil || !atomicfile.LinkUnsupported(err) {
 		return err
 	}
 	return fmt.Errorf("%s: %w", dir, ErrUnsafePublication)
