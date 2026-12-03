@@ -343,6 +343,54 @@ func TestActionGroupUsesExplicitConfigurationAndWritesToStdout(t *testing.T) {
 	}
 }
 
+func TestWorkspaceOverrideReachesReportsAndMergedActions(t *testing.T) {
+	t.Setenv(config.EnvPath, t.TempDir())
+	workspace := tui.Command{ID: "run", Flags: []tui.Flag{{
+		Name: "root", Apply: func(global *config.Config, root string) error {
+			global.Conf.Root = root
+			return nil
+		},
+	}}}
+	writeRoot := func(out io.Writer, global config.Config) error {
+		_, err := io.WriteString(out, global.Conf.Root)
+		return err
+	}
+	for _, test := range []struct {
+		name string
+		app  tui.App
+		args []string
+	}{
+		{
+			name: "report", args: []string{"example", "--check", "--root", "example-root"},
+			app: tui.App{ID: "example", Direct: true, Commands: []tui.Command{workspace}, Reports: []tui.Report{{Flag: "check", Run: writeRoot}}},
+		},
+		{
+			name: "merged action", args: []string{"example", "run", "input", "--root", "example-root"},
+			app: tui.App{ID: "example", Commands: []tui.Command{workspace}, Actions: []tui.Action{{ID: "run", Args: 1,
+				RunWithConfig: func(_ io.Reader, out io.Writer, _ []string, _ map[string]string, global config.Config) error {
+					return writeRoot(out, global)
+				},
+			}}},
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			command := NewRootCommand([]tui.App{test.app}, func(tui.Launch) error {
+				t.Fatal("report or action launched a workspace")
+				return nil
+			})
+			var output bytes.Buffer
+			command.SetOut(&output)
+			command.SetArgs(test.args)
+			if err := command.Execute(); err != nil {
+				t.Fatal(err)
+			}
+			if output.String() != "example-root" {
+				t.Fatalf("root = %q, want workspace override", output.String())
+			}
+		})
+	}
+}
+
 func TestPhotoImportPreviewAndCleanupFlagsRunWithoutTUI(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv(config.EnvPath, filepath.Join(root, "config"))

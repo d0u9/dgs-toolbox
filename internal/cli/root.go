@@ -3,6 +3,7 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 
 	"dgs-toolbox/internal/buildinfo"
 	"dgs-toolbox/internal/config"
@@ -73,11 +74,11 @@ func newAppCommand(app tui.App, run tui.Runner, configPath *string) *cobra.Comma
 		given := addFlags(command, leaf.Flags)
 		command.RunE = func(cmd *cobra.Command, _ []string) error {
 			if report, ok := chosen(); ok {
-				return runReport(cmd, report, *configPath, app.ID)
+				return runReport(cmd, report, *configPath, app.ID, leaf.Flags)
 			}
 			return run(tui.Launch{App: app.ID, Command: leaf.ID, ConfigPath: *configPath, Flags: given(cmd)})
 		}
-		addActions(command, app.ID, app.Actions, configPath)
+		addActions(command, app.ID, app.Actions, configPath, nil)
 		return command
 	}
 	command := &cobra.Command{
@@ -89,7 +90,7 @@ func newAppCommand(app tui.App, run tui.Runner, configPath *string) *cobra.Comma
 	chosen := addReports(command, app.Reports)
 	command.RunE = func(cmd *cobra.Command, _ []string) error {
 		if report, ok := chosen(); ok {
-			return runReport(cmd, report, *configPath, app.ID)
+			return runReport(cmd, report, *configPath, app.ID, nil)
 		}
 		if len(app.Commands) == 0 {
 			// Nothing to open: an app of Actions alone lists them.
@@ -112,17 +113,17 @@ func newAppCommand(app tui.App, run tui.Runner, configPath *string) *cobra.Comma
 		}
 		command.AddCommand(sub)
 	}
-	addActions(command, app.ID, app.Actions, configPath)
+	addActions(command, app.ID, app.Actions, configPath, app.Commands)
 	return command
 }
 
 // addActions registers an app's shell-only subcommands.
-func addActions(command *cobra.Command, part string, actions []tui.Action, configPath *string) {
+func addActions(command *cobra.Command, part string, actions []tui.Action, configPath *string, workspaces []tui.Command) {
 	for _, action := range actions {
 		action := action
 		if len(action.Actions) > 0 {
 			group := &cobra.Command{Use: action.ID, Short: action.Description, Long: action.Help}
-			addActions(group, part, action.Actions, configPath)
+			addActions(group, part, action.Actions, configPath, nil)
 			command.AddCommand(group)
 			continue
 		}
@@ -158,7 +159,7 @@ func addActions(command *cobra.Command, part string, actions []tui.Action, confi
 					}
 				}
 				if action.RunWithConfig != nil {
-					global, err := loadConfig(*configPath, part)
+					global, err := loadWithFlags(cmd, *configPath, part, workspaceFlags(workspaces, action.ID))
 					if err != nil {
 						return err
 					}
@@ -195,7 +196,7 @@ func addActions(command *cobra.Command, part string, actions []tui.Action, confi
 			}
 			complete := flag.Complete
 			err := sub.RegisterFlagCompletionFunc(flag.Name, func(_ *cobra.Command, _ []string, prefix string) ([]string, cobra.ShellCompDirective) {
-				global, err := loadConfig(*configPath, part)
+				global, err := config.LoadFor(*configPath, part)
 				if err != nil {
 					return nil, cobra.ShellCompDirectiveError | cobra.ShellCompDirectiveNoFileComp
 				}
@@ -273,22 +274,35 @@ func actionArgs(action tui.Action) cobra.PositionalArgs {
 // addFlags registers a command's flags and returns the ones given on the
 // command line, so flags left out keep the configured values.
 func addFlags(command *cobra.Command, flags []tui.Flag) func(*cobra.Command) map[string]string {
-	values := make([]string, len(flags))
-	for index, flag := range flags {
-		command.Flags().StringVar(&values[index], flag.Name, "", flag.Usage)
+	for _, flag := range flags {
+		command.Flags().String(flag.Name, "", flag.Usage)
 	}
 	return func(cmd *cobra.Command) map[string]string {
 		var given map[string]string
-		for index, flag := range flags {
-			if cmd.Flags().Changed(flag.Name) {
+		for _, flag := range flags {
+			if value, supplied := workspaceValue(cmd, flag.Name); supplied {
 				if given == nil {
 					given = map[string]string{}
 				}
-				given[flag.Name] = values[index]
+				given[flag.Name] = value
 			}
 		}
 		return given
 	}
+}
+
+func workspaceValue(command *cobra.Command, name string) (string, bool) {
+	if !command.Flags().Changed(name) {
+		return "", false
+	}
+	return command.Flags().Lookup(name).Value.String(), true
+}
+
+func workspaceFlags(workspaces []tui.Command, id string) []tui.Flag {
+	if index := slices.IndexFunc(workspaces, func(workspace tui.Command) bool { return workspace.ID == id }); index >= 0 {
+		return workspaces[index].Flags
+	}
+	return nil
 }
 
 // addReports turns an app's reports into flags on its command and returns the
@@ -309,28 +323,23 @@ func addReports(command *cobra.Command, reports []tui.Report) func() (tui.Report
 }
 
 // runReport loads the configuration the report reads and writes it to stdout.
-func runReport(command *cobra.Command, report tui.Report, configPath, app string) error {
-	global, err := loadConfig(configPath, app)
+func runReport(command *cobra.Command, report tui.Report, configPath, app string, flags []tui.Flag) error {
+	global, err := loadWithFlags(command, configPath, app, flags)
 	if err != nil {
 		return err
 	}
 	return report.Run(command.OutOrStdout(), global)
 }
 
-// loadConfig loads the configuration and refuses when the file of part, the
-// command about to run, was refused.
-func loadConfig(path, part string) (config.Config, error) {
-	var global config.Config
-	var err error
-	if path != "" {
-		global, err = config.LoadDir(path)
-	} else {
-		global, err = config.Load()
-	}
+func loadWithFlags(command *cobra.Command, path, part string, flags []tui.Flag) (config.Config, error) {
+	global, err := config.LoadFor(path, part)
 	if err != nil {
 		return global, err
 	}
-	return global, global.PartErr(part)
+	err = config.ApplyFlags(&global, flags, func(name string) (string, bool) {
+		return workspaceValue(command, name)
+	})
+	return global, err
 }
 
 const rootHelp = `A workflow toolbox with terminal workspaces, local web pages and CLI actions.

@@ -86,6 +86,10 @@ type Flag struct {
 	Apply func(global *config.Config, value string) error
 }
 
+func (f Flag) ConfigOverride() (string, func(*config.Config, string) error) {
+	return f.Name, f.Apply
+}
+
 // Report writes something an app knows about itself to stdout instead of
 // opening its TUI: what it supports, what it loaded, why a file was rejected.
 // The CLI turns each one into a flag on the app's command, so an app adds a

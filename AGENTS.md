@@ -123,7 +123,7 @@ embedded asset or special case for a named program.**
   [tui-imports.txt](internal/architecture/tui-imports.txt) and
   [long-functions.txt](internal/architecture/long-functions.txt).
   Remove entries as their violations are fixed.
-- TUI owns app declarations; CLI and TUI load config separately. Reports skip
-  workspace flags, flags have duplicate declarations and string-encoded
-  values, and action registration is over the function-length limit.
+- TUI owns app declarations. Flags have duplicate declarations and
+  string-encoded values, and action registration is over the function-length
+  limit.
 - Atomic file replacement and creation have multiple owners.

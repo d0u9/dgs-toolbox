@@ -95,15 +95,14 @@ func NewModelWithGlobalConfig(apps []App, launch Launch, global dgsconfig.Config
 		return m
 	}
 	m.selected = commandIndex
-	for _, flag := range apps[appIndex].Commands[commandIndex].Flags {
-		value, ok := launch.Flags[flag.Name]
-		if !ok {
-			continue
-		}
-		if err := flag.Apply(&m.globalConfig, value); err != nil {
-			m.launchErr = fmt.Sprintf("--%s: %v", flag.Name, err)
-			return m
-		}
+	flags := apps[appIndex].Commands[commandIndex].Flags
+	err := dgsconfig.ApplyFlags(&m.globalConfig, flags, func(name string) (string, bool) {
+		value, ok := launch.Flags[name]
+		return value, ok
+	})
+	if err != nil {
+		m.launchErr = err.Error()
+		return m
 	}
 	return m.activate(choice{appIndex: appIndex, commandIndex: commandIndex})
 }
