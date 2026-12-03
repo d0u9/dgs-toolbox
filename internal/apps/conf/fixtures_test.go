@@ -38,7 +38,7 @@ func examplesRoot(t *testing.T) (root, secretsDir string) {
 	secretsDir = t.TempDir()
 
 	var out bytes.Buffer
-	if err := secretAction(strings.NewReader(""), &out, []string{"sync"}, map[string]string{"yes": "true"}, configFor(root, secretsDir)); err != nil {
+	if err := rhumbAction("secret", "sync")(strings.NewReader(""), &out, nil, map[string]string{"yes": "true"}, configFor(root, secretsDir)); err != nil {
 		t.Fatalf("secret sync: %v\n%s", err, out.String())
 	}
 	return root, secretsDir

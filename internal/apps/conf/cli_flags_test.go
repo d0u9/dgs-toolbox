@@ -1,0 +1,53 @@
+package conf
+
+import (
+	"io"
+	"maps"
+	"slices"
+	"strings"
+	"testing"
+
+	"dgs-toolbox/internal/config"
+	rcli "github.com/d0u9/rhumb/cli"
+)
+
+// rhumbValues passes rhumb only the flags given: dgs hands an action every
+// declared flag, with "" or false for one not given.
+func TestRhumbValuesPassesOnlyGivenFlags(t *testing.T) {
+	got := rhumbValues(rhumbCommand("export"), map[string]string{
+		"to": "out", "zip": "", "overwrite": "false", "yes": "true", "bundle": "true",
+	})
+	want := rcli.Values{"to": {"out"}, "yes": {"true"}}
+	if !maps.EqualFunc(got, want, slices.Equal) {
+		t.Fatalf("values = %v, want %v", got, want)
+	}
+}
+
+// Every flag export takes from deploy build only means something with
+// --bundle, so each is refused without it.
+func TestExportRefusesBundleFlagsWithoutBundle(t *testing.T) {
+	for _, name := range bundleOnly {
+		err := exportAction(nil, io.Discard, []string{"*"}, map[string]string{name: "x"}, config.Config{})
+		if err == nil || !strings.Contains(err.Error(), "needs --bundle") {
+			t.Errorf("--%s without --bundle: %v", name, err)
+		}
+	}
+}
+
+// A conf action offers the flags rhumb declares for the command it runs,
+// with the conf setting each defaults to.
+func TestRhumbFlagsNameConfDefaults(t *testing.T) {
+	for _, f := range rhumbFlags([]string{"export"}) {
+		if f.Name == "to" && !strings.Contains(f.Usage, "conf.export.dir") {
+			t.Errorf("export --to usage = %q", f.Usage)
+		}
+		if f.Name == "yes" && f.Shorthand != "y" {
+			t.Errorf("export --yes shorthand = %q", f.Shorthand)
+		}
+	}
+	for _, f := range rhumbFlags([]string{"deploy", "build"}) {
+		if f.Name == "to" && strings.Contains(f.Usage, "conf.export.dir") {
+			t.Errorf("bundle --to names the export default: %q", f.Usage)
+		}
+	}
+}

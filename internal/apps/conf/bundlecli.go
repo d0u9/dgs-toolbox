@@ -10,62 +10,24 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 
 	"dgs-toolbox/internal/config"
 	rcli "github.com/d0u9/rhumb/cli"
 	"github.com/d0u9/rhumb/deploy"
 	"github.com/d0u9/rhumb/engine"
-	"github.com/d0u9/rhumb/target"
 )
 
-// bundleAction runs `dgs conf bundle <export-dir> --to <bundle>`: one
-// instance's export, as rhumb export or dgs conf export wrote it, built into
-// the bundle ctl installs. It reads the export, never the root, so it needs
-// neither conf.root nor conf.secrets.
-func bundleAction(_ io.Reader, out io.Writer, args []string, flags map[string]string, g config.Config) error {
-	to := flags["to"]
-	if to == "" {
-		return fmt.Errorf("no destination: give --to <bundle>")
-	}
-	opt, err := bundleOptions(flags, g)
-	if err != nil {
-		return err
-	}
-	opt.Platform = flags["platform"]
-	opt.Binary = expandHome(flags["bin"])
-	opt.Relabel = flags["overwrite"] == "true"
-	to = expandHome(to)
-	if err := deploy.Build(expandHome(args[0]), to, opt); err != nil {
-		return err
-	}
-	fmt.Fprintf(out, "wrote %s; install with %s/ctl install\n", to, to)
-	return nil
-}
-
-// bundleOptions are the choices every bundle built from the command line
-// shares: --download, checked, and --services, --install-root and
-// --label-prefix and --tool, each else its conf setting.
+// bundleOptions are the deploy options export --bundle's flags give over
+// the conf settings, as rhumb deploy build reads them.
 func bundleOptions(flags map[string]string, g config.Config) (deploy.Options, error) {
-	opt := configBundleOptions(g)
-	opt.Download = flags["download"]
-	if opt.Download != "" && opt.Download != deploy.DownloadBuild && opt.Download != deploy.DownloadInstall {
-		return opt, fmt.Errorf("unknown --download %q; give %s or %s", opt.Download, deploy.DownloadBuild, deploy.DownloadInstall)
+	c := rhumbCommand("deploy", "build")
+	f, err := c.Flags(rhumbValues(c, flags))
+	if err != nil {
+		return deploy.Options{}, err
 	}
-	if dir := flags["services"]; dir != "" {
-		opt.Services = expandHome(dir)
-	}
-	if root := flags["install-root"]; root != "" {
-		opt.InstallRoot = expandHome(root)
-	}
-	if prefix := flags["label-prefix"]; prefix != "" {
-		opt.LabelPrefix = prefix
-	}
-	if tool := flags["tool"]; tool != "" {
-		opt.Tool = tool
-	}
-	return opt, nil
+	opt := rcli.BundleOptions(f, configBundleOptions(g))
+	return opt, deploy.CheckDownload(opt.Download)
 }
 
 // configBundleOptions are the deploy options the conf settings give: every
@@ -97,39 +59,15 @@ func exportBundles(in io.Reader, out io.Writer, args []string, flags map[string]
 		return fmt.Errorf("no destination: give --to <dir>")
 	}
 	where = expandHome(where)
-	if s.Root == "" {
-		return fmt.Errorf("no generator root given")
-	}
-
-	l, err := engine.Load(s.Root)
+	l, err := rcli.LoadValid(s)
 	if err != nil {
-		return err
-	}
-	if err := engine.RefuseInvalid(l); err != nil {
 		return err
 	}
 	r := engine.Renderer{Data: l, RootPath: s.Root, Secrets: engine.SecretsAt(s.Secrets)}
-	selector := strings.Join(args, " ")
-	matched, err := target.Match(selector, target.List(l.Resolved, l.Derived))
+	instances, err := rcli.SelectTargets(&r, strings.Join(args, " "))
 	if err != nil {
 		return err
 	}
-	if r.Routes, err = target.Routes(selector, matched); err != nil {
-		return err
-	}
-	var instances, broken []string
-	for _, t := range matched {
-		if t.Broken != "" {
-			broken = append(broken, fmt.Sprintf("%s: %s", t.Instance, t.Broken))
-			continue
-		}
-		instances = append(instances, t.Instance)
-	}
-	if len(broken) > 0 {
-		return fmt.Errorf("selector matched %s that cannot be rendered:\n  %s",
-			plural(len(broken), "target"), strings.Join(broken, "\n  "))
-	}
-	sort.Strings(instances)
 
 	// Render and describe everything before building anything, so a bundle
 	// that cannot be built stops the export before the first is written.
@@ -192,50 +130,5 @@ func exportBundles(in io.Reader, out io.Writer, args []string, flags map[string]
 		return err
 	}
 	fmt.Fprintf(out, "wrote %s; copy one to its machine and run ./ctl install there\n", plural(len(dirs), "bundle"))
-	return nil
-}
-
-// userHome is where bundleGCAction looks; a test points it elsewhere.
-var userHome = os.UserHomeDir
-
-// bundleGCAction runs `dgs conf bundle-gc [--yes]`, rhumb's deploy gc
-// under dgs's tool name: it lists the launchd agents and ~/.local/bin shims an
-// installed bundle left behind when its directory was deleted rather than
-// uninstalled, and with --yes removes them. It runs on the machine the
-// bundles were installed on, and looks under --label-prefix, else
-// conf.label_prefix, and --tool, else conf.tool, matching the build.
-func bundleGCAction(_ io.Reader, out io.Writer, _ []string, flags map[string]string, g config.Config) error {
-	home, err := userHome()
-	if err != nil {
-		return err
-	}
-	prefix := flags["label-prefix"]
-	if prefix == "" {
-		prefix = g.ConfLabelPrefix()
-	}
-	tool := flags["tool"]
-	if tool == "" {
-		tool = g.ConfTool()
-	}
-	left, err := deploy.Leftovers(home, prefix, tool)
-	if err != nil {
-		return err
-	}
-	if len(left) == 0 {
-		fmt.Fprintln(out, "nothing left behind")
-		return nil
-	}
-	yes := flags["yes"] == "true"
-	for _, l := range left {
-		fmt.Fprintf(out, "%-7s %s (bundle %s is gone)\n", l.Kind, l.Path, l.Bundle)
-		if yes {
-			if err := l.Remove(); err != nil {
-				return fmt.Errorf("%s: %w", l.Path, err)
-			}
-		}
-	}
-	if !yes {
-		fmt.Fprintln(out, "run again with --yes to remove these")
-	}
 	return nil
 }

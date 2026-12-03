@@ -51,7 +51,7 @@ a service without one there is refused. --install-root (default conf.install_roo
 is where a Linux bundle with no deploy.dir installs, as <root>/<service>.
 --label-prefix (default conf.label_prefix, else rhumb) begins the unit and
 launchd label. A bundle of the same instance built under another prefix is
-refused unless --overwrite; a macOS one always is: uninstall it first.
+refused unless --relabel; a macOS one always is: uninstall it first.
 Copy the bundle to its machine and run ./ctl install.`,
 	"bundle-gc": `List what installed bundles left behind when deleted without ctl uninstall.
 
@@ -71,14 +71,23 @@ Lists only; --yes stops each launchd agent and removes what is listed.`,
 
 Examples:
   dgs conf secret sync
+  dgs conf secret mv host-a/app-01 host-b/app-01`,
+	"secret sync": `Generate the credentials the inventory implies.
+
+Examples:
+  dgs conf secret sync
+  dgs conf secret sync --yes
+
+Reads configured conf.root and conf.secrets and generates missing
+credentials implied by the inventory. Existing credentials are not
+regenerated or deleted. --yes skips confirmation.`,
+	"secret mv": `Move a secret path after a rename.
+
+Example:
   dgs conf secret mv host-a/app-01 host-b/app-01
 
-sync reads configured conf.root and conf.secrets and generates missing
-credentials implied by the inventory. Existing credentials are not
-regenerated or deleted. --yes skips confirmation.
-
-mv moves a node, instance or single secret under conf.secrets after a
-rename. It never replaces an existing file; run sync afterwards to confirm
+Moves a node, instance or single secret under conf.secrets. It never
+replaces an existing file; run dgs conf secret sync afterwards to confirm
 the tree is in step.`,
 	"dns": `Print backend-neutral DNS records as JSON.
 
