@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"unicode"
 
+	"dgs-toolbox/internal/filebrowse"
 	"dgs-toolbox/internal/homepath"
 )
 
@@ -166,95 +166,28 @@ func (t Model) pathCompletions(value string) ([]string, error) {
 	} else if !filepath.IsAbs(readPath) {
 		readPath = filepath.Join(t.inputBase(), readPath)
 	}
-	entries, err := os.ReadDir(filepath.Clean(readPath))
+	options := filebrowse.Options{IncludeFile: t.filter.includesFile, LinkMetadata: true}
+	entries, err := filebrowse.CompletionEntries(readPath, prefix, options, filebrowse.FoldedPrefixWithFuzzyFallback)
 	if err != nil {
 		return nil, err
 	}
-	type candidate struct {
-		completed string
-		name      string
-		dir       bool
-		score     int
-		prefixed  bool
-	}
-	var candidates []candidate
-	anyPrefixed := false
+	matches := make([]string, 0, len(entries))
 	for _, entry := range entries {
-		score, matched := completionScore(prefix, entry.Name())
-		if !matched {
-			continue
-		}
-		if strings.HasPrefix(entry.Name(), ".") && !strings.HasPrefix(prefix, ".") {
-			continue
-		}
-		directoryEntry := isDirectory(readPath, entry)
-		if !directoryEntry && !t.filter.includesFile(entry.Name()) {
-			continue
-		}
-		completed := filepath.Join(directory, entry.Name())
-		if directoryEntry {
+		completed := filepath.Join(directory, entry.Name)
+		if entry.Directory {
 			completed += string(filepath.Separator)
 		}
 		if strings.HasPrefix(value, "~/") {
 			home, _ := os.UserHomeDir()
 			completed = "~" + strings.TrimPrefix(completed, home)
 		}
-		prefixed := strings.HasPrefix(strings.ToLower(entry.Name()), strings.ToLower(prefix))
-		anyPrefixed = anyPrefixed || prefixed
-		candidates = append(candidates, candidate{completed: completed, name: entry.Name(), dir: directoryEntry, score: score, prefixed: prefixed})
-	}
-	if anyPrefixed {
-		kept := candidates[:0]
-		for _, c := range candidates {
-			if c.prefixed {
-				kept = append(kept, c)
-			}
-		}
-		candidates = kept
-	}
-	sort.SliceStable(candidates, func(i, j int) bool {
-		left, right := candidates[i], candidates[j]
-		if left.dir != right.dir {
-			return left.dir
-		}
-		if !anyPrefixed && left.score != right.score {
-			return left.score > right.score
-		}
-		return strings.ToLower(left.name) < strings.ToLower(right.name)
-	})
-	matches := make([]string, len(candidates))
-	for i, c := range candidates {
-		matches[i] = c.completed
+		matches = append(matches, completed)
 	}
 	return matches, nil
 }
 
 func trimPathInput(value string) string {
 	return strings.TrimRightFunc(value, unicode.IsSpace)
-}
-
-func completionScore(query, candidate string) (int, bool) {
-	queryRunes := []rune(strings.ToLower(query))
-	candidateRunes := []rune(strings.ToLower(candidate))
-	if len(queryRunes) == 0 {
-		return 0, true
-	}
-	score, queryIndex, previous := 0, 0, -2
-	for index, character := range candidateRunes {
-		if queryIndex >= len(queryRunes) || character != queryRunes[queryIndex] {
-			continue
-		}
-		score += 10
-		if index == previous+1 {
-			score += 6
-		}
-		if index == 0 || strings.ContainsRune("_- .", candidateRunes[index-1]) {
-			score += 8
-		}
-		previous = index
-		queryIndex++
-	}
-	return score - len(candidateRunes), queryIndex == len(queryRunes)
 }
 
 func (t Model) acceptPath() (Model, string, error) {

@@ -2,6 +2,7 @@ package fileexplorer
 
 import (
 	"dgs-toolbox/internal/desktop"
+	"dgs-toolbox/internal/filebrowse"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -914,44 +915,20 @@ func (t Model) find(path string) *directoryNode {
 
 func readDirectory(id int64, path string, filter Filter, showHidden bool) tea.Cmd {
 	return func() tea.Msg {
-		entries, err := os.ReadDir(path)
+		options := filebrowse.Options{Hidden: showHidden, IncludeFile: filter.includesFile, LinkMetadata: true}
+		listing, err := filebrowse.List(path, options)
 		if err != nil {
 			return directoryReadMsg{id: id, path: path, err: err}
 		}
-		visible := make([]directoryEntry, 0, len(entries))
-		for _, entry := range entries {
-			if !showHidden && strings.HasPrefix(entry.Name(), ".") {
-				continue
-			}
-			directory := isDirectory(path, entry)
-			if !directory && !filter.includesFile(entry.Name()) {
-				continue
-			}
-			var size int64
-			if info, infoErr := entry.Info(); infoErr == nil {
-				size = info.Size()
-			}
-			visible = append(visible, directoryEntry{name: entry.Name(), isDir: directory, size: size})
+		visible := make([]directoryEntry, 0, len(listing.Dirs)+len(listing.Files))
+		for _, entry := range listing.Dirs {
+			visible = append(visible, directoryEntry{name: entry.Name, isDir: true, size: entry.Size})
 		}
-		sort.Slice(visible, func(i, j int) bool {
-			if visible[i].isDir != visible[j].isDir {
-				return visible[i].isDir
-			}
-			return strings.ToLower(visible[i].name) < strings.ToLower(visible[j].name)
-		})
+		for _, entry := range listing.Files {
+			visible = append(visible, directoryEntry{name: entry.Name, size: entry.Size})
+		}
 		return directoryReadMsg{id: id, path: path, entries: visible}
 	}
-}
-
-func isDirectory(parent string, entry os.DirEntry) bool {
-	if entry.IsDir() {
-		return true
-	}
-	if entry.Type()&os.ModeSymlink == 0 {
-		return false
-	}
-	info, err := os.Stat(filepath.Join(parent, entry.Name()))
-	return err == nil && info.IsDir()
 }
 
 func displayPath(path string) string {

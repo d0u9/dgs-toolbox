@@ -49,6 +49,11 @@ type Options struct {
 	Extensions []string
 	// Hidden lists entries whose name starts with a dot as well.
 	Hidden bool
+	// IncludeFile adds a caller's selection constraint to the extension filter.
+	IncludeFile func(string) bool
+	// LinkMetadata keeps metadata for the link itself, including dangling links.
+	// A link that points to a directory is still navigable.
+	LinkMetadata bool
 }
 
 // List reads one folder. A symlinked folder counts as a folder, and an entry
@@ -72,15 +77,16 @@ func List(dir string, options Options) (Listing, error) {
 			continue
 		}
 		full := filepath.Join(path, name)
-		info, err := os.Stat(full) // follows symlinks, so a linked folder is a folder
-		if err != nil {
+		row, directory, ok := inspectEntry(full, entry, options.LinkMetadata)
+		if !ok {
 			continue
 		}
 		switch {
-		case info.IsDir():
-			listing.Dirs = append(listing.Dirs, Entry{Name: name, Path: full, Modified: info.ModTime()})
-		case matches(name, wanted):
-			listing.Files = append(listing.Files, Entry{Name: name, Path: full, Size: info.Size(), Modified: info.ModTime(), Preview: PreviewKind(name)})
+		case directory:
+			listing.Dirs = append(listing.Dirs, row)
+		case matches(name, wanted) && (options.IncludeFile == nil || options.IncludeFile(name)):
+			row.Preview = PreviewKind(name)
+			listing.Files = append(listing.Files, row)
 		}
 	}
 	byName(listing.Dirs)
@@ -89,6 +95,24 @@ func List(dir string, options Options) (Listing, error) {
 		listing.Parent = parent
 	}
 	return listing, nil
+}
+
+// inspectEntry classifies symlinks by their target and gives each dialog its
+// choice of metadata when displaying the link itself.
+func inspectEntry(full string, entry os.DirEntry, linkMetadata bool) (Entry, bool, bool) {
+	row := Entry{Name: entry.Name(), Path: full}
+	target, err := os.Stat(full)
+	directory := entry.IsDir() || err == nil && target.IsDir()
+	if linkMetadata {
+		target, err = entry.Info()
+	}
+	if err == nil {
+		row.Modified = target.ModTime()
+		if !directory || linkMetadata {
+			row.Size = target.Size()
+		}
+	}
+	return row, directory, linkMetadata || err == nil
 }
 
 // suffixes normalises a filter to lower-case suffixes that start with a dot,
