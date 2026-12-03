@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"dgs-toolbox/internal/atomicfile"
 	"errors"
 	"fmt"
 	"image"
@@ -346,7 +347,7 @@ func Encode(ctx context.Context, j Job, o Options) (result Outcome) {
 		return fail(fmt.Errorf("publication: %w", err))
 	}
 	result.Published = true
-	if err = verifiedcopy.SyncDirectory(filepath.Dir(j.Destination)); err != nil {
+	if err = atomicfile.SyncDirectory(filepath.Dir(j.Destination)); err != nil {
 		// The verified file already wears its final name; only the directory
 		// entry's flush is in doubt, as with Import.
 		result.Error = "sync destination directory: " + err.Error()

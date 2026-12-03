@@ -1,6 +1,7 @@
 package cred
 
 import (
+	"dgs-toolbox/internal/tui/text"
 	"errors"
 	"fmt"
 	"os"
@@ -513,7 +514,7 @@ func (m keysModel) keyFlowView() string {
 	}
 	if flow.err != "" {
 		lines = append(lines, "")
-		lines = append(lines, wrapped(warnStyle.Render("! "+flow.err), inner)...)
+		lines = append(lines, text.Wrapped(warnStyle.Render("! "+flow.err), inner)...)
 	}
 	if flow.stage == keySource {
 		return modalStyle.Width(w - 2).Height(h - 2).MaxWidth(w).MaxHeight(h).Render(strings.Join(lines, "\n"))

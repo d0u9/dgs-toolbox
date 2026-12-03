@@ -2,6 +2,7 @@ package capture
 
 import (
 	"dgs-toolbox/internal/desktop"
+	"dgs-toolbox/internal/tui/text"
 	"errors"
 	"fmt"
 	"os"
@@ -711,7 +712,7 @@ func (m model) leftColumn(width int) string {
 	listHeight := m.captureListHeight()
 	content := capturesWithInvalid(m.captures, m.fields.Current() == capturesField, m.invalid, listHeight-2, width-4)
 	if m.loadError != "" {
-		content = fitHeight(scanMutedStyle.Render("! "+m.loadError), listHeight-2, width-4)
+		content = text.Fit(scanMutedStyle.Render("! "+m.loadError), listHeight-2, width-4)
 	}
 	list := fieldset.ViewFocused("CAPTURES", content, width, m.fields.Current() == capturesField)
 	return list + "\n" + root
@@ -738,13 +739,13 @@ func (m model) rightColumn(width int) string {
 	mapProperties := m.captureMapProperties()
 	mapHeight := m.captureMapHeight()
 	scrollHeight := max(1, captureHeight-mapHeight)
-	capture := fitHeight(viewportWithMarkers(m.captureInfo, innerWidth), scrollHeight, innerWidth)
+	capture := text.Fit(viewportWithMarkers(m.captureInfo, innerWidth), scrollHeight, innerWidth)
 	if mapHeight > 0 {
 		capture += "\n" + divider.Anchored(innerWidth) + "\n" + renderProperties(mapProperties, innerWidth, m.captureMapCursor(), m.fields.Current() == captureInfoField, capturePropertyKeyWidth)
 	}
-	capture = fitHeight(capture, captureHeight, innerWidth)
+	capture = text.Fit(capture, captureHeight, innerWidth)
 	fileHeight := m.fileInfoHeight()
-	file := fitHeight(viewportWithMarkers(m.fileInfo, width-4), fileHeight-2, width-4)
+	file := text.Fit(viewportWithMarkers(m.fileInfo, width-4), fileHeight-2, width-4)
 	return fieldset.ViewFocused("CAPTURE INFO", capture, width, m.fields.Current() == captureInfoField) + "\n" +
 		fieldset.ViewFocused("FILE INFO", file, width, m.fields.Current() == fileInfoField) + "\n" +
 		m.rejectedPane(width)
@@ -780,7 +781,7 @@ func (m model) rejectedPane(width int) string {
 		}
 		lines = append(lines, truncateStyled("  "+row, inner))
 	}
-	return fieldset.ViewFocused("REJECTED", fitHeight(strings.Join(lines, "\n"), rejectedHeight-2, inner), width, focused)
+	return fieldset.ViewFocused("REJECTED", text.Fit(strings.Join(lines, "\n"), rejectedHeight-2, inner), width, focused)
 }
 
 // rejectedVisible is the part of the tail that fits.
@@ -1447,7 +1448,7 @@ func capturesWithInvalid(list scrolllist.Model, focused bool, invalid []invalidC
 	foot := invalidCaptureLines(invalid, width)
 	listHeight := max(1, height-len(foot))
 	list.SetSize(max(1, width), listHeight)
-	content := fitHeight(list.View(focused, scanTitleStyle, scanMutedStyle), listHeight, width)
+	content := text.Fit(list.View(focused, scanTitleStyle, scanMutedStyle), listHeight, width)
 	if len(foot) == 0 {
 		return content
 	}
@@ -1491,15 +1492,6 @@ func displayPath(path string) string {
 		return "~" + strings.TrimPrefix(cleaned, home)
 	}
 	return cleaned
-}
-
-func fitHeight(content string, height, width int) string {
-	lines := strings.Split(content, "\n")
-	lines = lines[:min(len(lines), max(1, height))]
-	for len(lines) < max(1, height) {
-		lines = append(lines, strings.Repeat(" ", max(1, width)))
-	}
-	return strings.Join(lines, "\n")
 }
 
 // organizeProperties reports how a Capture was organized, from the record in

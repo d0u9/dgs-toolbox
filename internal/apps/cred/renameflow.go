@@ -1,6 +1,7 @@
 package cred
 
 import (
+	"dgs-toolbox/internal/tui/text"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -230,14 +231,14 @@ func (m keysModel) renameFlowView() string {
 		}
 	}
 	if len(hosts) > 0 {
-		lines = append(lines, wrapped(mutedStyle.Render("Other hosts: "+strings.Join(hosts, ", ")), inner)...)
+		lines = append(lines, text.Wrapped(mutedStyle.Render("Other hosts: "+strings.Join(hosts, ", ")), inner)...)
 	}
 	if flow.stage == keyRunning {
 		lines = append(lines, "", titleStyle.Render("Renaming…"))
 	}
 	if flow.err != "" {
 		lines = append(lines, "")
-		lines = append(lines, wrapped(warnStyle.Render("! "+flow.err), inner)...)
+		lines = append(lines, text.Wrapped(warnStyle.Render("! "+flow.err), inner)...)
 	}
 	hints := "↑↓ Field · ↵ Edit · esc Back"
 	if flow.form.IsActive() {

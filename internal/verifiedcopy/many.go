@@ -3,6 +3,7 @@ package verifiedcopy
 import (
 	"context"
 	"crypto/sha256"
+	"dgs-toolbox/internal/atomicfile"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -26,7 +27,7 @@ var openSource = os.Open
 var createdTemporary = func(destination string, file *os.File) {}
 
 // syncPublishedDirectory flushes a verified publication; tests delay that sync.
-var syncPublishedDirectory = SyncDirectory
+var syncPublishedDirectory = atomicfile.SyncDirectory
 
 // Target is one destination of CopyMany.
 type Target struct {

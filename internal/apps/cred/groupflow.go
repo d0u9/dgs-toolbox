@@ -1,6 +1,7 @@
 package cred
 
 import (
+	"dgs-toolbox/internal/tui/text"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -92,7 +93,7 @@ func (m *keysModel) startGroupFlow(action string) {
 			row := &flow.members[i]
 			row.detail = "! unavailable: host is missing or has errors"
 			if host, ok := m.snap.folder.Host(row.name); ok {
-				row.detail = plural(len(host.Keys), "key")
+				row.detail = text.Plural(len(host.Keys), "key")
 				if len(host.Keys) == 0 {
 					row.detail += " · ! no keys"
 				}
@@ -133,7 +134,7 @@ func (f *groupFlow) refresh() {
 		items[i] = scrolllist.Item{ID: strconv.Itoa(i), Label: "[" + mark + "] " + name, Detail: row.detail}
 	}
 	f.list.SetItems(items)
-	f.form.SetValue(groupHostsField, plural(count, "host")+" selected")
+	f.form.SetValue(groupHostsField, text.Plural(count, "host")+" selected")
 }
 
 func (f *groupFlow) fields() []string {
@@ -271,12 +272,12 @@ func (m keysModel) groupFlowView() string {
 	}
 	ids := f.fields()
 	lines := []string{titleStyle.Render(ansi.Truncate(title, inner, "…")), "", f.form.ViewFocusedWidth(ids[:len(ids)-1], true, inner), ""}
-	lines = append(lines, wrapped(mutedStyle.Render("Existing encrypted files keep their recipients."), inner)...)
+	lines = append(lines, text.Wrapped(mutedStyle.Render("Existing encrypted files keep their recipients."), inner)...)
 	if f.running {
 		lines = append(lines, titleStyle.Render("Saving…"))
 	}
 	if f.err != "" {
-		lines = append(lines, wrapped(warnStyle.Render("! "+f.err), inner)...)
+		lines = append(lines, text.Wrapped(warnStyle.Render("! "+f.err), inner)...)
 	}
 	hints := "↑↓ Field · ↵ Edit · n Save · esc Cancel"
 	if f.form.IsActive() {

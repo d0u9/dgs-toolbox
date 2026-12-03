@@ -1,6 +1,8 @@
 package capture
 
 import (
+	"dgs-toolbox/internal/entrytemplate"
+	"dgs-toolbox/internal/tui/text"
 	"encoding/json"
 	"fmt"
 	"path/filepath"
@@ -875,11 +877,11 @@ func (m archiveModel) leftColumn(width int) string {
 	focused := m.fields.Current() == archiveCapturesField
 	captures := m.captures
 	captures.SetSize(max(1, width-4), max(1, listHeight-2))
-	content := fitHeight(captures.View(focused, scanTitleStyle, scanMutedStyle), listHeight-2, width-4)
+	content := text.Fit(captures.View(focused, scanTitleStyle, scanMutedStyle), listHeight-2, width-4)
 	if m.loadError != "" {
-		content = fitHeight(scanMutedStyle.Render("! "+m.loadError), listHeight-2, width-4)
+		content = text.Fit(scanMutedStyle.Render("! "+m.loadError), listHeight-2, width-4)
 	} else if len(m.entries) == 0 {
-		content = fitHeight(scanMutedStyle.Render("· No captures found"), listHeight-2, width-4)
+		content = text.Fit(scanMutedStyle.Render("· No captures found"), listHeight-2, width-4)
 	}
 	list := fieldset.ViewFocused(capturesLegend(m.entries, width), content, width, focused)
 	return list + "\n" + m.rootControl.Fieldset(width, m.fields.Current() == archiveRootField)
@@ -890,7 +892,7 @@ func (m archiveModel) centerColumn(width int) string {
 	inner := max(1, width-4)
 	lines := strings.Split(m.detail(inner), "\n")
 	offset := min(m.detailOffset, max(0, len(lines)-(m.height-2)))
-	return fieldset.ViewFocused("CAPTURE", fitHeight(strings.Join(lines[offset:], "\n"), m.height-2, inner), width, focused)
+	return fieldset.ViewFocused("CAPTURE", text.Fit(strings.Join(lines[offset:], "\n"), m.height-2, inner), width, focused)
 }
 
 func (m *archiveModel) scrollDetail(delta int) {
@@ -938,7 +940,7 @@ func (m archiveModel) destinationPane(destination archiveDestination, width, hei
 	// The folder is named above its contents rather than in a control: it is
 	// configuration, so it is something to read and not something to change
 	// here.
-	body := header + "\n" + fitHeight(content, max(1, height-2-headerHeight), inner)
+	body := header + "\n" + text.Fit(content, max(1, height-2-headerHeight), inner)
 	return fieldset.ViewFocused(legend, body, width, focused)
 }
 
@@ -965,7 +967,7 @@ func (m archiveModel) detail(width int) string {
 		}
 	}
 	if mark := entry.record.Discard; mark != nil {
-		lines = append(lines, runFailedStyle.Render(truncate("✕ Marked to discard "+organizer.FormatTimestampDay(mark.DiscardedAt)+" — reject it", width)))
+		lines = append(lines, runFailedStyle.Render(truncate("✕ Marked to discard "+entrytemplate.FormatTimestampDay(mark.DiscardedAt)+" — reject it", width)))
 	}
 	lines = append(lines, "", divider.Labelled("PAYLOAD", width))
 	if len(entry.index.Payload) == 0 {
@@ -985,7 +987,7 @@ func (m archiveModel) detail(width int) string {
 		// The run is headed by when it happened and what it ran. Both are
 		// longer than a key column, so they head the block rather than sitting
 		// either side of one.
-		lines = append(lines, scanMutedStyle.Render(truncate(organizer.FormatTimestampDay(run.OrganizedAt)+"  ·  "+run.RecipeName, width)))
+		lines = append(lines, scanMutedStyle.Render(truncate(entrytemplate.FormatTimestampDay(run.OrganizedAt)+"  ·  "+run.RecipeName, width)))
 		for _, action := range run.Actions {
 			marker := "✓"
 			if !action.Executed {

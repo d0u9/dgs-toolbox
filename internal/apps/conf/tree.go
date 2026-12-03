@@ -186,7 +186,7 @@ func buildTree(targets []target.Target, exports []derive.ExportInstance) []*node
 				// A device profile that runs a program: one process, named
 				// by its profile, whose routes hang under it.
 				label = t.Profile
-				detail = "runs " + t.Service + " · " + plural(len(t.Routes), "route")
+				detail = "runs " + t.Service + " · " + text.Plural(len(t.Routes), "route")
 				routes = t.Routes
 			} else if t.Export != "" {
 				// Identity belongs in the label: muted details may disappear on
@@ -246,5 +246,3 @@ func foldArrow(expanded, foldable bool) string {
 	}
 	return "▸"
 }
-
-func plural(count int, noun string) string { return text.Plural(count, noun) }

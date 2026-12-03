@@ -4,6 +4,7 @@
 package conf
 
 import (
+	"dgs-toolbox/internal/tui/text"
 	"fmt"
 	"slices"
 	"sort"
@@ -188,7 +189,7 @@ func secretTabItems(groups []*secretGroup) []scrolllist.Item {
 		items = append(items, scrolllist.Item{
 			ID:     "secretinst:" + g.instance,
 			Label:  foldArrow(g.expanded, count > 0) + " " + g.instance,
-			Detail: plural(count, "credential"),
+			Detail: text.Plural(count, "credential"),
 		})
 		if !g.expanded {
 			continue
@@ -201,7 +202,7 @@ func secretTabItems(groups []*secretGroup) []scrolllist.Item {
 			items = append(items, scrolllist.Item{
 				ID:     "secretport:" + g.instance + "/" + port.port,
 				Label:  "  " + branch + port.port,
-				Detail: plural(len(port.entries), "credential"),
+				Detail: text.Plural(len(port.entries), "credential"),
 			})
 			for _, e := range port.entries {
 				items = append(items, scrolllist.Item{
@@ -336,7 +337,7 @@ func (m secretsModel) secretsStatus() string {
 	if m.loadErr != nil {
 		return "secrets unreadable"
 	}
-	out := plural(m.present+m.missing+m.orphaned, "credential")
+	out := text.Plural(m.present+m.missing+m.orphaned, "credential")
 	var notes []string
 	if m.missing > 0 {
 		notes = append(notes, fmt.Sprintf("%d missing", m.missing))

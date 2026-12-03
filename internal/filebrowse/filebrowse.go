@@ -9,6 +9,7 @@ package filebrowse
 import (
 	"dgs-toolbox/internal/atomicfile"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -204,7 +205,7 @@ func volumes() []string {
 var (
 	ErrEmptyName = errors.New("the name is empty")
 	ErrPathName  = errors.New("a name cannot hold a path")
-	ErrExists    = errors.New("something of that name is already there")
+	ErrExists    = fmt.Errorf("something of that name is already there: %w", fs.ErrExist)
 )
 
 // CheckName says whether a typed name may be used inside a folder.

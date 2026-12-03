@@ -1,12 +1,12 @@
 package capture
 
 import (
+	"dgs-toolbox/internal/entrytemplate"
 	"fmt"
 	"os"
 	"strings"
 
 	"dgs-toolbox/internal/apps/capture/archive"
-	"dgs-toolbox/internal/apps/capture/organizer"
 	"dgs-toolbox/internal/tui/datafield"
 	"dgs-toolbox/internal/tui/scrolllist"
 
@@ -45,7 +45,7 @@ func (v captureView) Label(entry captureEntry) string {
 // questions would send the reader across for every Capture.
 func (v captureView) Detail(entry captureEntry) string {
 	if v.byFolder {
-		if created := organizer.FormatTimestampDay(entry.index.CreatedAt); created != "" {
+		if created := entrytemplate.FormatTimestampDay(entry.index.CreatedAt); created != "" {
 			return created
 		}
 		return routeCaptureDetail(entry)
@@ -65,7 +65,7 @@ func (v captureView) Name() string {
 // on—when it was taken—rather than by its directory name, which carries no
 // meaning for the operator. The folder path remains available in the status bar.
 func routeCaptureLabel(entry captureEntry) string {
-	if created := organizer.FormatTimestampDay(entry.index.CreatedAt); created != "" {
+	if created := entrytemplate.FormatTimestampDay(entry.index.CreatedAt); created != "" {
 		return created
 	}
 	return entry.name + string(os.PathSeparator)

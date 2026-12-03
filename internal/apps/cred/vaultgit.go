@@ -1,6 +1,7 @@
 package cred
 
 import (
+	"dgs-toolbox/internal/tui/text"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -120,7 +121,7 @@ func defaultCommitMessage(snap gitrepo.Snapshot) string {
 	if len(snap.Changes) == 1 {
 		return "vault: update " + filepath.Base(snap.Changes[0].Path)
 	}
-	return fmt.Sprintf("vault: update %s", plural(len(snap.Changes), "file"))
+	return fmt.Sprintf("vault: update %s", text.Plural(len(snap.Changes), "file"))
 }
 
 func (m vaultModel) updateGit(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -183,10 +184,10 @@ func (m vaultModel) confirmGit() (tea.Model, tea.Cmd) {
 	}
 	var steps []string
 	if !flow.snap.Clean() {
-		steps = append(steps, fmt.Sprintf("commit %s", plural(len(flow.snap.Changes), "change")))
+		steps = append(steps, fmt.Sprintf("commit %s", text.Plural(len(flow.snap.Changes), "change")))
 	}
 	if flow.snap.Ahead > 0 && flow.snap.Remote != "" {
-		steps = append(steps, fmt.Sprintf("push %s already committed", plural(flow.snap.Ahead, "commit")))
+		steps = append(steps, fmt.Sprintf("push %s already committed", text.Plural(flow.snap.Ahead, "commit")))
 	}
 	if flow.snap.Remote != "" && len(steps) < 2 {
 		steps = append(steps, "push "+where)
@@ -196,7 +197,7 @@ func (m vaultModel) confirmGit() (tea.Model, tea.Cmd) {
 		notes = append(notes, "This repository has no remote, so nothing is pushed; the commit stays on this machine.")
 	}
 	if flow.snap.Behind > 0 {
-		notes = append(notes, fmt.Sprintf("%s is %s ahead of this branch, so the push may be rejected; press f to update first.", where, plural(flow.snap.Behind, "commit")))
+		notes = append(notes, fmt.Sprintf("%s is %s ahead of this branch, so the push may be rejected; press f to update first.", where, text.Plural(flow.snap.Behind, "commit")))
 	}
 	notes = append(notes, "Everything changed under "+tilde(flow.snap.Root)+" is staged, not only the vault folder.")
 	if !flow.snap.Clean() {
@@ -232,7 +233,7 @@ func changeSummary(changes []gitrepo.Change) string {
 	names := make([]string, 0, len(changes))
 	for i, c := range changes {
 		if i == gitChangesShown {
-			names = append(names, fmt.Sprintf("and %s more", plural(len(changes)-gitChangesShown, "path")))
+			names = append(names, fmt.Sprintf("and %s more", text.Plural(len(changes)-gitChangesShown, "path")))
 			break
 		}
 		names = append(names, c.Path)
@@ -271,7 +272,7 @@ func (m vaultModel) finishGit(msg gitPublishedMsg) (tea.Model, tea.Cmd) {
 func publishedNotice(result gitrepo.Result) string {
 	var parts []string
 	if result.Committed {
-		parts = append(parts, fmt.Sprintf("Committed %s as %s", plural(result.Staged, "file"), result.Commit))
+		parts = append(parts, fmt.Sprintf("Committed %s as %s", text.Plural(result.Staged, "file"), result.Commit))
 	}
 	if result.Pushed {
 		parts = append(parts, "pushed")
@@ -304,13 +305,13 @@ func (m vaultModel) gitView() string {
 	case gitRunning:
 		lines = append(lines, titleStyle.Render("Committing and pushing…"))
 	default:
-		lines = append(lines, wrapped(fmt.Sprintf("%s on %s, %s.", tilde(flow.snap.Root), branchName(flow.snap), plural(len(flow.snap.Changes), "change")), inner)...)
+		lines = append(lines, text.Wrapped(fmt.Sprintf("%s on %s, %s.", tilde(flow.snap.Root), branchName(flow.snap), text.Plural(len(flow.snap.Changes), "change")), inner)...)
 		lines = append(lines, "", mutedStyle.Render("Commit message"), "› "+flow.input.View())
 		footer = pageactions.Footer(inner, "↵ Continue · esc Cancel", pageactions.Inline("Continue", true))
 	}
 	if flow.err != "" {
 		lines = append(lines, "")
-		lines = append(lines, wrapped(warnStyle.Render("! "+flow.err), inner)...)
+		lines = append(lines, text.Wrapped(warnStyle.Render("! "+flow.err), inner)...)
 	}
 	return modalBox(lines, footer, w, h)
 }

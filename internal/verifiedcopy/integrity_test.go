@@ -53,8 +53,8 @@ func TestRequireExclusiveRefusesOptedInCheckRenameFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 	unsupported := func(string, string) error { return atomicfile.ErrNoExclusiveRename }
-	if err := publish(staged, final, unsupported, RequireExclusive); !errors.Is(err, ErrNoExclusiveRename) {
-		t.Fatalf("strict publication = %v, want ErrNoExclusiveRename", err)
+	if err := publish(staged, final, unsupported, RequireExclusive); !errors.Is(err, atomicfile.ErrNoExclusiveRename) {
+		t.Fatalf("strict publication = %v, want atomicfile.ErrNoExclusiveRename", err)
 	}
 	if _, err := os.Lstat(final); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("strict publication exposed final name: %v", err)
@@ -128,7 +128,7 @@ func TestAllowCheckRenameLocksTheRootAndNeverReplaces(t *testing.T) {
 	}
 	partial := write("partial", "photo A")
 	final := filepath.Join(root, "20261015", "a.JPG")
-	if err := publish(partial, final, unsupportedOp); !errors.Is(err, ErrNoExclusiveRename) {
+	if err := publish(partial, final, unsupportedOp); !errors.Is(err, atomicfile.ErrNoExclusiveRename) {
 		t.Fatalf("not opted in: %v", err)
 	}
 	release, err := AllowCheckRename(root)
@@ -157,14 +157,14 @@ func TestAllowCheckRenameLocksTheRootAndNeverReplaces(t *testing.T) {
 	}
 	// Outside the root, and after release, the fallback is refused again.
 	outside := filepath.Join(t.TempDir(), "b.JPG")
-	if err := publish(other, outside, unsupportedOp); !errors.Is(err, ErrNoExclusiveRename) {
+	if err := publish(other, outside, unsupportedOp); !errors.Is(err, atomicfile.ErrNoExclusiveRename) {
 		t.Fatalf("outside root: %v", err)
 	}
 	release()
 	if _, err := os.Stat(filepath.Join(root, LockName)); !os.IsNotExist(err) {
 		t.Fatal("lock left after release")
 	}
-	if err := publish(other, filepath.Join(root, "c.JPG"), unsupportedOp); !errors.Is(err, ErrNoExclusiveRename) {
+	if err := publish(other, filepath.Join(root, "c.JPG"), unsupportedOp); !errors.Is(err, atomicfile.ErrNoExclusiveRename) {
 		t.Fatalf("after release: %v", err)
 	}
 }

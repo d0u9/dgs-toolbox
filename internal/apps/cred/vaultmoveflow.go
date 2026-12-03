@@ -1,6 +1,7 @@
 package cred
 
 import (
+	"dgs-toolbox/internal/tui/text"
 	"errors"
 	"fmt"
 	"path"
@@ -286,14 +287,14 @@ func (m vaultModel) moveView() string {
 		mutedStyle.Render("An empty folder is the vault's own folder. A folder that does not exist is created."),
 	}
 	if folders := m.vaultFolders(); len(folders) > 0 {
-		lines = append(lines, wrapped(mutedStyle.Render("Folders: "+strings.Join(folders, ", ")), inner)...)
+		lines = append(lines, text.Wrapped(mutedStyle.Render("Folders: "+strings.Join(folders, ", ")), inner)...)
 	}
 	if flow.stage == keyRunning {
 		lines = append(lines, "", titleStyle.Render("Moving…"))
 	}
 	if flow.err != "" {
 		lines = append(lines, "")
-		lines = append(lines, wrapped(warnStyle.Render("! "+flow.err), inner)...)
+		lines = append(lines, text.Wrapped(warnStyle.Render("! "+flow.err), inner)...)
 	}
 	hints := "↑↓ Field · ↵ Edit · esc Back"
 	if flow.form.IsActive() {

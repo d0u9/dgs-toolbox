@@ -494,7 +494,7 @@ func (m InspectModel) updateShow(key string) (InspectModel, tea.Cmd) {
 			return m, nil
 		}
 		if len(f.Bytes) > clipboard.MaxSize {
-			flow.copied = fmt.Sprintf("! %s is larger than %s, more than a terminal clipboard takes", f.Path, plural(clipboard.MaxSize, "byte"))
+			flow.copied = fmt.Sprintf("! %s is larger than %s, more than a terminal clipboard takes", f.Path, text.Plural(clipboard.MaxSize, "byte"))
 			return m, nil
 		}
 		copyText, text, what := m.copy, string(f.Bytes), filepath.Base(f.Path)
@@ -565,13 +565,13 @@ func (m *InspectModel) planExport() {
 	}
 	if len(existing) > 0 && !flow.overwrite {
 		flow.err = fmt.Errorf("%s already %s; tick Replace to overwrite %s",
-			plural(len(existing), "file"), exists(len(existing)), them(len(existing)))
+			text.Plural(len(existing), "file"), exists(len(existing)), them(len(existing)))
 		return
 	}
 
 	flow.dialog = tuiconfirm.New(tuiconfirm.Config{
 		Title:        "EXPORT",
-		Message:      fmt.Sprintf("Write %s to %s?", plural(len(files), "file"), flow.where),
+		Message:      fmt.Sprintf("Write %s to %s?", text.Plural(len(files), "file"), flow.where),
 		Detail:       exportPlan(files, existing, flow.zip) + "\n\nThese are plaintext, with every credential in them.",
 		ConfirmLabel: "Export",
 		CancelLabel:  "Back",
@@ -597,7 +597,7 @@ func (m *InspectModel) planBundles(files []engine.File) {
 	}
 	if len(existing) > 0 && !flow.overwrite {
 		flow.err = fmt.Errorf("%s already %s; tick Replace to rebuild %s",
-			plural(len(existing), "bundle"), exists(len(existing)), them(len(existing)))
+			text.Plural(len(existing), "bundle"), exists(len(existing)), them(len(existing)))
 		return
 	}
 	// Empty leaves it to each bundle's node, and on the machine where the
@@ -633,7 +633,7 @@ func (m *InspectModel) planBundles(files []engine.File) {
 	}
 	flow.dialog = tuiconfirm.New(tuiconfirm.Config{
 		Title:   "EXPORT",
-		Message: fmt.Sprintf("Build %s in %s?", plural(len(flow.bundles), "bundle"), flow.where),
+		Message: fmt.Sprintf("Build %s in %s?", text.Plural(len(flow.bundles), "bundle"), flow.where),
 		Detail: strings.Join(lines, "\n") +
 			"\n\nEach holds ctl and the rendered files, plaintext, with every credential in them." +
 			"\nCopy one to its machine and run ./ctl install there.",
@@ -697,7 +697,7 @@ func describeBundles(files []engine.File, opt deploy.Options) (map[string]string
 		out[dir] = strings.Join(parts, " · ")
 	}
 	if len(bad) > 0 {
-		return nil, fmt.Errorf("%s cannot be built: %s", plural(len(bad), "bundle"), strings.Join(bad, "; "))
+		return nil, fmt.Errorf("%s cannot be built: %s", text.Plural(len(bad), "bundle"), strings.Join(bad, "; "))
 	}
 	return out, nil
 }
@@ -738,7 +738,7 @@ func (m InspectModel) brokenIn(instances []string) error {
 	if len(broken) == 0 {
 		return nil
 	}
-	return fmt.Errorf("%s cannot be rendered: %s", plural(len(broken), "target"), strings.Join(broken, "; "))
+	return fmt.Errorf("%s cannot be rendered: %s", text.Plural(len(broken), "target"), strings.Join(broken, "; "))
 }
 
 // exportPlan lists the files an export writes, marking those it replaces.
@@ -830,9 +830,9 @@ func (m *InspectModel) finishExport(msg exportDoneMsg) {
 	if noun == "" {
 		noun = "file"
 	}
-	m.notice = fmt.Sprintf("exported %s to %s", plural(msg.files, noun), msg.where)
+	m.notice = fmt.Sprintf("exported %s to %s", text.Plural(msg.files, noun), msg.where)
 	if noun == "bundle" {
-		m.notice = fmt.Sprintf("built %s in %s · copy each to its machine and run ./ctl install", plural(msg.files, noun), msg.where)
+		m.notice = fmt.Sprintf("built %s in %s · copy each to its machine and run ./ctl install", text.Plural(msg.files, noun), msg.where)
 	}
 	m.refresh()
 }
@@ -855,7 +855,7 @@ func (m InspectModel) exportView() string {
 		fields = append(fields, flow.form.ViewFocusedWidth([]string{id}, true, inner))
 	}
 	lines := []string{
-		titleStyle.Render("EXPORT") + mutedStyle.Render(" · "+plural(len(flow.instances), "target")),
+		titleStyle.Render("EXPORT") + mutedStyle.Render(" · "+text.Plural(len(flow.instances), "target")),
 		mutedStyle.Render(ansi.Truncate(targetSummary(flow.instances), inner, "…")),
 		"",
 		strings.Join(fields, "\n\n"),
@@ -924,7 +924,7 @@ func (m InspectModel) showView() string {
 		mutedStyle.Render(fmt.Sprintf("  %d/%d", flow.shown+1, len(flow.files)))
 	content := strings.TrimRight(string(f.Bytes), "\n")
 	if !utf8.Valid(f.Bytes) {
-		content = fmt.Sprintf("binary file, %s", plural(len(f.Bytes), "byte"))
+		content = fmt.Sprintf("binary file, %s", text.Plural(len(f.Bytes), "byte"))
 	}
 	lines := text.Wrapped(content, inner)
 	room := max(1, h-8)

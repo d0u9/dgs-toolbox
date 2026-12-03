@@ -1,6 +1,7 @@
 package cred
 
 import (
+	"dgs-toolbox/internal/tui/text"
 	"errors"
 	"fmt"
 	"strings"
@@ -91,7 +92,7 @@ func (m vaultModel) finishFetch(msg gitFetchedMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case snap.Behind == 0 && snap.Ahead > 0:
 		m.update = nil
-		m.notice = fmt.Sprintf("Up to date with %s; %s to publish with p", snap.Upstream, plural(snap.Ahead, "commit"))
+		m.notice = fmt.Sprintf("Up to date with %s; %s to publish with p", snap.Upstream, text.Plural(snap.Ahead, "commit"))
 		return m, nil
 	case snap.Behind == 0:
 		m.update = nil
@@ -102,7 +103,7 @@ func (m vaultModel) finishFetch(msg gitFetchedMsg) (tea.Model, tea.Cmd) {
 		// by stopping here, and nothing this page does can join the two.
 		m.update = nil
 		m.notice = fmt.Sprintf("! Diverged: %s here, %s on %s. Merge or rebase in a terminal.",
-			plural(snap.Ahead, "commit"), plural(snap.Behind, "commit"), snap.Upstream)
+			text.Plural(snap.Ahead, "commit"), text.Plural(snap.Behind, "commit"), snap.Upstream)
 		return m, nil
 	}
 	flow := m.update
@@ -110,7 +111,7 @@ func (m vaultModel) finishFetch(msg gitFetchedMsg) (tea.Model, tea.Cmd) {
 	flow.stage = updateConfirm
 	flow.dialog = confirm.New(confirm.Config{
 		Title:        "UPDATE",
-		Message:      fmt.Sprintf("Fast-forward %s to %s, %s?", snap.Branch, snap.Upstream, plural(snap.Behind, "commit")),
+		Message:      fmt.Sprintf("Fast-forward %s to %s, %s?", snap.Branch, snap.Upstream, text.Plural(snap.Behind, "commit")),
 		Detail:       incomingDetail(msg.result),
 		ConfirmLabel: "Update",
 		CancelLabel:  "Cancel",
@@ -125,7 +126,7 @@ func incomingDetail(result gitrepo.FetchResult) string {
 	var subjects []string
 	for i, c := range result.Commits {
 		if i == updateShown {
-			subjects = append(subjects, fmt.Sprintf("and %s more", plural(len(result.Commits)-updateShown, "commit")))
+			subjects = append(subjects, fmt.Sprintf("and %s more", text.Plural(len(result.Commits)-updateShown, "commit")))
 			break
 		}
 		subjects = append(subjects, c.Subject)
@@ -180,7 +181,7 @@ func (m vaultModel) finishUpdate(msg gitUpdatedMsg) (tea.Model, tea.Cmd) {
 	case msg.err != nil:
 		m.notice = "! Update failed: " + msg.err.Error()
 	default:
-		m.notice = fmt.Sprintf("Updated to %s (%s)", msg.snap.Upstream, plural(len(flow.result.Commits), "commit"))
+		m.notice = fmt.Sprintf("Updated to %s (%s)", msg.snap.Upstream, text.Plural(len(flow.result.Commits), "commit"))
 	}
 	// The files on disk may have changed either way, so the folder is read
 	// again rather than trusted.
@@ -203,7 +204,7 @@ func (m vaultModel) updateView() string {
 	}
 	if flow.err != "" {
 		lines = append(lines, "")
-		lines = append(lines, wrapped(warnStyle.Render("! "+flow.err), inner)...)
+		lines = append(lines, text.Wrapped(warnStyle.Render("! "+flow.err), inner)...)
 	}
 	return modalBox(lines, pageactions.Footer(inner, "esc Cancel", ""), w, h)
 }

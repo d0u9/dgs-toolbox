@@ -1,6 +1,7 @@
 package cred
 
 import (
+	"dgs-toolbox/internal/tui/text"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -542,7 +543,7 @@ func (m vaultModel) contentsHeader(width int) []string {
 			}
 			names = append(names, name)
 		}
-		lines = append(lines, wrapped(mutedStyle.Render("For "+strings.Join(names, ", ")), width)...)
+		lines = append(lines, text.Wrapped(mutedStyle.Render("For "+strings.Join(names, ", ")), width)...)
 	}
 	return append(lines, "")
 }
@@ -569,7 +570,7 @@ func (m vaultModel) contentsColumn(width int) string {
 	header := m.contentsHeader(inner)
 	list.SetSize(max(1, inner), max(1, m.height-2-len(header)))
 	content := strings.Join(header, "\n") + "\n" + list.View(focused, titleStyle, mutedStyle)
-	return fieldset.ViewFocused("CONTENTS · "+strings.ToUpper(m.open.opened.Name), fit(content, m.height-2, inner), width, focused)
+	return fieldset.ViewFocused("CONTENTS · "+strings.ToUpper(m.open.opened.Name), text.Fit(content, m.height-2, inner), width, focused)
 }
 
 func (m vaultModel) previewColumn(width int) string {
@@ -577,21 +578,21 @@ func (m vaultModel) previewColumn(width int) string {
 	focused := m.fields.Current() == previewField
 	entry, ok := m.selectedEntry()
 	if !ok {
-		return fieldset.ViewFocused("PREVIEW", fit("", m.height-2, inner), width, focused)
+		return fieldset.ViewFocused("PREVIEW", text.Fit("", m.height-2, inner), width, focused)
 	}
 	shown, named := entry.Path, path.Base(entry.Path)
 	if shown == actions.RootPath {
 		named = m.open.opened.Name
 		shown = named + "/ · the whole file"
 	}
-	lines := wrapped(property("Path", shown), inner)
+	lines := text.Wrapped(property("Path", shown), inner)
 	lines = append(lines, property("Type", string(entry.Kind)))
 	if entry.Kind != opened.KindDirectory && entry.Kind != opened.KindUnsafe {
 		lines = append(lines,
 			property("Size", humanSize(entry.Size)),
 			property("Mode", entry.Mode.Perm().String()),
 		)
-		lines = append(lines, wrapped(property("SHA-256", hex.EncodeToString(entry.SHA256[:])), inner)...)
+		lines = append(lines, text.Wrapped(property("SHA-256", hex.EncodeToString(entry.SHA256[:])), inner)...)
 	}
 	lines = append(lines, "")
 	body := m.previewBody(entry, inner)
@@ -603,7 +604,7 @@ func (m vaultModel) previewColumn(width int) string {
 	if len(body) > room {
 		legend += fmt.Sprintf(" · %d–%d of %d", scroll+1, end, len(body))
 	}
-	return fieldset.ViewFocused(legend, fit(strings.Join(lines, "\n"), m.height-2, inner), width, focused)
+	return fieldset.ViewFocused(legend, text.Fit(strings.Join(lines, "\n"), m.height-2, inner), width, focused)
 }
 
 func (m vaultModel) previewBody(entry opened.Entry, width int) []string {
@@ -615,9 +616,9 @@ func (m vaultModel) previewBody(entry opened.Entry, width int) []string {
 				count++
 			}
 		}
-		return []string{mutedStyle.Render(plural(count, "entry") + " directly inside")}
+		return []string{mutedStyle.Render(text.Plural(count, "entry") + " directly inside")}
 	case opened.KindUnsafe:
-		return wrapped(warnStyle.Render("! Not extracted: "+entry.Unsafe), width)
+		return text.Wrapped(warnStyle.Render("! Not extracted: "+entry.Unsafe), width)
 	case opened.KindOther:
 		return []string{mutedStyle.Render("Binary content, not shown.")}
 	}
@@ -626,7 +627,7 @@ func (m vaultModel) previewBody(entry opened.Entry, width int) []string {
 		for _, identity := range identities.Parse(entry.Data) {
 			if identity.Public.Key != "" {
 				lines = append(lines, "")
-				lines = append(lines, wrapped(property("Public", identity.Public.Key), width)...)
+				lines = append(lines, text.Wrapped(property("Public", identity.Public.Key), width)...)
 				if identity.Public.Fingerprint != "" {
 					lines = append(lines, property("SHA256", strings.TrimPrefix(identity.Public.Fingerprint, "SHA256:")))
 				}
@@ -638,7 +639,7 @@ func (m vaultModel) previewBody(entry opened.Entry, width int) []string {
 	}
 	var lines []string
 	for _, line := range strings.Split(strings.TrimSuffix(string(entry.Data), "\n"), "\n") {
-		lines = append(lines, wrapped(printable(line), width)...)
+		lines = append(lines, text.Wrapped(printable(line), width)...)
 	}
 	return lines
 }
@@ -664,9 +665,9 @@ func (m vaultModel) promptView() string {
 	inner := max(1, w-4)
 	lines := []string{titleStyle.Render("PASSPHRASE"), ""}
 	if prompt.identity != nil {
-		lines = append(lines, wrapped(fmt.Sprintf("%s is encrypted to %s, which is protected. Its passphrase unlocks it for this file only.", path.Base(prompt.file.Path), identityLabelFull(*prompt.identity)), inner)...)
+		lines = append(lines, text.Wrapped(fmt.Sprintf("%s is encrypted to %s, which is protected. Its passphrase unlocks it for this file only.", path.Base(prompt.file.Path), identityLabelFull(*prompt.identity)), inner)...)
 	} else {
-		lines = append(lines, wrapped(fmt.Sprintf("%s is encrypted with a passphrase.", path.Base(prompt.file.Path)), inner)...)
+		lines = append(lines, text.Wrapped(fmt.Sprintf("%s is encrypted with a passphrase.", path.Base(prompt.file.Path)), inner)...)
 	}
 	lines = append(lines, "", "› "+prompt.input.View())
 	if prompt.working {
@@ -674,7 +675,7 @@ func (m vaultModel) promptView() string {
 	}
 	if prompt.err != "" {
 		lines = append(lines, "")
-		lines = append(lines, wrapped(warnStyle.Render("! "+prompt.err), inner)...)
+		lines = append(lines, text.Wrapped(warnStyle.Render("! "+prompt.err), inner)...)
 	}
 	return modalBox(lines, pageactions.Footer(inner, "↵ Open · esc Cancel", pageactions.Inline("Open", true)), w, h)
 }

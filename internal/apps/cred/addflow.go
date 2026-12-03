@@ -1,6 +1,7 @@
 package cred
 
 import (
+	"dgs-toolbox/internal/tui/text"
 	"errors"
 	"fmt"
 	"os"
@@ -355,7 +356,7 @@ func (m vaultModel) addEncryption() string {
 	if m.add.withPassphrase {
 		return "with a passphrase"
 	}
-	return plural(len(m.chosenRecipients()), "recipient")
+	return text.Plural(len(m.chosenRecipients()), "recipient")
 }
 
 func (m vaultModel) mineChosen() bool { return m.add.choose.mine() }
@@ -505,11 +506,11 @@ func (m vaultModel) addView() string {
 	}
 	if flow.err != "" {
 		lines = append(lines, "")
-		lines = append(lines, wrapped(warnStyle.Render("! "+flow.err), inner)...)
+		lines = append(lines, text.Wrapped(warnStyle.Render("! "+flow.err), inner)...)
 	}
 	switch flow.stage {
 	case addRecipients:
-		return modalBox(lines, pageactions.Footer(inner, fmt.Sprintf("space Check · p Passphrase · esc Back · %s checked", plural(len(m.chosenRecipients()), "key")), pageactions.Inline("Continue", true)), w, h)
+		return modalBox(lines, pageactions.Footer(inner, fmt.Sprintf("space Check · p Passphrase · esc Back · %s checked", text.Plural(len(m.chosenRecipients()), "key")), pageactions.Inline("Continue", true)), w, h)
 	case addPassphrase:
 		return modalBox(lines, pageactions.Footer(inner, "tab Field · esc Back", pageactions.Inline("Continue", true)), w, h)
 	case addName:

@@ -1,6 +1,7 @@
 package cred
 
 import (
+	"dgs-toolbox/internal/tui/text"
 	"fmt"
 
 	"dgs-toolbox/internal/cred/recipients"
@@ -109,10 +110,10 @@ func (p *recipientPicker) refresh() {
 		case rowGroup:
 			groups++
 			label = fmt.Sprintf("%s %s", box, row.group.Name)
-			detail = plural(len(row.group.Hosts), "host")
+			detail = text.Plural(len(row.group.Hosts), "host")
 		case rowHost:
 			label = fmt.Sprintf("%s %s", box, row.host.Name)
-			detail = plural(len(row.host.Keys), "key")
+			detail = text.Plural(len(row.host.Keys), "key")
 			if len(row.host.Keys) == 0 {
 				detail = "no keys; nothing to check"
 			}

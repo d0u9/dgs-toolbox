@@ -6,6 +6,7 @@
 package conf
 
 import (
+	"dgs-toolbox/internal/tui/text"
 	"fmt"
 	"io"
 	"os"
@@ -87,7 +88,7 @@ func exportBundles(in io.Reader, out io.Writer, args []string, flags dgsapp.Flag
 	}
 
 	var existing []string
-	fmt.Fprintf(out, "%s in %s:\n", plural(len(dirs), "bundle"), where)
+	fmt.Fprintf(out, "%s in %s:\n", text.Plural(len(dirs), "bundle"), where)
 	for _, dir := range dirs {
 		suffix := ""
 		if _, err := os.Lstat(filepath.Join(where, dir)); err == nil {
@@ -103,10 +104,10 @@ func exportBundles(in io.Reader, out io.Writer, args []string, flags dgsapp.Flag
 	if len(existing) > 0 && !flags.Bool("overwrite") {
 		if flags.Bool("yes") {
 			return fmt.Errorf("%s already %s; pass --overwrite to rebuild %s",
-				plural(len(existing), "bundle"), exists(len(existing)), them(len(existing)))
+				text.Plural(len(existing), "bundle"), exists(len(existing)), them(len(existing)))
 		}
 		ok, err := rcli.Confirm(in, out, fmt.Sprintf("%s already %s. Rebuild %s and build the rest? [y/N] ",
-			plural(len(existing), "bundle"), exists(len(existing)), them(len(existing))))
+			text.Plural(len(existing), "bundle"), exists(len(existing)), them(len(existing))))
 		if err != nil {
 			return err
 		}
@@ -131,6 +132,6 @@ func exportBundles(in io.Reader, out io.Writer, args []string, flags dgsapp.Flag
 	if err := writeBundles(r, instances, dirs, where, opt); err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "wrote %s; copy one to its machine and run ./ctl install there\n", plural(len(dirs), "bundle"))
+	fmt.Fprintf(out, "wrote %s; copy one to its machine and run ./ctl install there\n", text.Plural(len(dirs), "bundle"))
 	return nil
 }

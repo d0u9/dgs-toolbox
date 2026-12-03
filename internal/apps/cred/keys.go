@@ -629,12 +629,12 @@ func (m keysModel) hostHeader(width int) []string {
 	}
 	lines := []string{property("File", filepath.ToSlash(host.File)), property("Groups", orNone(strings.Join(groups, ", ")))}
 	if host.Comment != "" {
-		lines = append(lines, wrapped(property("Comment", host.Comment), width)...)
+		lines = append(lines, text.Wrapped(property("Comment", host.Comment), width)...)
 	} else {
 		lines = append(lines, property("Comment", mutedStyle.Render("none; m adds one")))
 	}
 	for _, p := range m.warningsFor(host.File) {
-		lines = append(lines, wrapped(warnStyle.Render("! "+p.Message), width)...)
+		lines = append(lines, text.Wrapped(warnStyle.Render("! "+p.Message), width)...)
 	}
 	return lines
 }
@@ -715,41 +715,41 @@ func (m keysModel) leftColumn(width int) string {
 	case !m.loaded:
 		content = mutedStyle.Render("· Loading…")
 	case m.messages[m.tab] != "":
-		content = strings.Join(wrapped(mutedStyle.Render(m.messages[m.tab]), inner), "\n")
+		content = strings.Join(text.Wrapped(mutedStyle.Render(m.messages[m.tab]), inner), "\n")
 	default:
 		content = m.lists[m.tab].View(focused, titleStyle, mutedStyle)
 	}
-	return fieldset.ViewFocused(legend, fit(content, m.height-2, inner), width, focused)
+	return fieldset.ViewFocused(legend, text.Fit(content, m.height-2, inner), width, focused)
 }
 
 func (m keysModel) rightColumn(width int) string {
 	inner := width - 4
 	if !m.loaded || m.messages[m.tab] != "" {
-		return fieldset.View("DETAIL", fit("", m.height-2, inner), width)
+		return fieldset.View("DETAIL", text.Fit("", m.height-2, inner), width)
 	}
 	kind, index, ok := m.selectedIndex(m.tab)
 	if !ok {
-		return fieldset.View("DETAIL", fit("", m.height-2, inner), width)
+		return fieldset.View("DETAIL", text.Fit("", m.height-2, inner), width)
 	}
 	if kind == "problem" {
 		p := m.problems[m.tab][index]
-		lines := append([]string{property("Severity", p.severity)}, wrapped(property("Path", p.path), inner)...)
+		lines := append([]string{property("Severity", p.severity)}, text.Wrapped(property("Path", p.path), inner)...)
 		lines = append(lines, "")
-		lines = append(lines, wrapped(p.message, inner)...)
-		return fieldset.View("PROBLEM", fit(strings.Join(lines, "\n"), m.height-2, inner), width)
+		lines = append(lines, text.Wrapped(p.message, inner)...)
+		return fieldset.View("PROBLEM", text.Fit(strings.Join(lines, "\n"), m.height-2, inner), width)
 	}
 	switch m.tab {
 	case tabIdentities:
 		identity := m.snap.scan.Identities[index]
-		return fieldset.View(strings.ToUpper(filepath.Base(identity.Path)), fit(strings.Join(m.identityDetail(identity, inner), "\n"), m.height-2, inner), width)
+		return fieldset.View(strings.ToUpper(filepath.Base(identity.Path)), text.Fit(strings.Join(m.identityDetail(identity, inner), "\n"), m.height-2, inner), width)
 	case tabHosts:
 		host := m.snap.folder.Hosts[index]
 		top := m.headerHeight()
-		header := fieldset.View(strings.ToUpper(host.Name), fit(strings.Join(m.hostHeader(inner), "\n"), top-2, inner), width)
+		header := fieldset.View(strings.ToUpper(host.Name), text.Fit(strings.Join(m.hostHeader(inner), "\n"), top-2, inner), width)
 		return header + "\n" + m.keysPane(width, m.height-top)
 	default:
 		group := m.snap.folder.Groups[index]
-		return fieldset.View(strings.ToUpper(group.Name), fit(strings.Join(m.groupDetail(group, inner), "\n"), m.height-2, inner), width)
+		return fieldset.View(strings.ToUpper(group.Name), text.Fit(strings.Join(m.groupDetail(group, inner), "\n"), m.height-2, inner), width)
 	}
 }
 
@@ -757,12 +757,12 @@ func (m keysModel) keysPane(width, height int) string {
 	inner := width - 4
 	focused := m.fields.Current() == keysField
 	listRows := max(1, height-2-fullKeyRows-1)
-	lines := []string{fit(m.keys.View(focused, titleStyle, mutedStyle), listRows, inner), ""}
+	lines := []string{text.Fit(m.keys.View(focused, titleStyle, mutedStyle), listRows, inner), ""}
 	if key, ok := m.selectedKey(); ok {
 		lines = append(lines, keyMetaLines(key.Meta, inner)...)
-		lines = append(lines, wrapped(mutedStyle.Render(key.Key), inner)...)
+		lines = append(lines, text.Wrapped(mutedStyle.Render(key.Key), inner)...)
 	}
-	return fieldset.ViewFocused("KEYS", fit(strings.Join(lines, "\n"), height-2, inner), width, focused)
+	return fieldset.ViewFocused("KEYS", text.Fit(strings.Join(lines, "\n"), height-2, inner), width, focused)
 }
 
 func (m keysModel) identityDetail(identity identities.Identity, width int) []string {
@@ -770,28 +770,28 @@ func (m keysModel) identityDetail(identity identities.Identity, width int) []str
 	if identity.Line > 0 {
 		path += ":" + strconv.Itoa(identity.Line)
 	}
-	lines := append(wrapped(property("Path", path), width), property("Type", identity.Kind))
+	lines := append(text.Wrapped(property("Path", path), width), property("Type", identity.Kind))
 	status := identity.Status.String()
 	if identity.Message != "" {
 		status += " — " + identity.Message
 	}
-	lines = append(lines, wrapped(property("Status", status), width)...)
+	lines = append(lines, text.Wrapped(property("Status", status), width)...)
 	if identity.Public.Key != "" {
 		matches := identities.Matches(identity, m.snap.folder)
 		if len(matches) == 0 {
 			lines = append(lines, warnStyle.Render(property("Host", "unregistered")))
-			lines = append(lines, wrapped(mutedStyle.Render("  Add this public key to "+recipients.HostsDir+"/<name>.json in the recipient folder."), width)...)
+			lines = append(lines, text.Wrapped(mutedStyle.Render("  Add this public key to "+recipients.HostsDir+"/<name>.json in the recipient folder."), width)...)
 		}
 		for _, match := range matches {
 			lines = append(lines, property("Host", match.Host+" · "+match.Key.Description))
 		}
 	}
 	for _, warning := range identity.Warnings {
-		lines = append(lines, wrapped(warnStyle.Render("! "+warning), width)...)
+		lines = append(lines, text.Wrapped(warnStyle.Render("! "+warning), width)...)
 	}
 	if identity.Public.Key != "" {
 		lines = append(lines, "", titleStyle.Render("Public key"))
-		lines = append(lines, wrapped(identity.Public.Key, width)...)
+		lines = append(lines, text.Wrapped(identity.Public.Key, width)...)
 		if identity.Public.Fingerprint != "" {
 			lines = append(lines, mutedStyle.Render(identity.Public.Fingerprint))
 		}
@@ -802,7 +802,7 @@ func (m keysModel) identityDetail(identity identities.Identity, width int) []str
 func (m keysModel) groupDetail(group recipients.Group, width int) []string {
 	lines := []string{property("File", filepath.ToSlash(group.File)), ""}
 	for _, p := range m.warningsFor(group.File) {
-		lines = append(lines, wrapped(warnStyle.Render("! "+p.Message), width)...)
+		lines = append(lines, text.Wrapped(warnStyle.Render("! "+p.Message), width)...)
 	}
 	lines = append(lines, titleStyle.Render(fmt.Sprintf("Hosts (%d)", len(group.Hosts))))
 	if len(group.Hosts) == 0 {
@@ -810,7 +810,7 @@ func (m keysModel) groupDetail(group recipients.Group, width int) []string {
 	}
 	for _, name := range group.Hosts {
 		host, _ := m.snap.folder.Host(name)
-		lines = append(lines, fmt.Sprintf("%s  %s", name, mutedStyle.Render(plural(len(host.Keys), "key"))))
+		lines = append(lines, fmt.Sprintf("%s  %s", name, mutedStyle.Render(text.Plural(len(host.Keys), "key"))))
 	}
 	return lines
 }
@@ -869,15 +869,15 @@ func (m keysModel) summary() string {
 				unregistered++
 			}
 		}
-		parts := []string{plural(len(m.snap.scan.Identities), "identity")}
+		parts := []string{text.Plural(len(m.snap.scan.Identities), "identity")}
 		if unregistered > 0 {
 			parts = append(parts, fmt.Sprintf("%d unregistered", unregistered))
 		}
 		return strings.Join(parts, " · ")
 	case tabHosts:
-		return m.folderSummary(plural(len(m.snap.folder.Hosts), "host"))
+		return m.folderSummary(text.Plural(len(m.snap.folder.Hosts), "host"))
 	default:
-		return m.folderSummary(plural(len(m.snap.folder.Groups), "group"))
+		return m.folderSummary(text.Plural(len(m.snap.folder.Groups), "group"))
 	}
 }
 
@@ -892,10 +892,10 @@ func (m keysModel) folderSummary(count string) string {
 	}
 	parts := []string{count}
 	if errors > 0 {
-		parts = append(parts, plural(errors, "error"))
+		parts = append(parts, text.Plural(errors, "error"))
 	}
 	if warnings > 0 {
-		parts = append(parts, plural(warnings, "warning"))
+		parts = append(parts, text.Plural(warnings, "warning"))
 	}
 	return strings.Join(parts, " · ")
 }
@@ -913,7 +913,7 @@ func keyMetaLines(meta recipients.Meta, width int) []string {
 	var lines []string
 	for _, field := range [][2]string{{"Origin", meta.Origin}, {"Added", meta.Added}, {"Private", meta.PrivateKey}, {"Comment", meta.Comment}} {
 		if field[1] != "" {
-			lines = append(lines, wrapped(property(field[0], field[1]), width)...)
+			lines = append(lines, text.Wrapped(property(field[0], field[1]), width)...)
 		}
 	}
 	return lines
@@ -930,10 +930,5 @@ func orNone(value string) string {
 	return value
 }
 
-func plural(count int, noun string) string { return text.Plural(count, noun) }
-
 // wrapped breaks text into lines of width cells, breaking inside words when it
 // has to, since a public key has no spaces to break at.
-func wrapped(s string, width int) []string { return text.Wrapped(s, width) }
-
-func fit(content string, height, width int) string { return text.Fit(content, height, width) }

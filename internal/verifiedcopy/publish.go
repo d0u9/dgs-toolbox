@@ -39,11 +39,11 @@ func publish(temporary, final string, move func(string, string) error, policy ..
 		// behind is removed as stale by the next copy of this name.
 		return nil
 	}
-	if !errors.Is(err, ErrNoExclusiveRename) {
+	if !errors.Is(err, atomicfile.ErrNoExclusiveRename) {
 		return err
 	}
 	if slices.Contains(policy, RequireExclusive) || !checkRenameAllowed(final) {
-		return fmt.Errorf("safe publication is unsupported: %w", ErrNoExclusiveRename)
+		return fmt.Errorf("safe publication is unsupported: %w", atomicfile.ErrNoExclusiveRename)
 	}
 	if _, err := os.Lstat(final); err == nil {
 		return fmt.Errorf("%w: %s", os.ErrExist, final)
@@ -161,10 +161,6 @@ func checkRenameAllowed(final string) bool {
 // EPERM is among them because FAT and exFAT volumes, and some FUSE and SMB
 // mounts, answer link(2) with it. A real permission failure costs nothing by
 // trying the hard-link fallback; a failure there still refuses publication.
-// ErrNoExclusiveRename says a filesystem can neither refuse an existing name
-// on rename nor hard-link, and the destination was not opted in.
-var ErrNoExclusiveRename = atomicfile.ErrNoExclusiveRename
-
 // ErrUnsafePublication says a directory can neither refuse an existing name
 // on rename nor hard-link, so Publish would refuse every file there.
 var ErrUnsafePublication = errors.New("this filesystem cannot refuse an existing name (no exclusive rename or hard link)")

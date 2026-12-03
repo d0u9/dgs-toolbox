@@ -2,6 +2,7 @@ package cred
 
 import (
 	"context"
+	"dgs-toolbox/internal/tui/text"
 	"fmt"
 	"path"
 	"path/filepath"
@@ -775,7 +776,7 @@ func (m vaultModel) leftColumn(width int) string {
 	inner := width - 4
 	var content string
 	if message := m.message(); message != "" {
-		content = strings.Join(wrapped(mutedStyle.Render(message), inner), "\n")
+		content = strings.Join(text.Wrapped(mutedStyle.Render(message), inner), "\n")
 	} else {
 		content = m.list.View(true, titleStyle, mutedStyle)
 	}
@@ -783,12 +784,12 @@ func (m vaultModel) leftColumn(width int) string {
 	if m.root != "" {
 		legend += " · " + tilde(m.root)
 	}
-	return fieldset.ViewFocused(legend, fit(content, m.height-2, inner), width, m.fields.Current() == listField)
+	return fieldset.ViewFocused(legend, text.Fit(content, m.height-2, inner), width, m.fields.Current() == listField)
 }
 
 func (m vaultModel) rightColumn(width int) string {
 	inner := width - 4
-	empty := fieldset.View("DETAIL", fit("", m.height-2, inner), width)
+	empty := fieldset.View("DETAIL", text.Fit("", m.height-2, inner), width)
 	if m.message() != "" {
 		return empty
 	}
@@ -812,18 +813,18 @@ func (m vaultModel) rightColumn(width int) string {
 		index, _ := strconv.Atoi(value)
 		p := m.problems()[index]
 		legend = "PROBLEM"
-		lines = append(wrapped(property("Path", p.path), inner), "")
-		lines = append(lines, wrapped(p.message, inner)...)
+		lines = append(text.Wrapped(property("Path", p.path), inner), "")
+		lines = append(lines, text.Wrapped(p.message, inner)...)
 	case "file":
 		file, report, _ := m.selectedFile()
 		legend = strings.ToUpper(path.Base(file.Path))
 		lines = m.fileDetail(file, report, inner)
 	}
-	return fieldset.View(legend, fit(strings.Join(lines, "\n"), m.height-2, inner), width)
+	return fieldset.View(legend, text.Fit(strings.Join(lines, "\n"), m.height-2, inner), width)
 }
 
 func (m vaultModel) fileDetail(file vault.File, report vault.Report, width int) []string {
-	lines := wrapped(property("Path", file.Path), width)
+	lines := text.Wrapped(property("Path", file.Path), width)
 	lines = append(lines,
 		property("Size", humanSize(file.Size)),
 		property("Modified", file.ModTime.Local().Format("2006-01-02 15:04")),
@@ -835,15 +836,15 @@ func (m vaultModel) fileDetail(file vault.File, report vault.Report, width int) 
 	lines = append(lines, "", property("Status", status))
 	if rec, err := record.Read(record.PathFor(filepath.Join(m.root, filepath.FromSlash(file.Path)))); err == nil && rec.Comment != "" {
 		lines = append(lines, "")
-		lines = append(lines, wrapped(property("Comment", rec.Comment), width)...)
+		lines = append(lines, text.Wrapped(property("Comment", rec.Comment), width)...)
 	}
 	switch {
 	case report.OpenedBy != "":
-		lines = append(lines, wrapped(property("Opens", report.OpenedBy), width)...)
+		lines = append(lines, text.Wrapped(property("Opens", report.OpenedBy), width)...)
 	case len(report.Protected) > 0:
-		lines = append(lines, wrapped(property("Needs", strings.Join(report.Protected, ", ")+" (passphrase)"), width)...)
+		lines = append(lines, text.Wrapped(property("Needs", strings.Join(report.Protected, ", ")+" (passphrase)"), width)...)
 	case report.Message != "":
-		lines = append(lines, wrapped(warnStyle.Render(property("Problem", report.Message)), width)...)
+		lines = append(lines, text.Wrapped(warnStyle.Render(property("Problem", report.Message)), width)...)
 	}
 	if report.Armored {
 		lines = append(lines, property("Format", "armored"))
@@ -867,7 +868,7 @@ func (m vaultModel) fileDetail(file vault.File, report vault.Report, width int) 
 		for _, host := range report.Hosts {
 			lines = append(lines, host)
 		}
-		lines = append(lines, wrapped(mutedStyle.Render("SSH keys only, matched by a four-byte tag; X25519 recipients are not shown."), width)...)
+		lines = append(lines, text.Wrapped(mutedStyle.Render("SSH keys only, matched by a four-byte tag; X25519 recipients are not shown."), width)...)
 	}
 	return lines
 }
@@ -984,7 +985,7 @@ func (m vaultModel) summary() string {
 			decryptable++
 		}
 	}
-	parts := []string{plural(len(m.listing.Files), "file"), fmt.Sprintf("%d decryptable", decryptable)}
+	parts := []string{text.Plural(len(m.listing.Files), "file"), fmt.Sprintf("%d decryptable", decryptable)}
 	if m.pending > 0 {
 		parts = append(parts, fmt.Sprintf("%d checking", m.pending))
 	}

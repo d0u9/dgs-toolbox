@@ -1,6 +1,7 @@
 package cred
 
 import (
+	"dgs-toolbox/internal/tui/text"
 	"fmt"
 	"path"
 	"path/filepath"
@@ -129,7 +130,7 @@ func (m vaultModel) commentView() string {
 	}
 	if flow.err != "" {
 		lines = append(lines, "")
-		lines = append(lines, wrapped(warnStyle.Render("! "+flow.err), inner)...)
+		lines = append(lines, text.Wrapped(warnStyle.Render("! "+flow.err), inner)...)
 	}
 	return modalBox(lines, pageactions.Footer(inner, "esc Cancel", pageactions.Inline("Continue", true)), w, h)
 }

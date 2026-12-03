@@ -3,6 +3,7 @@ package imagepdf
 import (
 	"context"
 	"crypto/sha256"
+	"dgs-toolbox/internal/doc/docfile"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -42,7 +43,7 @@ const Version = "dgs-imagepdf-v2"
 // local cache. A single PDF is answered as it is. The key holds the
 // converter version and every input's extension and content, never a path.
 func Cached(ctx context.Context, sources []string, dir string) (string, error) {
-	if len(sources) == 1 && !Supported(sources[0]) {
+	if len(sources) == 1 && !docfile.IsImage(sources[0]) {
 		return sources[0], nil
 	}
 	select {
@@ -55,7 +56,7 @@ func Cached(ctx context.Context, sources []string, dir string) (string, error) {
 	h := sha256.New()
 	h.Write([]byte(Version))
 	for i, source := range sources {
-		if !Supported(source) {
+		if !docfile.IsImage(source) {
 			return "", fmt.Errorf("%s: only images become pages", filepath.Base(source))
 		}
 		data, err := Read(source)

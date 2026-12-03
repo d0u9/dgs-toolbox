@@ -1,6 +1,7 @@
 package cred
 
 import (
+	"dgs-toolbox/internal/tui/text"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -161,16 +162,16 @@ func (m keysModel) usage(keys []string, deleting bool) string {
 	case len(usage.Files) == 0:
 		notes = append(notes, "No file in the vault is recorded as encrypted to it.")
 	case len(usage.Only) == 0:
-		notes = append(notes, fmt.Sprintf("%s in the vault %s encrypted to it and to other keys too.", plural(len(usage.Files), "file"), isOrAre(len(usage.Files))))
+		notes = append(notes, fmt.Sprintf("%s in the vault %s encrypted to it and to other keys too.", text.Plural(len(usage.Files), "file"), isOrAre(len(usage.Files))))
 	default:
 		lost := "can no longer be opened by a key this change leaves registered"
 		if deleting {
 			lost = "cannot be opened again"
 		}
-		notes = append(notes, fmt.Sprintf("%s in the vault %s encrypted only to it and %s: %s.", plural(len(usage.Only), "file"), isOrAre(len(usage.Only)), lost, listSome(usage.Only, 3)))
+		notes = append(notes, fmt.Sprintf("%s in the vault %s encrypted only to it and %s: %s.", text.Plural(len(usage.Only), "file"), isOrAre(len(usage.Only)), lost, listSome(usage.Only, 3)))
 	}
 	if len(usage.Unreadable) > 0 {
-		notes = append(notes, fmt.Sprintf("%s could not be read, so this may be incomplete.", plural(len(usage.Unreadable), "record")))
+		notes = append(notes, fmt.Sprintf("%s could not be read, so this may be incomplete.", text.Plural(len(usage.Unreadable), "record")))
 	}
 	return strings.Join(notes, " ")
 }
@@ -188,7 +189,7 @@ func (m *keysModel) startDeleteHost() {
 			}
 		}
 	}
-	message := fmt.Sprintf("Move %s to the trash, with its %s", filepath.ToSlash(host.File), plural(len(host.Keys), "public key"))
+	message := fmt.Sprintf("Move %s to the trash, with its %s", filepath.ToSlash(host.File), text.Plural(len(host.Keys), "public key"))
 	if len(groups) > 0 {
 		message += ", and remove " + host.Name + " from " + strings.Join(groups, ", ")
 	}

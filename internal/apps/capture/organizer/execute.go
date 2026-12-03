@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"dgs-toolbox/internal/entrytemplate"
 	"dgs-toolbox/internal/timeline"
 )
 
@@ -307,12 +306,3 @@ func createDailyNote(ctx Context, path string) error {
 }
 
 // timeOf takes the wall clock the Capture recorded, without converting it.
-func timeOf(createdAt string) string { return entrytemplate.TimeOf(createdAt) }
-
-// FormatTimestamp renders an RFC 3339 timestamp as a compact wall clock keeping
-// the offset it was written with: 2026-09-09 21:31:22 +10.
-func FormatTimestamp(value string) string { return entrytemplate.FormatTimestamp(value) }
-
-// FormatTimestampDay is FormatTimestamp with the day of the week after the
-// date: 2026-09-09 Wed 21:31:22 +10.
-func FormatTimestampDay(value string) string { return entrytemplate.FormatTimestampDay(value) }

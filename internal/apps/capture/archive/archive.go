@@ -19,7 +19,7 @@ import (
 // name. A Capture is never merged into one that is already there: two Captures
 // sharing a folder name is a question only the reader can answer, and guessing
 // at it would bury one of them inside the other.
-var ErrExists = errors.New("a directory of that name is already archived")
+var ErrExists = fmt.Errorf("a directory of that name is already archived: %w", fs.ErrExist)
 
 // Destination is where a Capture would land under the given archive root. It
 // keeps its own directory name: the name is what the index and the record refer

@@ -393,7 +393,7 @@ func (inst serviceInstance) clientSuffix() string {
 	if inst.clients == 0 {
 		return ""
 	}
-	return " · " + plural(inst.clients, "file") + " for people"
+	return " · " + text.Plural(inst.clients, "file") + " for people"
 }
 
 // counts is a service's deployments. A service with one server and forty
@@ -408,9 +408,9 @@ func (g *serviceGroup) counts() string {
 		ports += len(inst.ports)
 		clients += inst.clients
 	}
-	out := plural(len(g.instances), "instance") + ", " + plural(ports, "port")
+	out := text.Plural(len(g.instances), "instance") + ", " + text.Plural(ports, "port")
 	if clients > 0 {
-		out += ", " + plural(clients, "file") + " for people"
+		out += ", " + text.Plural(clients, "file") + " for people"
 	}
 	return out
 }
@@ -588,7 +588,7 @@ func nodeTabItems(groups []*groupRow) ([]scrolllist.Item, [][]string) {
 			items = append(items, scrolllist.Item{
 				ID:     "group:" + g.name,
 				Label:  foldArrow(g.expanded, true) + " " + g.name,
-				Detail: what + fieldSeparator + plural(len(nodes), "node"),
+				Detail: what + fieldSeparator + text.Plural(len(nodes), "node"),
 			})
 			rows = append(rows, instancesOf(nodes))
 			if !g.expanded {
@@ -613,7 +613,7 @@ func userTabItems(groups []*groupRow) ([]scrolllist.Item, [][]string) {
 		items = append(items, scrolllist.Item{
 			ID:     "user:" + g.name,
 			Label:  foldArrow(g.expanded, len(g.nodes) > 0) + " " + g.name,
-			Detail: plural(len(g.nodes), holderWord(g.nodes)),
+			Detail: text.Plural(len(g.nodes), holderWord(g.nodes)),
 		})
 		rows = append(rows, instancesOf(g.nodes))
 		if !g.expanded {
@@ -707,7 +707,7 @@ func treeRows(nodes []*nodeGroup, indent, unit string) ([]scrolllist.Item, [][]s
 			rows = append(rows, nil)
 			continue
 		}
-		items = append(items, scrolllist.Item{ID: kind + ":" + n.key, Label: label, Detail: what + plural(len(n.instances), unit)})
+		items = append(items, scrolllist.Item{ID: kind + ":" + n.key, Label: label, Detail: what + text.Plural(len(n.instances), unit)})
 		rows = append(rows, instancesOf([]*nodeGroup{n}))
 		if !n.expanded {
 			continue
@@ -1077,12 +1077,12 @@ func (m InspectModel) Status() tui.Status {
 	// What the cursor is on is already the detail pane's own legend, so the
 	// centre carries what the whole tab amounts to instead — for Secrets,
 	// whether the store is in step, which is the reason that tab exists.
-	center := plural(len(m.nodes), "node")
+	center := text.Plural(len(m.nodes), "node")
 	switch m.tab {
 	case tabUsers:
-		center = plural(len(m.users), "user")
+		center = text.Plural(len(m.users), "user")
 	case tabServices:
-		center = plural(len(m.services), "service")
+		center = text.Plural(len(m.services), "service")
 	case tabSecrets:
 		center = m.secrets.secretsStatus()
 	}
@@ -1091,7 +1091,7 @@ func (m InspectModel) Status() tui.Status {
 	case tabNodes, tabUsers:
 		right = "r Refresh  [/] Tab  Space Mark  a All  x Export  t Graph"
 		if n := m.markedCount(); n > 0 {
-			center += " · " + plural(n, "instance") + " marked"
+			center += " · " + text.Plural(n, "instance") + " marked"
 		}
 	}
 	if m.export != nil {
@@ -1197,7 +1197,7 @@ func renderNodeDetail(l InspectData, id string) (string, error) {
 		}
 	}
 	sort.Slice(rows, func(i, j int) bool { return rows[i][0] < rows[j][0] })
-	section(&b, plural(len(rows), "instance"), columns(rows))
+	section(&b, text.Plural(len(rows), "instance"), columns(rows))
 	return b.String(), nil
 }
 
@@ -1347,7 +1347,7 @@ func textInstanceDetail(l InspectData, id, service, node, user string, inst inve
 		}
 		secretRows = append(secretRows, []string{path.String(), note})
 	}
-	section(&b, plural(len(secretRows), "secret")+", values not shown", columns(secretRows))
+	section(&b, text.Plural(len(secretRows), "secret")+", values not shown", columns(secretRows))
 
 	return b.String(), nil
 }
@@ -1397,7 +1397,7 @@ func renderUserDetail(l InspectData, id string) (string, error) {
 			carried = append(carried, credential)
 		}
 	}
-	kind := plural(len(owned), "device")
+	kind := text.Plural(len(owned), "device")
 	if u.Devices == inventory.DevicesNone {
 		kind = "none declared, no node file"
 	}
@@ -1421,7 +1421,7 @@ func renderUserDetail(l InspectData, id string) (string, error) {
 		}
 		accessRows = append(accessRows, []string{name, "enters " + r.Hops[0]})
 	}
-	section(&b, plural(len(accessRows), "route")+" granted", columns(accessRows))
+	section(&b, text.Plural(len(accessRows), "route")+" granted", columns(accessRows))
 
 	if len(carried) > 0 {
 		section(&b, "carried by hand, renders", columns(userInstanceRows(l, id, "", u.Access)))
@@ -1453,7 +1453,7 @@ func renderUserDetail(l InspectData, id string) (string, error) {
 		grantRows = append(grantRows, []string{path.String(), g.Principal.Name})
 	}
 	sort.Slice(grantRows, func(i, j int) bool { return grantRows[i][0] < grantRows[j][0] })
-	section(&b, plural(len(grantRows), "credential")+", values not shown", columns(grantRows))
+	section(&b, text.Plural(len(grantRows), "credential")+", values not shown", columns(grantRows))
 	return b.String(), nil
 }
 
@@ -1580,7 +1580,7 @@ func renderServiceDetail(l InspectData, id string) (string, error) {
 	// granted a route into it. The two are separate counts, and a server
 	// with no route into it yet has the first without the second.
 	if rendered := filesOf(l, id); rendered > 0 {
-		line(&b, "  "+plural(rendered, "file")+" written out for people")
+		line(&b, "  "+text.Plural(rendered, "file")+" written out for people")
 	}
 	var instances []serviceInstance
 	for _, g := range buildServiceGroups(l) {
@@ -1700,7 +1700,7 @@ func renderPortDetail(l InspectData, id string) (string, error) {
 		path := secretstore.Path{Instance: instance, Port: port, Group: principal.Group, Name: principal.Slot}
 		rows = append(rows, []string{principal.Name, path.String()})
 	}
-	section(&b, plural(len(principals), "account")+", values not shown", columns(rows))
+	section(&b, text.Plural(len(principals), "account")+", values not shown", columns(rows))
 	return b.String(), nil
 }
 

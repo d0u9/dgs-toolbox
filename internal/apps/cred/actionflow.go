@@ -1,6 +1,7 @@
 package cred
 
 import (
+	"dgs-toolbox/internal/tui/text"
 	"fmt"
 	"os"
 	"path"
@@ -410,7 +411,7 @@ func (m vaultModel) planAction() (tea.Model, tea.Cmd) {
 	if flow.action.ID == actions.DirSave {
 		target := tilde(plan.Dirs[0].Path)
 		config.Message = fmt.Sprintf("Write %s and %s into %s?",
-			plural(len(plan.Writes), "file"), plural(len(plan.Dirs)-1, "folder"), target)
+			text.Plural(len(plan.Writes), "file"), text.Plural(len(plan.Dirs)-1, "folder"), target)
 		var notes []string
 		if len(plan.Skipped) > 0 {
 			notes = append(notes, "Not written: "+strings.Join(plan.Skipped, ", ")+".")
@@ -467,7 +468,7 @@ func (m vaultModel) runAction() tea.Cmd {
 		}
 		summary := "Wrote " + strings.Join(paths, ", ")
 		if id == actions.DirSave {
-			summary = fmt.Sprintf("Wrote %s into %s", plural(len(plan.Writes), "file"), tilde(plan.Dirs[0].Path))
+			summary = fmt.Sprintf("Wrote %s into %s", text.Plural(len(plan.Writes), "file"), tilde(plan.Dirs[0].Path))
 			if len(plan.Skipped) > 0 {
 				summary += fmt.Sprintf(" · skipped %d unsafe", len(plan.Skipped))
 			}
@@ -521,14 +522,14 @@ func (m vaultModel) actionView() string {
 			note = "Host name is the server's IP address or domain; ssh <name> then connects with this key only."
 		}
 		lines = append(lines, "")
-		lines = append(lines, wrapped(mutedStyle.Render(note), inner)...)
+		lines = append(lines, text.Wrapped(mutedStyle.Render(note), inner)...)
 	}
 	if flow.stage == actionRunning {
 		lines = append(lines, "", titleStyle.Render("Working…"))
 	}
 	if flow.err != "" {
 		lines = append(lines, "")
-		lines = append(lines, wrapped(warnStyle.Render("! "+flow.err), inner)...)
+		lines = append(lines, text.Wrapped(warnStyle.Render("! "+flow.err), inner)...)
 	}
 	hints := "↑↓ Field · ↵ Edit · esc Back"
 	if flow.form.IsActive() {

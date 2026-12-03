@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"math"
 	"os"
 	"path/filepath"
@@ -19,7 +20,7 @@ import (
 )
 
 // ErrExists is returned by Create when the file is already there.
-var ErrExists = errors.New("file already exists")
+var ErrExists = fmt.Errorf("file already exists: %w", fs.ErrExist)
 
 // Creator identifies GPX files written by dgs and eligible for in-place edits.
 const Creator = "dgs-toolbox"

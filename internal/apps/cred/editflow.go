@@ -1,6 +1,7 @@
 package cred
 
 import (
+	"dgs-toolbox/internal/tui/text"
 	"errors"
 	"fmt"
 	"path"
@@ -404,7 +405,7 @@ func (m vaultModel) finishEdit(msg resealedMsg) (tea.Model, tea.Cmd) {
 	if !msg.result.Verified {
 		state = "unverified"
 	}
-	m.notice = fmt.Sprintf("Re-encrypted %s for %s (%s)", name, plural(msg.count, "key"), state)
+	m.notice = fmt.Sprintf("Re-encrypted %s for %s (%s)", name, text.Plural(msg.count, "key"), state)
 	if flow.rekey {
 		m.notice = fmt.Sprintf("Changed the passphrase of %s (%s)", name, state)
 	}
@@ -437,7 +438,7 @@ func (m vaultModel) editView() string {
 		footer = pageactions.Footer(inner, "tab Field · esc Cancel", pageactions.Inline("Continue", true))
 	case flow.stage == editPassphrase:
 		lines = append(lines, "")
-		lines = append(lines, wrapped(fmt.Sprintf("%s is encrypted to %s, which is protected. Its passphrase unlocks it to re-encrypt this file.", path.Base(flow.file.Path), identityLabelFull(*flow.identity)), inner)...)
+		lines = append(lines, text.Wrapped(fmt.Sprintf("%s is encrypted to %s, which is protected. Its passphrase unlocks it to re-encrypt this file.", path.Base(flow.file.Path), identityLabelFull(*flow.identity)), inner)...)
 		lines = append(lines, "", "› "+flow.input.View())
 		footer = pageactions.Footer(inner, "↵ Unlock · esc Cancel", pageactions.Inline("Unlock", true))
 	default:
@@ -447,14 +448,14 @@ func (m vaultModel) editView() string {
 		}
 		lines = append(lines, mutedStyle.Render(note), "")
 		lines = append(lines, flow.choose.view(inner, h-9))
-		footer = pageactions.Footer(inner, fmt.Sprintf("space Check · esc Cancel · %s checked", plural(len(flow.choose.chosen()), "key")), pageactions.Inline("Continue", true))
+		footer = pageactions.Footer(inner, fmt.Sprintf("space Check · esc Cancel · %s checked", text.Plural(len(flow.choose.chosen()), "key")), pageactions.Inline("Continue", true))
 		if flow.stage == editRunning {
 			lines = append(lines, "", titleStyle.Render("Re-encrypting and checking…"))
 		}
 	}
 	if flow.err != "" {
 		lines = append(lines, "")
-		lines = append(lines, wrapped(warnStyle.Render("! "+flow.err), inner)...)
+		lines = append(lines, text.Wrapped(warnStyle.Render("! "+flow.err), inner)...)
 	}
 	return modalBox(lines, footer, w, h)
 }

@@ -20,9 +20,6 @@ import (
 	"dgs-toolbox/internal/photoencode"
 )
 
-// Supported reports the image formats accepted for document import.
-func Supported(name string) bool { return docfile.IsImage(name) }
-
 // PixelsPerInch sizes each page: an image's pixels at 300 per inch, with no
 // imposed paper size or cropping.
 const PixelsPerInch = 300
@@ -55,7 +52,7 @@ func ConvertAll(ctx context.Context, inputs []Input) ([]byte, error) {
 	w.add(nil) // 2: pages, written last
 	var kids []string
 	for _, in := range inputs {
-		if !Supported(in.Name) {
+		if !docfile.IsImage(in.Name) {
 			return nil, fmt.Errorf("%s: unsupported document image format", in.Name)
 		}
 		p, err := page(ctx, in)

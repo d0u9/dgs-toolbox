@@ -3,6 +3,7 @@ package postprocess
 
 import (
 	"context"
+	"dgs-toolbox/internal/atomicfile"
 	"errors"
 	"fmt"
 	"io"
@@ -524,7 +525,7 @@ func FolderFiles(dir string) ([]File, error) {
 }
 
 // syncDirectory lets tests fail a rename's durability check.
-var syncDirectory = verifiedcopy.SyncDirectory
+var syncDirectory = atomicfile.SyncDirectory
 
 // CaptureDate is a photo's EXIF capture time, as organizing reads it.
 func CaptureDate(path string) (time.Time, error) { return captureDate(path) }

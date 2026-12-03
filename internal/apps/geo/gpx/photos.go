@@ -245,7 +245,7 @@ func publishPhoto(dir string, data []byte) (string, error) {
 			return "", fmt.Errorf("%s: photo name is already occupied by different bytes", final)
 		}
 	}
-	return name, verifiedcopy.SyncDirectory(dir)
+	return name, atomicfile.SyncDirectory(dir)
 }
 
 // setPhotos holds a waypoint's description and photos until the edit is

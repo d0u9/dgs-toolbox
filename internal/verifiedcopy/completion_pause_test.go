@@ -2,6 +2,7 @@ package verifiedcopy_test
 
 import (
 	"context"
+	"dgs-toolbox/internal/atomicfile"
 	"errors"
 	"os"
 	"path/filepath"
@@ -35,7 +36,7 @@ func TestCopyManyReportsCompleteWhileOtherReadbackPaused(t *testing.T) {
 					close(syncing)
 					<-finishSync
 				}
-				return verifiedcopy.SyncDirectory(path)
+				return atomicfile.SyncDirectory(path)
 			})
 			restoreOpen := verifiedcopy.ReplaceReadBackOpener(func(path string) (*os.File, error) {
 				if strings.HasPrefix(path, filepath.Dir(targets[1].Destination)+string(os.PathSeparator)) {

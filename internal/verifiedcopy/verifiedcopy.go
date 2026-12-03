@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -114,7 +115,7 @@ type Result struct {
 // Publication never replaces a file: the one that appeared may be another
 // process's verified work, and overwriting it would destroy data to avoid an
 // error message.
-var ErrDestinationExists = errors.New("destination exists")
+var ErrDestinationExists = fmt.Errorf("destination exists: %w", fs.ErrExist)
 
 // Copy copies Source to Destination and publishes it only after an independent
 // readback agrees. It is CopyMany with one target.
@@ -335,15 +336,7 @@ func syncMetadata(path string) error {
 }
 
 // syncDirectory lets filesystem tests inject directory-sync failures.
-var syncDirectory = SyncDirectory
-
-// SyncDirectory flushes a directory entry, where the platform has such a thing.
-// A filesystem that has no answer to the question is not a failure — that is
-// what the two ignored errors are — and this is the edge of what the user-space
-// API can promise either way.
-func SyncDirectory(path string) error {
-	return atomicfile.SyncDirectory(path)
-}
+var syncDirectory = atomicfile.SyncDirectory
 
 func waitFor(ctx context.Context, wait func(context.Context) error) error {
 	if wait != nil {

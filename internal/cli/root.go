@@ -73,10 +73,20 @@ func newAppCommand(app dgsapp.App, run dgsapp.Runner, configPath *string) *cobra
 		}
 		chosen := addReports(command, app.Reports)
 		// The workspace flags marked Actions set the configuration for every
-		// command under the app; the rest are the workspace's alone.
-		own, shared := splitShared(leaf.Flags)
-		sharedFlags := addFlags(command.PersistentFlags(), shared)
-		flags := addFlags(command.Flags(), own).with(sharedFlags)
+		// command under the app; the rest are the workspace's alone. Both
+		// keep declaration order, the order they are applied in.
+		var flags, sharedFlags registeredFlags
+		for _, flag := range leaf.Flags {
+			set := command.Flags()
+			if flag.Actions {
+				set = command.PersistentFlags()
+			}
+			one := addFlags(set, []dgsapp.Flag{flag})
+			flags = flags.with(one)
+			if flag.Actions {
+				sharedFlags = sharedFlags.with(one)
+			}
+		}
 		command.RunE = func(cmd *cobra.Command, _ []string) error {
 			if report, ok := chosen(); ok {
 				return runReport(cmd, report, *configPath, app.ID, flags)

@@ -354,7 +354,7 @@ func setupTarget(ctx context.Context, plan Plan, events chan<- Event) *targetRun
 		plan.expectedRoot = identity
 	}
 	if plan.DestinationRoot != "" {
-		if err := verifiedcopy.SyncDirectory(filepath.Dir(plan.DestinationRoot)); err != nil {
+		if err := atomicfile.SyncDirectory(filepath.Dir(plan.DestinationRoot)); err != nil {
 			return t.failAll(ctx, PhaseFailed, fmt.Errorf("sync destination root parent: %w", err))
 		}
 	}

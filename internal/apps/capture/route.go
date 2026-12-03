@@ -1,6 +1,7 @@
 package capture
 
 import (
+	"dgs-toolbox/internal/tui/text"
 	"encoding/json"
 	"fmt"
 	"path/filepath"
@@ -2076,9 +2077,9 @@ func (m routeModel) leftColumn(width int) string {
 	listHeight := m.captureListHeight()
 	content := capturesWithInvalid(m.captures, m.fields.Current() == routeCapturesField, m.invalid, listHeight-2, width-4)
 	if m.loadError != "" {
-		content = fitHeight(scanMutedStyle.Render("! "+m.loadError), listHeight-2, width-4)
+		content = text.Fit(scanMutedStyle.Render("! "+m.loadError), listHeight-2, width-4)
 	} else if len(m.entries) == 0 && len(m.invalid) == 0 {
-		content = fitHeight(scanMutedStyle.Render("· No captures found"), listHeight-2, width-4)
+		content = text.Fit(scanMutedStyle.Render("· No captures found"), listHeight-2, width-4)
 	}
 	list := fieldset.ViewFocused(capturesLegend(m.entries, width), content, width, m.fields.Current() == routeCapturesField)
 	return list + "\n" + m.rootControl.Fieldset(width, m.fields.Current() == routeRootField)
@@ -2104,8 +2105,8 @@ func (m routeModel) recipesColumn(width int) string {
 	} else if len(m.candidates()) == 0 {
 		content = scanMutedStyle.Render("· No recipe matches this capture")
 	}
-	body := fitHeight(content, m.recipeListHeight(), inner) + "\n" + m.recipeDetail(inner)
-	return fieldset.ViewFocused("RECIPES", fitHeight(body, m.middleHeight()-2, inner), width, focused)
+	body := text.Fit(content, m.recipeListHeight(), inner) + "\n" + m.recipeDetail(inner)
+	return fieldset.ViewFocused("RECIPES", text.Fit(body, m.middleHeight()-2, inner), width, focused)
 }
 
 func (m routeModel) actionsColumn(width int) string {
@@ -2117,8 +2118,8 @@ func (m routeModel) actionsColumn(width int) string {
 	if _, _, ok := m.currentSelection(); !ok {
 		content = scanMutedStyle.Render("· Choose a recipe")
 	}
-	body := fitHeight(content, m.actionListHeight(), inner) + "\n" + m.actionDetail(inner)
-	return fieldset.ViewFocused("ACTIONS", fitHeight(body, m.middleHeight()-2, inner), width, focused)
+	body := text.Fit(content, m.actionListHeight(), inner) + "\n" + m.actionDetail(inner)
+	return fieldset.ViewFocused("ACTIONS", text.Fit(body, m.middleHeight()-2, inner), width, focused)
 }
 
 // routeDetailHeight is fixed so a list does not resize as the cursor moves
@@ -2162,8 +2163,8 @@ func (m routeModel) attachmentsPane(width int) string {
 	} else if len(m.captureAttachments()) == 0 {
 		list = scanMutedStyle.Render("· No attachments")
 	}
-	body := fitHeight(list, routeAttachmentListHeight, inner) + "\n\n" + divider.Anchored(inner) + "\n" + m.attachmentDetailPage(inner)
-	return fieldset.ViewFocused("ATTACHMENTS", fitHeight(body, m.bottomHeight()-2, inner), width, focused)
+	body := text.Fit(list, routeAttachmentListHeight, inner) + "\n\n" + divider.Anchored(inner) + "\n" + m.attachmentDetailPage(inner)
+	return fieldset.ViewFocused("ATTACHMENTS", text.Fit(body, m.bottomHeight()-2, inner), width, focused)
 }
 
 func (m routeModel) payloadLines(width int) []string {
@@ -2194,7 +2195,7 @@ func (m routeModel) payloadPane(width int) string {
 	if len(lines) > m.bottomHeight()-2 {
 		legend += fmt.Sprintf(" %d/%d", offset+1, len(lines))
 	}
-	return fieldset.ViewFocused(legend, fitHeight(strings.Join(lines[offset:], "\n"), m.bottomHeight()-2, inner), width, m.fields.Current() == routePayloadField)
+	return fieldset.ViewFocused(legend, text.Fit(strings.Join(lines[offset:], "\n"), m.bottomHeight()-2, inner), width, m.fields.Current() == routePayloadField)
 }
 
 // attachmentDetail is the file beside its name: what the index calls it, and
@@ -2389,7 +2390,7 @@ func (m routeModel) fieldsColumn(width int) string {
 	focused := m.fields.Current() == routeFieldsField
 	inner := max(1, width-4)
 	content := m.fieldsContent(inner)
-	column := fieldset.ViewFocused("FIELDS", fitHeight(content, m.fieldsHeight()-2, inner), width, focused)
+	column := fieldset.ViewFocused("FIELDS", text.Fit(content, m.fieldsHeight()-2, inner), width, focused)
 	return column + "\n" + m.runActions(width)
 }
 
