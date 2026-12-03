@@ -123,8 +123,6 @@ embedded asset or special case for a named program.**
   [tui-imports.txt](internal/architecture/tui-imports.txt) and
   [long-functions.txt](internal/architecture/long-functions.txt).
   Remove entries as their violations are fixed.
-- Config loading knows individual part names, and app-to-part links can go
-  unchecked.
 - TUI owns app declarations; CLI and TUI load config separately. Reports skip
   workspace flags, flags have duplicate declarations and string-encoded
   values, and action registration is over the function-length limit.

@@ -157,6 +157,8 @@ type App struct {
 	ID          string
 	Name        string
 	Description string
+	// NoConfigPart declares that the app has no configuration part named by ID.
+	NoConfigPart bool
 	// Direct exposes an app with one command as `dgs <app>` and launches that
 	// command immediately instead of opening an app-scoped picker.
 	Direct   bool

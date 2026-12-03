@@ -11,6 +11,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -652,12 +653,11 @@ func LoadDir(dir string) (Config, error) {
 		}
 	}
 	for _, p := range parts {
-		if p.name == "cred" {
-			// dgs cred reads its file itself, each time it refreshes.
+		if p.loadedByApp {
 			continue
 		}
 		if err := loadPart(&config, dir, p); err != nil {
-			if p.name == "shell" {
+			if p.fatalOnError {
 				return Config{}, err
 			}
 			if config.errs == nil {
@@ -672,6 +672,11 @@ func LoadDir(dir string) (Config, error) {
 // PartErr is why the part command's file was refused, or nil. A command whose
 // file was refused does not start.
 func (c Config) PartErr(part string) error { return c.errs[part] }
+
+// HasPart reports whether a named configuration part is registered.
+func HasPart(name string) bool {
+	return slices.ContainsFunc(parts, func(p part) bool { return p.name == name })
+}
 
 // PartPath is <config dir>/<part>/config.json.
 func (c Config) PartPath(part string) string {
@@ -710,20 +715,22 @@ func loadPart(config *Config, dir string, p part) error {
 // part is one command's file: where it decodes to, and what is refused when
 // the file is read rather than when the setting is first used.
 type part struct {
-	name   string
-	target func(*Config) any
-	check  func(*Config) error
+	name         string
+	target       func(*Config) any
+	check        func(*Config) error
+	loadedByApp  bool
+	fatalOnError bool
 }
 
 var parts = []part{
-	{"shell", func(c *Config) any { return &c.Shell }, nil},
-	{"capture", func(c *Config) any { return &c.Capture }, checkCapture},
-	{"photo", func(c *Config) any { return &c.Photo }, checkPhoto},
-	{"doc", func(c *Config) any { return &c.Doc }, checkDoc},
-	{"geo", func(c *Config) any { return &c.Geo }, checkGeo},
-	{"conf", func(c *Config) any { return &c.Conf }, checkConf},
-	{"plugins", func(c *Config) any { return &c.Plugins }, checkPlugins},
-	{"cred", nil, nil},
+	{name: "shell", target: func(c *Config) any { return &c.Shell }, fatalOnError: true},
+	{name: "capture", target: func(c *Config) any { return &c.Capture }, check: checkCapture},
+	{name: "photo", target: func(c *Config) any { return &c.Photo }, check: checkPhoto},
+	{name: "doc", target: func(c *Config) any { return &c.Doc }, check: checkDoc},
+	{name: "geo", target: func(c *Config) any { return &c.Geo }, check: checkGeo},
+	{name: "conf", target: func(c *Config) any { return &c.Conf }, check: checkConf},
+	{name: "plugins", target: func(c *Config) any { return &c.Plugins }, check: checkPlugins},
+	{name: "cred", loadedByApp: true},
 }
 
 var profileName = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
