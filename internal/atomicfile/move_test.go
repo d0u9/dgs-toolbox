@@ -11,17 +11,17 @@ import (
 func TestMoveExclusive(t *testing.T) {
 	unsupported := func(string, string) error { return syscall.ENOTSUP }
 	cases := map[string]struct {
-		mover          Mover
+		rename, link   func(string, string) error
 		destination    bool
 		readOnlySource bool
 		want           error
 		moved          bool
 	}{
-		"rename":                  {mover: Mover{Rename: RenameExclusive, Link: LinkExclusive}, moved: true},
-		"link where no rename":    {mover: Mover{Rename: unsupported, Link: LinkExclusive}, moved: true},
-		"existing destination":    {mover: Mover{Rename: unsupported, Link: LinkExclusive}, destination: true, want: os.ErrExist},
-		"neither operation":       {mover: Mover{Rename: unsupported, Link: unsupported}, want: ErrNoExclusiveRename},
-		"source left after links": {mover: Mover{Rename: unsupported, Link: LinkExclusive}, readOnlySource: true, want: ErrSourceLeft},
+		"rename":                  {rename: RenameExclusive, link: LinkExclusive, moved: true},
+		"link where no rename":    {rename: unsupported, link: LinkExclusive, moved: true},
+		"existing destination":    {rename: unsupported, link: LinkExclusive, destination: true, want: os.ErrExist},
+		"neither operation":       {rename: unsupported, link: unsupported, want: ErrNoExclusiveRename},
+		"source left after links": {rename: unsupported, link: LinkExclusive, readOnlySource: true, want: ErrSourceLeft},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -45,7 +45,7 @@ func TestMoveExclusive(t *testing.T) {
 				}
 				t.Cleanup(func() { os.Chmod(sources, 0o755) })
 			}
-			err := c.mover.MoveExclusive(from, to)
+			err := moveExclusive(from, to, c.rename, c.link)
 			if c.want == nil && err != nil || c.want != nil && !errors.Is(err, c.want) {
 				t.Fatalf("MoveExclusive = %v, want %v", err, c.want)
 			}

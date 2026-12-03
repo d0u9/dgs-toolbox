@@ -29,11 +29,11 @@ const RequireExclusive PublishPolicy = 1
 // that root in with AllowCheckRename: check-then-rename can overwrite a file
 // another program writes to the same name in between.
 func Publish(temporary, final string, policy ...PublishPolicy) error {
-	return publish(temporary, final, atomicfile.RenameExclusive, atomicfile.LinkExclusive, policy...)
+	return publish(temporary, final, atomicfile.MoveExclusive, policy...)
 }
 
-func publish(temporary, final string, rename, link func(string, string) error, policy ...PublishPolicy) error {
-	err := atomicfile.Mover{Rename: rename, Link: link}.MoveExclusive(temporary, final)
+func publish(temporary, final string, move func(string, string) error, policy ...PublishPolicy) error {
+	err := move(temporary, final)
 	if errors.Is(err, atomicfile.ErrSourceLeft) {
 		// The final name holds the verified file. A temporary name left
 		// behind is removed as stale by the next copy of this name.

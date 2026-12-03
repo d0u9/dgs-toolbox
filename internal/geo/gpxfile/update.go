@@ -34,12 +34,6 @@ func Update(path string, edit func(staged string) error) error {
 		if bytes.Equal(data, updated) {
 			return nil
 		}
-		if err := options.Sync(stagePath); err != nil {
-			return err
-		}
-		if err := atomicfile.Replace(stagePath, path); err != nil {
-			return err
-		}
-		return options.Published(filepath.Dir(path))
+		return replaceFile(path, updated)
 	})
 }

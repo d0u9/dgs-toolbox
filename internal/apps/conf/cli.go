@@ -46,7 +46,7 @@ func rhumbFlags(path []string, only ...string) []dgsapp.Flag {
 	c := rhumbCommand(path...)
 	var flags []dgsapp.Flag
 	for _, o := range c.Options {
-		if len(only) > 0 && !slices.Contains(only, o.Name) || isSettingFlag(o.Name) {
+		if len(only) > 0 && !slices.Contains(only, o.Name) || slices.ContainsFunc(settingFlags, func(f dgsapp.Flag) bool { return f.Name == o.Name }) {
 			continue
 		}
 		o.Default = cmp.Or(confDefaults[c.Name+" "+o.Name], confDefaults[o.Name], o.Default)
@@ -60,12 +60,6 @@ func rhumbFlags(path []string, only ...string) []dgsapp.Flag {
 		flags = append(flags, dgsapp.Flag{Name: o.Name, Shorthand: o.Alias, Usage: usage, Kind: kind})
 	}
 	return flags
-}
-
-// isSettingFlag reports a rhumb flag that conf offers as a setting flag
-// instead: it reaches rhumb through Settings.
-func isSettingFlag(name string) bool {
-	return slices.ContainsFunc(settingFlags, func(f dgsapp.Flag) bool { return f.Name == name })
 }
 
 // rhumbValues are the values given for the flags rhumb's command c declares.

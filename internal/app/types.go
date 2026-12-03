@@ -121,47 +121,25 @@ func (a App) Check() error {
 			}
 		}
 	}
-	if err := checkActions(a.ID, a.Actions); err != nil {
-		return err
-	}
-	return a.checkSharedFlags()
-}
-
-// checkSharedFlags refuses an action flag of a direct app that its
-// workspace already declares: the workspace's reaches every action.
-func (a App) checkSharedFlags() error {
-	if !a.Direct || len(a.Commands) != 1 {
-		return nil
-	}
 	shared := map[string]bool{}
-	for _, flag := range a.Commands[0].Flags {
-		shared[flag.Name] = true
-	}
-	var check func(path string, actions []Action) error
-	check = func(path string, actions []Action) error {
-		for _, action := range actions {
-			for _, flag := range action.Flags {
-				if shared[flag.Name] {
-					return fmt.Errorf("dgs %s %s --%s: the workspace already gives this flag to every action", path, action.ID, flag.Name)
-				}
-			}
-			if err := check(path+" "+action.ID, action.Actions); err != nil {
-				return err
-			}
+	if a.Direct && len(a.Commands) == 1 {
+		for _, flag := range a.Commands[0].Flags {
+			shared[flag.Name] = true
 		}
-		return nil
 	}
-	return check(a.ID, a.Actions)
+	return checkActions(a.ID, a.Actions, shared)
 }
 
-func checkActions(path string, actions []Action) error {
+// checkActions checks actions under path. shared are a direct app's
+// workspace flags, which already reach every action.
+func checkActions(path string, actions []Action, shared map[string]bool) error {
 	for _, action := range actions {
 		where := path + " " + action.ID
 		if len(action.Actions) > 0 {
 			if action.Run != nil || action.RunWithConfig != nil || len(action.Flags) > 0 {
 				return fmt.Errorf("dgs %s: a group neither runs nor takes flags", where)
 			}
-			if err := checkActions(where, action.Actions); err != nil {
+			if err := checkActions(where, action.Actions, shared); err != nil {
 				return err
 			}
 			continue
@@ -172,6 +150,9 @@ func checkActions(path string, actions []Action) error {
 		for _, flag := range action.Flags {
 			if flag.Apply != nil {
 				return fmt.Errorf("dgs %s --%s: an action flag has no Apply", where, flag.Name)
+			}
+			if shared[flag.Name] {
+				return fmt.Errorf("dgs %s --%s: the workspace already gives this flag to every action", where, flag.Name)
 			}
 		}
 	}

@@ -2,6 +2,7 @@ package verifiedcopy
 
 import (
 	"context"
+	"dgs-toolbox/internal/atomicfile"
 	"errors"
 	"fmt"
 	"os"
@@ -18,9 +19,13 @@ func TestPublishRefusesUnsafeFallback(t *testing.T) {
 			if err := os.WriteFile(partial, []byte("photo A"), 0600); err != nil {
 				t.Fatal(err)
 			}
-			err := publish(partial, final, func(string, string) error { return syscall.ENOTSUP }, func(string, string) error {
+			// The exclusive move fails after another file took the name.
+			err := publish(partial, final, func(string, string) error {
 				if err := os.WriteFile(final, []byte("photo B"), 0600); err != nil {
 					t.Fatal(err)
+				}
+				if atomicfile.Unsupported(linkError) {
+					return atomicfile.ErrNoExclusiveRename
 				}
 				return linkError
 			})
@@ -47,14 +52,14 @@ func TestRequireExclusiveRefusesOptedInCheckRenameFallback(t *testing.T) {
 	if err := os.WriteFile(staged, []byte("synthetic GPX"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	unsupported := func(string, string) error { return syscall.ENOTSUP }
-	if err := publish(staged, final, unsupported, unsupported, RequireExclusive); !errors.Is(err, ErrNoExclusiveRename) {
+	unsupported := func(string, string) error { return atomicfile.ErrNoExclusiveRename }
+	if err := publish(staged, final, unsupported, RequireExclusive); !errors.Is(err, ErrNoExclusiveRename) {
 		t.Fatalf("strict publication = %v, want ErrNoExclusiveRename", err)
 	}
 	if _, err := os.Lstat(final); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("strict publication exposed final name: %v", err)
 	}
-	if err := publish(staged, final, unsupported, unsupported); err != nil {
+	if err := publish(staged, final, unsupported); err != nil {
 		t.Fatalf("existing opted-in publication policy changed: %v", err)
 	}
 }
@@ -110,7 +115,7 @@ func TestNestedDirectorySyncFailurePreventsPublicationAndRetries(t *testing.T) {
 
 func TestAllowCheckRenameLocksTheRootAndNeverReplaces(t *testing.T) {
 	root := t.TempDir()
-	unsupportedOp := func(string, string) error { return syscall.ENOTSUP }
+	unsupportedOp := func(string, string) error { return atomicfile.ErrNoExclusiveRename }
 	write := func(name, body string) string {
 		path := filepath.Join(root, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -123,7 +128,7 @@ func TestAllowCheckRenameLocksTheRootAndNeverReplaces(t *testing.T) {
 	}
 	partial := write("partial", "photo A")
 	final := filepath.Join(root, "20261015", "a.JPG")
-	if err := publish(partial, final, unsupportedOp, unsupportedOp); !errors.Is(err, ErrNoExclusiveRename) {
+	if err := publish(partial, final, unsupportedOp); !errors.Is(err, ErrNoExclusiveRename) {
 		t.Fatalf("not opted in: %v", err)
 	}
 	release, err := AllowCheckRename(root)
@@ -136,7 +141,7 @@ func TestAllowCheckRenameLocksTheRootAndNeverReplaces(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(final), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := publish(partial, final, unsupportedOp, unsupportedOp); err != nil {
+	if err := publish(partial, final, unsupportedOp); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := os.ReadFile(final); string(got) != "photo A" {
@@ -144,7 +149,7 @@ func TestAllowCheckRenameLocksTheRootAndNeverReplaces(t *testing.T) {
 	}
 	// An existing name is still refused, not replaced.
 	other := write("other", "photo B")
-	if err := publish(other, final, unsupportedOp, unsupportedOp); !errors.Is(err, os.ErrExist) {
+	if err := publish(other, final, unsupportedOp); !errors.Is(err, os.ErrExist) {
 		t.Fatalf("existing final: %v", err)
 	}
 	if got, _ := os.ReadFile(final); string(got) != "photo A" {
@@ -152,14 +157,14 @@ func TestAllowCheckRenameLocksTheRootAndNeverReplaces(t *testing.T) {
 	}
 	// Outside the root, and after release, the fallback is refused again.
 	outside := filepath.Join(t.TempDir(), "b.JPG")
-	if err := publish(other, outside, unsupportedOp, unsupportedOp); !errors.Is(err, ErrNoExclusiveRename) {
+	if err := publish(other, outside, unsupportedOp); !errors.Is(err, ErrNoExclusiveRename) {
 		t.Fatalf("outside root: %v", err)
 	}
 	release()
 	if _, err := os.Stat(filepath.Join(root, LockName)); !os.IsNotExist(err) {
 		t.Fatal("lock left after release")
 	}
-	if err := publish(other, filepath.Join(root, "c.JPG"), unsupportedOp, unsupportedOp); !errors.Is(err, ErrNoExclusiveRename) {
+	if err := publish(other, filepath.Join(root, "c.JPG"), unsupportedOp); !errors.Is(err, ErrNoExclusiveRename) {
 		t.Fatalf("after release: %v", err)
 	}
 }

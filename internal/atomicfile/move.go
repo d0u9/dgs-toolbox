@@ -20,27 +20,21 @@ func Unsupported(err error) bool {
 		errors.Is(err, ErrNoExclusiveRename)
 }
 
-// Mover is the pair of exclusive operations MoveExclusive tries in turn.
-type Mover struct {
-	Rename func(from, to string) error
-	Link   func(from, to string) error
-}
-
 // MoveExclusive moves from to to within one filesystem and never replaces
-// an existing to, using the platform's exclusive rename and hard links.
+// an existing to: an exclusive rename, and where the filesystem has none, a
+// hard link and then removal of from. An existing to is os.ErrExist. A
+// filesystem with neither operation is ErrNoExclusiveRename.
 func MoveExclusive(from, to string) error {
-	return Mover{Rename: RenameExclusive, Link: LinkExclusive}.MoveExclusive(from, to)
+	return moveExclusive(from, to, RenameExclusive, LinkExclusive)
 }
 
-// MoveExclusive tries an exclusive rename, and where the filesystem has none,
-// a hard link and then removal of from. An existing to is os.ErrExist. A
-// filesystem with neither operation is ErrNoExclusiveRename.
-func (m Mover) MoveExclusive(from, to string) error {
-	err := m.Rename(from, to)
+// moveExclusive is MoveExclusive with its two operations given, for tests.
+func moveExclusive(from, to string, rename, link func(from, to string) error) error {
+	err := rename(from, to)
 	if err == nil || errors.Is(err, os.ErrExist) || !Unsupported(err) {
 		return err
 	}
-	if err := m.Link(from, to); err != nil {
+	if err := link(from, to); err != nil {
 		if !errors.Is(err, os.ErrExist) && Unsupported(err) {
 			return fmt.Errorf("%s: %w", to, ErrNoExclusiveRename)
 		}

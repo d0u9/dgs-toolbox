@@ -47,22 +47,6 @@ func (o Options) Published(dir string) error {
 	return SyncDirectory(dir)
 }
 
-// Sync flushes a staged file changed after Stage, for Truth.
-func (o Options) Sync(path string) error {
-	if o.Durability != Truth {
-		return nil
-	}
-	file, err := os.OpenFile(path, os.O_RDWR, 0)
-	if err != nil {
-		return err
-	}
-	err = file.Sync()
-	if closeErr := file.Close(); err == nil {
-		err = closeErr
-	}
-	return err
-}
-
 type stagedFile interface {
 	io.WriteCloser
 	Name() string
