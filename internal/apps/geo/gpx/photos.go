@@ -218,21 +218,11 @@ func publishPhoto(dir string, data []byte) (string, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
-	part := final + ".dgs-part"
-	file, err := os.OpenFile(part, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
+	part, err := atomicfile.Stage(dir, data, atomicfile.Options{Pattern: "." + filepath.Base(final) + ".*.dgs-part", Mode: 0o644, Durability: atomicfile.Truth})
 	if err != nil {
 		return "", err
 	}
 	defer os.Remove(part)
-	if _, err = file.Write(data); err == nil {
-		err = file.Sync()
-	}
-	if closeErr := file.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return "", err
-	}
 	back, err := os.ReadFile(part)
 	if err != nil {
 		return "", err

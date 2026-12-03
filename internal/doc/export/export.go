@@ -9,6 +9,7 @@ package export
 import (
 	"context"
 	"crypto/sha256"
+	"dgs-toolbox/internal/atomicfile"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -557,11 +558,7 @@ func writeManifest(target string, m Manifest) error {
 	if err := os.MkdirAll(target, 0o755); err != nil {
 		return err
 	}
-	tmp := filepath.Join(target, ManifestName+verifiedcopy.PartSuffix)
-	if err := os.WriteFile(tmp, append(data, '\n'), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, filepath.Join(target, ManifestName))
+	return atomicfile.Write(filepath.Join(target, ManifestName), append(data, '\n'), atomicfile.Options{Mode: 0o644, Durability: atomicfile.Truth})
 }
 
 // byDigest picks the revision an action names only by its PDF. Several

@@ -4,9 +4,11 @@
 package tree
 
 import (
+	"dgs-toolbox/internal/atomicfile"
 	"dgs-toolbox/internal/doc/layout"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -202,22 +204,12 @@ func InitWithOptions(root string, now time.Time, name string, outlines int, repo
 		return err
 	}
 	path := markerPath(meta, root)
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
-	if err != nil {
-		if errors.Is(err, os.ErrExist) {
+	// Staged and then named: a failed write leaves no marker that would read
+	// as a tree.
+	if err := atomicfile.Create(path, data, 0, atomicfile.Options{Mode: 0o644, Durability: atomicfile.Truth}); err != nil {
+		if errors.Is(err, fs.ErrExist) {
 			return fmt.Errorf("%s: already a doc tree", root)
 		}
-		return err
-	}
-	if _, err := file.Write(data); err != nil {
-		file.Close()
-		return err
-	}
-	if err := file.Sync(); err != nil {
-		file.Close()
-		return err
-	}
-	if err := file.Close(); err != nil {
 		return err
 	}
 	if name == "in-place" {

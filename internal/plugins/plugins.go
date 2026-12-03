@@ -14,6 +14,7 @@ package plugins
 
 import (
 	"crypto/sha256"
+	"dgs-toolbox/internal/atomicfile"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -413,15 +414,8 @@ func writeFile(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	part := path + ".dgs-part"
-	if err := os.WriteFile(part, data, 0o644); err != nil {
-		return err
-	}
-	if err := os.Rename(part, path); err != nil {
-		_ = os.Remove(part)
-		return err
-	}
-	return nil
+	// A bundled plugin is rewritten from the binary whenever it is installed.
+	return atomicfile.Write(path, data, atomicfile.Options{Mode: 0o644, Durability: atomicfile.Cache})
 }
 
 func sortedKeys(files map[string][]byte) []string {

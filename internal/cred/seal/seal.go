@@ -11,6 +11,7 @@ import (
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
+	"dgs-toolbox/internal/atomicfile"
 	"errors"
 	"fmt"
 	"io"
@@ -160,19 +161,18 @@ func Seal(request Request) (Result, error) {
 		result.Verified = true
 	}
 	if request.Replace {
-		if info, err := os.Stat(request.Destination); err == nil {
-			os.Chmod(part, info.Mode().Perm())
-		}
-		if err := os.Rename(part, request.Destination); err != nil {
+		if err := replaceWith(part, request.Destination); err != nil {
 			return Result{}, err
 		}
-	} else if err := os.Link(part, request.Destination); err != nil {
+	} else if err := atomicfile.LinkExclusive(part, request.Destination); err != nil {
 		if errors.Is(err, fs.ErrExist) {
 			return Result{}, fmt.Errorf("%s appeared while it was being written", request.Destination)
 		}
 		return Result{}, err
 	}
-	syncDir(filepath.Dir(request.Destination))
+	if err := atomicfile.SyncDirectory(filepath.Dir(request.Destination)); err != nil {
+		return Result{}, err
+	}
 
 	rec := record.Record{Created: request.Now}
 	if result.Archived {
@@ -477,11 +477,13 @@ func verifyContext(ctx context.Context, part string, want [32]byte, identities [
 	return nil
 }
 
-func syncDir(dir string) {
-	if handle, err := os.Open(dir); err == nil {
-		handle.Sync()
-		handle.Close()
+// replaceWith gives a verified part the vault's name, with the mode the
+// vault it replaces had.
+func replaceWith(part, path string) error {
+	if err := os.Chmod(part, atomicfile.ModeOf(path, 0o644)); err != nil {
+		return err
 	}
+	return atomicfile.Replace(part, path)
 }
 
 const armorIntro = "-----BEGIN AGE ENCRYPTED FILE-----"
@@ -565,13 +567,12 @@ func Reseal(request ResealRequest) (Result, error) {
 		}
 		result.Verified = true
 	}
-	if info, err := os.Stat(request.Path); err == nil {
-		os.Chmod(part, info.Mode().Perm())
-	}
-	if err := os.Rename(part, request.Path); err != nil {
+	if err := replaceWith(part, request.Path); err != nil {
 		return Result{}, err
 	}
-	syncDir(filepath.Dir(request.Path))
+	if err := atomicfile.SyncDirectory(filepath.Dir(request.Path)); err != nil {
+		return Result{}, err
+	}
 
 	rec, err := record.Read(result.RecordPath)
 	if err != nil {

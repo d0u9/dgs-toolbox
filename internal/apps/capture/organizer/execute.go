@@ -4,6 +4,7 @@ import (
 	"dgs-toolbox/internal/atomicfile"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -296,7 +297,13 @@ func createDailyNote(ctx Context, path string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return fmt.Errorf("create the note's folder: %w", err)
 	}
-	return os.WriteFile(path, []byte(rendered), 0o644)
+	// A note another device synced in meanwhile is the day's note: it is
+	// kept, and the entry is added to it.
+	err = atomicfile.Create(path, []byte(rendered), 0, atomicfile.Options{Mode: 0o644, Durability: atomicfile.Truth})
+	if errors.Is(err, fs.ErrExist) {
+		return nil
+	}
+	return err
 }
 
 // timeOf takes the wall clock the Capture recorded, without converting it.

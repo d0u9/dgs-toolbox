@@ -1,9 +1,11 @@
 package capture
 
 import (
+	"dgs-toolbox/internal/atomicfile"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -96,21 +98,16 @@ func writeStarters(out io.Writer, global config.Config) error {
 		fmt.Fprintf(out, "%s  %s\n\n", strings.ToUpper(string(kind)), dir)
 		for _, starter := range organizer.StartersOf(kind) {
 			path := filepath.Join(dir, starter.Name)
-			file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
-			if errors.Is(err, os.ErrExist) {
+			// Staged and then named: a failed write leaves nothing a later
+			// run would keep as written.
+			err := atomicfile.Create(path, starter.Data, 0, atomicfile.Options{Mode: 0o644, Durability: atomicfile.Truth})
+			if errors.Is(err, fs.ErrExist) {
 				fmt.Fprintf(out, "  kept     %s\n", starter.Name)
 				kept++
 				continue
 			}
 			if err != nil {
 				return fmt.Errorf("create %s: %w", path, err)
-			}
-			if _, err := file.Write(starter.Data); err != nil {
-				file.Close()
-				return fmt.Errorf("write %s: %w", path, err)
-			}
-			if err := file.Close(); err != nil {
-				return fmt.Errorf("close %s: %w", path, err)
 			}
 			fmt.Fprintf(out, "  written  %s\n", starter.Name)
 			written++

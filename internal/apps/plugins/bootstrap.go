@@ -1,6 +1,7 @@
 package plugins
 
 import (
+	"dgs-toolbox/internal/atomicfile"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -95,7 +96,12 @@ func plant(vault string, seed bundled.Seed, from string) (string, error) {
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		return "", err
 	}
-	return said, os.WriteFile(target, data, 0o644)
+	// A seed the user made meanwhile is theirs: it is kept.
+	err := atomicfile.Create(target, data, 0, atomicfile.Options{Mode: 0o644, Durability: atomicfile.Truth})
+	if errors.Is(err, fs.ErrExist) {
+		return "kept", nil
+	}
+	return said, err
 }
 
 // export copies a vault's seeds, as they are, into dir under their names.
@@ -128,7 +134,7 @@ func export(out io.Writer, dir string, flags dgsapp.Flags, global config.Config)
 		if _, err := os.Stat(target); err == nil && !force {
 			return fmt.Errorf("%s is already there; --force replaces it", target)
 		}
-		if err := os.WriteFile(target, data, 0o644); err != nil {
+		if err := atomicfile.Write(target, data, atomicfile.Options{Mode: 0o644, Durability: atomicfile.Truth}); err != nil {
 			return err
 		}
 		fmt.Fprintf(out, "copied   %s (%s)\n", seed.Name, seed.Path)
