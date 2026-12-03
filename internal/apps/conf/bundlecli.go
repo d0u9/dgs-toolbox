@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/config"
 	rcli "github.com/d0u9/rhumb/cli"
 	"github.com/d0u9/rhumb/deploy"
@@ -20,7 +21,7 @@ import (
 
 // bundleOptions are the deploy options export --bundle's flags give over
 // the conf settings, as rhumb deploy build reads them.
-func bundleOptions(flags map[string]string, g config.Config) (deploy.Options, error) {
+func bundleOptions(flags dgsapp.Flags, g config.Config) (deploy.Options, error) {
 	c := rhumbCommand("deploy", "build")
 	f, err := c.Flags(rhumbValues(c, flags))
 	if err != nil {
@@ -37,15 +38,15 @@ func configBundleOptions(g config.Config) deploy.Options {
 }
 
 // exportBundles runs `dgs conf export <selector>... --bundle`.
-func exportBundles(in io.Reader, out io.Writer, args []string, flags map[string]string, g config.Config) error {
+func exportBundles(in io.Reader, out io.Writer, args []string, flags dgsapp.Flags, g config.Config) error {
 	s := settings(g)
-	where := flags["to"]
+	where := flags.String("to")
 	switch {
-	case flags["zip"] != "":
+	case flags.String("zip") != "":
 		return fmt.Errorf("--bundle writes a directory per instance; it does not take --zip")
 	case where == "-":
 		return fmt.Errorf("--bundle writes a directory per instance; it cannot write to stdout")
-	case flags["format"] != "":
+	case flags.String("format") != "":
 		return fmt.Errorf("--format writes one document to stdout; --bundle does not")
 	}
 	opt, err := bundleOptions(flags, g)
@@ -98,8 +99,8 @@ func exportBundles(in io.Reader, out io.Writer, args []string, flags map[string]
 
 	// As for any export, --yes answers the question but does not decide
 	// that replacing a bundle already on disk is what was meant.
-	if len(existing) > 0 && flags["overwrite"] != "true" {
-		if flags["yes"] == "true" {
+	if len(existing) > 0 && !flags.Bool("overwrite") {
+		if flags.Bool("yes") {
 			return fmt.Errorf("%s already %s; pass --overwrite to rebuild %s",
 				plural(len(existing), "bundle"), exists(len(existing)), them(len(existing)))
 		}
@@ -112,7 +113,7 @@ func exportBundles(in io.Reader, out io.Writer, args []string, flags map[string]
 			fmt.Fprintln(out, "nothing written")
 			return nil
 		}
-	} else if flags["yes"] != "true" {
+	} else if !flags.Bool("yes") {
 		ok, err := rcli.Confirm(in, out, "Build them? [y/N] ")
 		if err != nil {
 			return err

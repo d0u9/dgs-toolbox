@@ -34,7 +34,7 @@ func TestGeneratorExampleLoadsValidatesAndRenders(t *testing.T) {
 		}
 	}
 	var report bytes.Buffer
-	if err := exportAction(strings.NewReader(""), &report, []string{"*"}, map[string]string{"to": t.TempDir(), "yes": "true"}, configFor(root, secrets)); err != nil {
+	if err := exportAction(strings.NewReader(""), &report, []string{"*"}, confFlags("export", map[string]any{"to": t.TempDir(), "yes": true}), configFor(root, secrets)); err != nil {
 		t.Fatalf("export: %v\n%s", err, &report)
 	}
 }

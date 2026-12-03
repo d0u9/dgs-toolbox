@@ -4,7 +4,6 @@
 package plugins
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -21,9 +20,9 @@ import (
 )
 
 var (
-	vaultFlag = dgsapp.ActionFlag{Name: "vault", Repeatable: true, Usage: "an Obsidian vault to work on, instead of plugins.obsidian.vaults; may be given more than once"}
-	forceFlag = dgsapp.ActionFlag{Name: "force", Bool: true, Usage: "replace or remove files changed since dgs installed them"}
-	fromFlag  = dgsapp.ActionFlag{Name: "from", Usage: "a folder dgs plugins export wrote: start from its files instead of the ones dgs carries"}
+	vaultFlag = dgsapp.Flag{Name: "vault", Kind: dgsapp.KindList, Usage: "an Obsidian vault to work on, instead of plugins.obsidian.vaults; may be given more than once"}
+	forceFlag = dgsapp.Flag{Name: "force", Kind: dgsapp.KindBool, Usage: "replace or remove files changed since dgs installed them"}
+	fromFlag  = dgsapp.Flag{Name: "from", Usage: "a folder dgs plugins export wrote: start from its files instead of the ones dgs carries"}
 )
 
 // New returns the Plugins app definition. It has no TUI: every part of it is
@@ -40,9 +39,9 @@ func New() dgsapp.App {
 			Usage:       "[<plugin>...]",
 			Description: "Show every plugin dgs carries in every place it goes: installed or not, which version, changed since or not, switched on or not. Changes nothing.",
 			MaxArgs:     64,
-			Flags:       []dgsapp.ActionFlag{vaultFlag},
-			RunWithConfig: func(_ io.Reader, out io.Writer, args []string, flags map[string]string, global config.Config) error {
-				return run(out, args, flags, global, "status")
+			Flags:       []dgsapp.Flag{vaultFlag},
+			RunWithConfig: func(_ io.Reader, out io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
+				return run(out, args, flags, global, "status", false)
 			},
 		}, {
 			ID:          "install",
@@ -50,9 +49,9 @@ func New() dgsapp.App {
 			Usage:       "[<plugin>...]",
 			Description: "Install plugins, every one dgs carries when none is named, in every place they go. Leaves files changed by hand alone unless --force.",
 			MaxArgs:     64,
-			Flags:       []dgsapp.ActionFlag{vaultFlag, forceFlag},
-			RunWithConfig: func(_ io.Reader, out io.Writer, args []string, flags map[string]string, global config.Config) error {
-				return run(out, args, flags, global, "install")
+			Flags:       []dgsapp.Flag{vaultFlag, forceFlag},
+			RunWithConfig: func(_ io.Reader, out io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
+				return run(out, args, flags, global, "install", flags.Bool("force"))
 			},
 		}, {
 			ID:          "update",
@@ -60,9 +59,9 @@ func New() dgsapp.App {
 			Usage:       "[<plugin>...]",
 			Description: "Replace installed plugins an older dgs wrote with what this one carries. Installs nothing new.",
 			MaxArgs:     64,
-			Flags:       []dgsapp.ActionFlag{vaultFlag, forceFlag},
-			RunWithConfig: func(_ io.Reader, out io.Writer, args []string, flags map[string]string, global config.Config) error {
-				return run(out, args, flags, global, "update")
+			Flags:       []dgsapp.Flag{vaultFlag, forceFlag},
+			RunWithConfig: func(_ io.Reader, out io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
+				return run(out, args, flags, global, "update", flags.Bool("force"))
 			},
 		}, {
 			ID:          "uninstall",
@@ -71,16 +70,16 @@ func New() dgsapp.App {
 			Description: "Remove the files dgs installed for a plugin. The application's own settings for it stay.",
 			MinArgs:     1,
 			MaxArgs:     64,
-			Flags:       []dgsapp.ActionFlag{vaultFlag, forceFlag},
-			RunWithConfig: func(_ io.Reader, out io.Writer, args []string, flags map[string]string, global config.Config) error {
-				return run(out, args, flags, global, "uninstall")
+			Flags:       []dgsapp.Flag{vaultFlag, forceFlag},
+			RunWithConfig: func(_ io.Reader, out io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
+				return run(out, args, flags, global, "uninstall", flags.Bool("force"))
 			},
 		}, {
 			ID:          "bootstrap",
 			Help:        actionHelp["bootstrap"],
 			Description: "Set up a vault: install everything dgs carries, write the starting files it lacks, and list what is left to do by hand. Overwrites nothing.",
-			Flags:       []dgsapp.ActionFlag{vaultFlag, fromFlag},
-			RunWithConfig: func(_ io.Reader, out io.Writer, _ []string, flags map[string]string, global config.Config) error {
+			Flags:       []dgsapp.Flag{vaultFlag, fromFlag},
+			RunWithConfig: func(_ io.Reader, out io.Writer, _ []string, flags dgsapp.Flags, global config.Config) error {
 				return bootstrap(out, flags, global)
 			},
 		}, {
@@ -90,15 +89,15 @@ func New() dgsapp.App {
 			Description: "Copy a vault's starting files, as they are now, into a folder, for someone else's bootstrap --from.",
 			MinArgs:     1,
 			MaxArgs:     1,
-			Flags:       []dgsapp.ActionFlag{vaultFlag, forceFlag},
-			RunWithConfig: func(_ io.Reader, out io.Writer, args []string, flags map[string]string, global config.Config) error {
+			Flags:       []dgsapp.Flag{vaultFlag, forceFlag},
+			RunWithConfig: func(_ io.Reader, out io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
 				return export(out, args[0], flags, global)
 			},
 		}},
 	}
 }
 
-func run(out io.Writer, args []string, flags map[string]string, global config.Config, action string) error {
+func run(out io.Writer, args []string, flags dgsapp.Flags, global config.Config, action string, force bool) error {
 	chosen, err := choose(bundled.All(pathsOf(global)), args)
 	if err != nil {
 		return err
@@ -107,7 +106,6 @@ func run(out io.Writer, args []string, flags map[string]string, global config.Co
 	if err != nil {
 		return err
 	}
-	force := flags["force"] == "true"
 	statuses, err := statusesOf(chosen, vaults, global)
 	if err != nil {
 		return err
@@ -145,13 +143,8 @@ func pathsOf(global config.Config) bundled.Paths {
 }
 
 // vaultsOf is the vaults named with --vault, else the configured ones.
-func vaultsOf(flags map[string]string, global config.Config) ([]string, error) {
-	var vaults []string
-	if raw := flags["vault"]; raw != "" {
-		if err := json.Unmarshal([]byte(raw), &vaults); err != nil {
-			return nil, err
-		}
-	}
+func vaultsOf(flags dgsapp.Flags, global config.Config) ([]string, error) {
+	vaults := flags.List("vault")
 	if len(vaults) == 0 {
 		vaults = global.Plugins.Obsidian.Vaults
 	}

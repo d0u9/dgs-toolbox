@@ -9,16 +9,25 @@ import (
 	"strings"
 	"testing"
 
+	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/apps/photo/importer"
 	"dgs-toolbox/internal/config"
 )
 
-func importCLIFlags(targets []string) map[string]string {
+func importCLIFlags(targets []string) map[string]any {
 	for _, target := range targets {
 		_ = os.MkdirAll(target, 0o755)
 	}
-	encoded, _ := json.Marshal(targets)
-	return map[string]string{"dest": string(encoded), "ext": "null", "workers": "2", "duplicates": "skip", "incremental": "true"}
+	return map[string]any{"dest": targets, "workers": "2"}
+}
+
+func photoFlags(action string, values map[string]any) dgsapp.Flags {
+	for _, candidate := range New().Actions {
+		if candidate.ID == action {
+			return dgsapp.NewFlags(candidate.Flags, values)
+		}
+	}
+	panic("unknown photo action " + action)
 }
 
 func TestCLIImportOrganizesAndFindsEarlierCopiesInEveryTarget(t *testing.T) {
@@ -31,12 +40,12 @@ func TestCLIImportOrganizesAndFindsEarlierCopiesInEveryTarget(t *testing.T) {
 		t.Fatal(err)
 	}
 	flags := importCLIFlags(targets)
-	flags["organize"] = "true"
+	flags["organize"] = true
 	var output bytes.Buffer
 	run := func() {
 		t.Helper()
 		output.Reset()
-		if err := importDirectoriesContext(context.Background(), &output, []string{source}, flags, config.Default()); err != nil {
+		if err := importDirectoriesContext(context.Background(), &output, []string{source}, photoFlags("import", flags), config.Default()); err != nil {
 			t.Fatal(err, output.String())
 		}
 	}
@@ -77,9 +86,9 @@ func TestCLIImportExtensionSelectionAndFailedMove(t *testing.T) {
 		t.Fatal(err)
 	}
 	flags := importCLIFlags(targets)
-	flags["ext"], flags["move"] = `[" .jPg "]`, "true"
+	flags["ext"], flags["move"] = []string{" .jPg "}, true
 	var output bytes.Buffer
-	if err := importDirectoriesContext(context.Background(), &output, []string{source}, flags, config.Default()); err == nil {
+	if err := importDirectoriesContext(context.Background(), &output, []string{source}, photoFlags("import", flags), config.Default()); err == nil {
 		t.Fatal("incomplete Move reported success")
 	}
 	if !strings.Contains(output.String(), "failed") || !strings.Contains(output.String(), "not imported") {
@@ -102,9 +111,9 @@ func TestCLIImportRejectsBadOptionsBeforeWrites(t *testing.T) {
 			source, target := filepath.Join(root, "card"), filepath.Join(root, "library")
 			writeTree(t, source, "a.JPG")
 			flags := importCLIFlags([]string{target})
-			flags[option] = map[string]string{"workers": "9", "duplicates": "replace", "dest": "[]", "ext": `[""]`}[option]
+			flags[option] = map[string]any{"workers": "9", "duplicates": "replace", "dest": []string(nil), "ext": []string{""}}[option]
 			var output bytes.Buffer
-			if err := importDirectoriesContext(context.Background(), &output, []string{source}, flags, config.Default()); err == nil {
+			if err := importDirectoriesContext(context.Background(), &output, []string{source}, photoFlags("import", flags), config.Default()); err == nil {
 				t.Fatal("invalid options accepted")
 			}
 			if entries, _ := os.ReadDir(target); len(entries) != 0 {
@@ -117,7 +126,7 @@ func TestCLIImportRejectsBadOptionsBeforeWrites(t *testing.T) {
 func TestCLIImportRejectsEmptySource(t *testing.T) {
 	target := filepath.Join(t.TempDir(), "library")
 	var output bytes.Buffer
-	if err := importDirectoriesContext(context.Background(), &output, []string{""}, importCLIFlags([]string{target}), config.Default()); err == nil {
+	if err := importDirectoriesContext(context.Background(), &output, []string{""}, photoFlags("import", importCLIFlags([]string{target})), config.Default()); err == nil {
 		t.Fatal("empty source silently selected the working directory")
 	}
 	if entries, _ := os.ReadDir(target); len(entries) != 0 {
@@ -131,8 +140,8 @@ func TestCLIImportDryRunDoesNotWriteOrDelete(t *testing.T) {
 	targets := []string{filepath.Join(root, "library-a"), filepath.Join(root, "library-b")}
 	writeTree(t, source, "DCIM/a.JPG", "DCIM/b.DNG")
 	flags := importCLIFlags(targets)
-	flags["dry-run"], flags["move"], flags["organize"], flags["delete-state"] = "true", "true", "true", "true"
-	flags["ext"] = `["JPG"]`
+	flags["dry-run"], flags["move"], flags["organize"], flags["delete-state"] = true, true, true, true
+	flags["ext"] = []string{"JPG"}
 	output, err := runImportCLI(t, source, flags)
 	if err != nil {
 		t.Fatal(err)
@@ -159,7 +168,7 @@ func TestCLIImportStateCleanupRequiresFullSuccess(t *testing.T) {
 			targets := []string{filepath.Join(root, "library-a"), filepath.Join(root, "library-b")}
 			writeTree(t, source, "a.JPG")
 			flags := importCLIFlags(targets)
-			flags["delete-state"] = "true"
+			flags["delete-state"] = true
 			if conflict {
 				if err := os.WriteFile(filepath.Join(targets[1], "a.JPG"), []byte("different content"), 0o644); err != nil {
 					t.Fatal(err)
@@ -190,7 +199,7 @@ func TestCLIImportCleanupKeepsEarlierUnfinishedMove(t *testing.T) {
 	source, target := filepath.Join(root, "card"), filepath.Join(root, "library")
 	writeTree(t, source, "a.JPG")
 	flags := importCLIFlags([]string{target})
-	flags["delete-state"] = "true"
+	flags["delete-state"] = true
 	state := importer.State{Version: importer.StateVersion, HashAlgorithm: "SHA-256", Operation: importer.Move,
 		Files: []importer.FileResult{{Index: -1, Source: filepath.Join(root, "earlier-card", "b.JPG"), Destination: filepath.Join(target, "b.JPG"), DestinationHash: "00", Phase: importer.PhaseSourceKept}}}
 	encoded, err := json.Marshal(state)

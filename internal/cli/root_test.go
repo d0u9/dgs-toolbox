@@ -18,11 +18,11 @@ import (
 )
 
 func TestRepeatableActionFlagPreservesEachOccurrence(t *testing.T) {
-	var got map[string]string
+	var got dgsapp.Flags
 	app := dgsapp.App{ID: "example", Name: "Example", Actions: []dgsapp.Action{{
 		ID: "move", Args: 0,
-		Flags: []dgsapp.ActionFlag{{Name: "network", Repeatable: true}},
-		Run: func(_ io.Reader, _ io.Writer, _ []string, flags map[string]string) error {
+		Flags: []dgsapp.Flag{{Name: "network", Kind: dgsapp.KindList}},
+		Run: func(_ io.Reader, _ io.Writer, _ []string, flags dgsapp.Flags) error {
 			got = flags
 			return nil
 		},
@@ -32,10 +32,7 @@ func TestRepeatableActionFlagPreservesEachOccurrence(t *testing.T) {
 	if err := command.Execute(); err != nil {
 		t.Fatal(err)
 	}
-	var values []string
-	if err := json.Unmarshal([]byte(got["network"]), &values); err != nil {
-		t.Fatal(err)
-	}
+	values := got.List("network")
 	if !reflect.DeepEqual(values, []string{"from=network-4,to=network-8,address=10.0.1.8", "from=tailnet,address=10.0.2.8"}) {
 		t.Fatalf("network flags = %v", values)
 	}
@@ -87,9 +84,10 @@ func TestPhotoImportFlagsWithoutSourceDoNotOpenTUI(t *testing.T) {
 
 func TestCommandRoutes(t *testing.T) {
 	tests := []struct {
-		name string
-		args []string
-		want dgsapp.Launch
+		name  string
+		args  []string
+		want  dgsapp.Launch
+		flags map[string]string
 	}{
 		{name: "toolbox", want: dgsapp.Launch{}},
 		{name: "demo", args: []string{"demo"}, want: dgsapp.Launch{App: "demo", Command: "demo"}},
@@ -102,7 +100,7 @@ func TestCommandRoutes(t *testing.T) {
 		{name: "cred", args: []string{"cred"}, want: dgsapp.Launch{App: "cred"}},
 		{name: "cred keys", args: []string{"cred", "keys"}, want: dgsapp.Launch{App: "cred", Command: "keys"}},
 		{name: "cred vault", args: []string{"cred", "vault"}, want: dgsapp.Launch{App: "cred", Command: "vault"}},
-		{name: "geo gpx listen", args: []string{"geo", "gpx", "--host", "0.0.0.0", "--port", "9000"}, want: dgsapp.Launch{App: "geo", Command: "gpx", Flags: map[string]string{"host": "0.0.0.0", "port": "9000"}}},
+		{name: "geo gpx listen", args: []string{"geo", "gpx", "--host", "0.0.0.0", "--port", "9000"}, want: dgsapp.Launch{App: "geo", Command: "gpx"}, flags: map[string]string{"host": "0.0.0.0", "port": "9000"}},
 	}
 
 	for _, test := range tests {
@@ -116,6 +114,15 @@ func TestCommandRoutes(t *testing.T) {
 			if err := command.Execute(); err != nil {
 				t.Fatalf("Execute() error = %v", err)
 			}
+			if got.Flags.AnyGiven() != (len(test.flags) > 0) {
+				t.Fatalf("unexpected given workspace flags: %#v", got.Flags)
+			}
+			for name, want := range test.flags {
+				if value, given := got.Flags.GivenString(name); !given || value != want {
+					t.Errorf("flag %s = %q, given = %t; want %q", name, value, given, want)
+				}
+			}
+			got.Flags = dgsapp.Flags{}
 			if !reflect.DeepEqual(got, test.want) {
 				t.Fatalf("launch = %#v, want %#v", got, test.want)
 			}
@@ -273,7 +280,7 @@ func TestEveryRegisteredCommandHasUsageHelp(t *testing.T) {
 func TestActionAndWorkspaceMayNotShareAFlagName(t *testing.T) {
 	app := dgsapp.App{ID: "probe", Name: "Probe",
 		Commands: []dgsapp.Command{{ID: "run", Name: "Run", Flags: []dgsapp.Flag{{Name: "dest"}}, New: func() tea.Model { return nil }}},
-		Actions:  []dgsapp.Action{{ID: "run", Args: 1, Flags: []dgsapp.ActionFlag{{Name: "dest"}}, Run: func(io.Reader, io.Writer, []string, map[string]string) error { return nil }}},
+		Actions:  []dgsapp.Action{{ID: "run", Args: 1, Flags: []dgsapp.Flag{{Name: "dest"}}, Run: func(io.Reader, io.Writer, []string, dgsapp.Flags) error { return nil }}},
 	}
 	defer func() {
 		if recover() == nil {
@@ -299,8 +306,8 @@ func TestSameNameActionAndWorkspaceRouteByArgumentsAndFlags(t *testing.T) {
 			var ranAction bool
 			app := dgsapp.App{ID: "example", Name: "Example", NoConfigPart: true,
 				Commands: []dgsapp.Command{{ID: "run", Name: "Run", Flags: []dgsapp.Flag{{Name: "root"}}}},
-				Actions: []dgsapp.Action{{ID: "run", MaxArgs: 1, Flags: []dgsapp.ActionFlag{{Name: "force", Bool: true}},
-					Run: func(io.Reader, io.Writer, []string, map[string]string) error {
+				Actions: []dgsapp.Action{{ID: "run", MaxArgs: 1, Flags: []dgsapp.Flag{{Name: "force", Kind: dgsapp.KindBool}},
+					Run: func(io.Reader, io.Writer, []string, dgsapp.Flags) error {
 						ranAction = true
 						return nil
 					}}},
@@ -313,7 +320,11 @@ func TestSameNameActionAndWorkspaceRouteByArgumentsAndFlags(t *testing.T) {
 			if err := command.Execute(); err != nil {
 				t.Fatal(err)
 			}
-			if ranAction != test.action || (launched.Command != "") == test.action || launched.Flags["root"] != test.root {
+			root := ""
+			if launched.Command != "" {
+				root = launched.Flags.String("root")
+			}
+			if ranAction != test.action || (launched.Command != "") == test.action || root != test.root {
 				t.Fatalf("ran action = %t, workspace launch = %#v", ranAction, launched)
 			}
 		})
@@ -325,7 +336,7 @@ func TestActionGroupUsesExplicitConfigurationAndWritesToStdout(t *testing.T) {
 	t.Setenv(config.EnvPath, t.TempDir())
 	app := dgsapp.App{ID: "example", Name: "Example", NoConfigPart: true, Actions: []dgsapp.Action{{
 		ID: "tools", Actions: []dgsapp.Action{{ID: "show",
-			RunWithConfig: func(_ io.Reader, out io.Writer, _ []string, _ map[string]string, global config.Config) error {
+			RunWithConfig: func(_ io.Reader, out io.Writer, _ []string, _ dgsapp.Flags, global config.Config) error {
 				_, err := io.WriteString(out, global.Dir())
 				return err
 			}}},
@@ -369,7 +380,7 @@ func TestWorkspaceOverrideReachesReportsAndMergedActions(t *testing.T) {
 		{
 			name: "merged action", args: []string{"example", "run", "input", "--root", "example-root"},
 			app: dgsapp.App{ID: "example", Commands: []dgsapp.Command{workspace}, Actions: []dgsapp.Action{{ID: "run", Args: 1,
-				RunWithConfig: func(_ io.Reader, out io.Writer, _ []string, _ map[string]string, global config.Config) error {
+				RunWithConfig: func(_ io.Reader, out io.Writer, _ []string, _ dgsapp.Flags, global config.Config) error {
 					return writeRoot(out, global)
 				},
 			}}},
@@ -445,11 +456,11 @@ func TestBoxCommandIsRemoved(t *testing.T) {
 }
 
 func TestActionReceivesWhichFlagsWereGiven(t *testing.T) {
-	var got map[string]string
+	var got dgsapp.Flags
 	app := dgsapp.App{ID: "example", Name: "Example", Actions: []dgsapp.Action{{
 		ID: "run", Args: 0,
-		Flags: []dgsapp.ActionFlag{{Name: "workers", Default: "1"}, {Name: "dest", Repeatable: true}, {Name: "move", Bool: true}},
-		Run: func(_ io.Reader, _ io.Writer, _ []string, flags map[string]string) error {
+		Flags: []dgsapp.Flag{{Name: "workers", Default: "1"}, {Name: "dest", Kind: dgsapp.KindList}, {Name: "move", Kind: dgsapp.KindBool}},
+		Run: func(_ io.Reader, _ io.Writer, _ []string, flags dgsapp.Flags) error {
 			got = flags
 			return nil
 		},
@@ -459,13 +470,9 @@ func TestActionReceivesWhichFlagsWereGiven(t *testing.T) {
 	if err := command.Execute(); err != nil {
 		t.Fatal(err)
 	}
-	var given []string
-	if err := json.Unmarshal([]byte(got[dgsapp.GivenFlags]), &given); err != nil {
-		t.Fatal(err)
-	}
 	// A flag given with its default value is still given; move was not.
-	if !reflect.DeepEqual(given, []string{"workers", "dest"}) {
-		t.Fatalf("given = %v", given)
+	if !got.Given("workers") || !got.Given("dest") || got.Given("move") {
+		t.Fatalf("given = workers %t, dest %t, move %t", got.Given("workers"), got.Given("dest"), got.Given("move"))
 	}
 }
 

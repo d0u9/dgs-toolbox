@@ -12,10 +12,10 @@ import (
 	"dgs-toolbox/internal/config"
 )
 
-func runImportCLI(t *testing.T, source string, flags map[string]string) (string, error) {
+func runImportCLI(t *testing.T, source string, flags map[string]any) (string, error) {
 	t.Helper()
 	var output bytes.Buffer
-	err := importDirectoriesContext(context.Background(), &output, []string{source}, flags, config.Default())
+	err := importDirectoriesContext(context.Background(), &output, []string{source}, photoFlags("import", flags), config.Default())
 	return output.String(), err
 }
 
@@ -28,7 +28,7 @@ func TestCLIImportRefusesMissingDestination(t *testing.T) {
 		t.Fatal(err)
 	}
 	flags := importCLIFlags(nil)
-	flags["dest"] = `["` + filepath.Join(mountpoint, "photos") + `"]`
+	flags["dest"] = []string{filepath.Join(mountpoint, "photos")}
 	if _, err := runImportCLI(t, source, flags); err == nil || !strings.Contains(err.Error(), "does not exist") {
 		t.Fatalf("missing destination accepted: %v", err)
 	}
@@ -38,8 +38,8 @@ func TestCLIImportRefusesMissingDestination(t *testing.T) {
 }
 
 func TestCLIImportRefusesMisspeltExtensions(t *testing.T) {
-	for _, ext := range []string{`["JPG,DNG"]`, `["JPG DNG"]`, `["JPEG"]`, `["JPG","CR3"]`} {
-		t.Run(ext, func(t *testing.T) {
+	for _, ext := range [][]string{[]string{"JPG,DNG"}, []string{"JPG DNG"}, []string{"JPEG"}, []string{"JPG", "CR3"}} {
+		t.Run(strings.Join(ext, ","), func(t *testing.T) {
 			root := t.TempDir()
 			source, target := filepath.Join(root, "card"), filepath.Join(root, "library")
 			writeTree(t, source, "DCIM/IMG_0001.JPG", "DCIM/IMG_0001.DNG")
@@ -83,7 +83,7 @@ func TestCLIOrganizeLeavesUndatedFilesWithoutFailing(t *testing.T) {
 	source, target := filepath.Join(root, "card"), filepath.Join(root, "library")
 	writeTree(t, source, "DCIM/IMG_0001.CR3")
 	flags := importCLIFlags([]string{target})
-	flags["organize"] = "true"
+	flags["organize"] = true
 	output, err := runImportCLI(t, source, flags)
 	if err != nil || !strings.Contains(output, "No capture date 1") || !strings.Contains(output, "left in place") {
 		t.Fatalf("err=%v\n%s", err, output)
@@ -131,9 +131,9 @@ func TestCLISummaryCountsSourceKeptAsImported(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = os.Chmod(folder, 0o755) })
 	flags := importCLIFlags(targets)
-	flags["move"] = "true"
+	flags["move"] = true
 	var output bytes.Buffer
-	if err := importDirectoriesContext(context.Background(), &output, []string{source}, flags, config.Default()); err == nil {
+	if err := importDirectoriesContext(context.Background(), &output, []string{source}, photoFlags("import", flags), config.Default()); err == nil {
 		t.Fatal("unfinished Move reported success")
 	}
 	if !strings.Contains(output.String(), "Imported into every destination: 1/1 files (1 sources kept)") {

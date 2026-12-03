@@ -25,17 +25,6 @@ type Command struct {
 	Flags []Flag
 }
 
-// Flag is a string option that overrides one configuration setting.
-type Flag struct {
-	Name  string
-	Usage string
-	Apply func(global *config.Config, value string) error
-}
-
-func (f Flag) ConfigOverride() (string, func(*config.Config, string) error) {
-	return f.Name, f.Apply
-}
-
 // Report writes something an app knows about itself to stdout instead of
 // opening its TUI: what it supports, what it loaded, why a file was rejected.
 // The CLI turns each one into a flag on the app's command, so an app adds a
@@ -66,38 +55,14 @@ type Action struct {
 	// to a configured one is none or one, and a second would be a typo
 	// worth reporting rather than ignoring.
 	MaxArgs int
-	Flags   []ActionFlag
-	// Run receives every declared flag by name; a boolean flag is "true" or
-	// "false" and a string flag not given holds its Default.
-	Run func(in io.Reader, out io.Writer, args []string, flags map[string]string) error
+	Flags   []Flag
+	// Run receives the typed values of the action's declared flags.
+	Run func(in io.Reader, out io.Writer, args []string, flags Flags) error
 	// RunWithConfig is Run for an action that reads the toolbox's own
 	// configuration — a generator root, a destination directory — the same
 	// way Command.NewWithConfig is New for a command that does. An action
 	// declaring it is called through it, and Run is not consulted.
-	RunWithConfig func(in io.Reader, out io.Writer, args []string, flags map[string]string, global config.Config) error
-}
-
-// ActionFlag is an option of an Action. Bool flags take no value.
-// GivenFlags is the key, in the flags an Action receives, holding a JSON array
-// of the flag names given on the command line; the others hold defaults.
-const GivenFlags = "-given"
-
-type ActionFlag struct {
-	// Complete returns value candidates for shell completion using active configuration.
-	// It must be read-only; errors suppress filename fallback.
-	Complete  func(prefix string, global config.Config) ([]string, error)
-	Name      string
-	Shorthand string
-	Usage     string
-	Bool      bool
-	// Repeatable registers a string-array flag. Run receives its values as a
-	// JSON array string so each occurrence remains distinct and ordered.
-	Repeatable bool
-	Default    string
-	// Bare is the value a string flag takes when given without one, so
-	// "--profile" alone can list the choices; the next word is then an
-	// argument, not the flag's value.
-	Bare string
+	RunWithConfig func(in io.Reader, out io.Writer, args []string, flags Flags, global config.Config) error
 }
 
 // App describes a command domain and its leaf commands.
@@ -128,8 +93,7 @@ type Launch struct {
 	App        string
 	Command    string
 	ConfigPath string
-	// Flags holds the command flags given on the command line, by name.
-	Flags map[string]string
+	Flags      Flags
 }
 
 // Runner is injected into the command tree to keep CLI tests independent of a

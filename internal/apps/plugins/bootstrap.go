@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 
+	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/config"
 	"dgs-toolbox/internal/entrytemplate"
 	"dgs-toolbox/internal/plugins/bundled"
@@ -26,7 +27,7 @@ const configFolder = ".obsidian"
 // bootstrap installs everything, writes the seeds a vault lacks, and checks
 // the settings of the plugins the scripts and templates run in, which dgs
 // does not write: Obsidian rewrites them from memory while it runs.
-func bootstrap(out io.Writer, flags map[string]string, global config.Config) error {
+func bootstrap(out io.Writer, flags dgsapp.Flags, global config.Config) error {
 	vaults, err := vaultsOf(flags, global)
 	if err != nil {
 		return err
@@ -36,14 +37,14 @@ func bootstrap(out io.Writer, flags map[string]string, global config.Config) err
 	if err != nil {
 		return err
 	}
-	from := flags["from"]
+	from := flags.String("from")
 	if from != "" {
 		if info, err := os.Stat(from); err != nil || !info.IsDir() {
 			return fmt.Errorf("--from %s is not a folder", from)
 		}
 	}
 
-	installErr := run(out, nil, flags, global, "install")
+	installErr := run(out, nil, flags, global, "install", false)
 	var failures []error
 	if installErr != nil {
 		failures = append(failures, installErr)
@@ -98,7 +99,7 @@ func plant(vault string, seed bundled.Seed, from string) (string, error) {
 }
 
 // export copies a vault's seeds, as they are, into dir under their names.
-func export(out io.Writer, dir string, flags map[string]string, global config.Config) error {
+func export(out io.Writer, dir string, flags dgsapp.Flags, global config.Config) error {
 	vaults, err := vaultsOf(flags, global)
 	if err != nil {
 		return err
@@ -110,7 +111,7 @@ func export(out io.Writer, dir string, flags map[string]string, global config.Co
 	if err != nil {
 		return err
 	}
-	force := flags["force"] == "true"
+	force := flags.Bool("force")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}

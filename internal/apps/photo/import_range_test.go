@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/config"
 )
 
@@ -72,9 +71,9 @@ func TestCLIRangeImportsOnlyThoseDays(t *testing.T) {
 	if err := os.MkdirAll(library, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	flags := map[string]string{"dest": `["` + library + `"]`, "ext": "[]", "workers": "1", "duplicates": "skip", "incremental": "true", "range": "20261002-", dgsapp.GivenFlags: "[]"}
+	flags := map[string]any{"dest": []string{library}, "ext": []string(nil), "workers": "1", "duplicates": "skip", "incremental": true, "range": "20261002-"}
 	var out bytes.Buffer
-	if err := importDirectoriesContext(context.Background(), &out, []string{source}, flags, config.Default()); err != nil {
+	if err := importDirectoriesContext(context.Background(), &out, []string{source}, photoFlags("import", flags), config.Default()); err != nil {
 		t.Fatal(err, out.String())
 	}
 	if !strings.Contains(out.String(), "Range 20261002-: 1 of 5 files") || !strings.Contains(out.String(), "No capture date, not imported: DCIM/V.MOV") {
@@ -86,7 +85,7 @@ func TestCLIRangeImportsOnlyThoseDays(t *testing.T) {
 		}
 	}
 	flags["range"] = "20261002"
-	if err := importDirectoriesContext(context.Background(), &out, []string{source}, flags, config.Default()); err == nil {
+	if err := importDirectoriesContext(context.Background(), &out, []string{source}, photoFlags("import", flags), config.Default()); err == nil {
 		t.Fatal("malformed range accepted")
 	}
 }

@@ -20,7 +20,7 @@ func TestOrganizeFolderAsksBeforeUsingExistingDateFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	if err := organizeFolder(strings.NewReader("n\n"), &out, []string{root}, nil); err != nil {
+	if err := organizeFolder(strings.NewReader("n\n"), &out, []string{root}, photoFlags("organize", nil)); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "20261010/") || !strings.Contains(out.String(), "Cancelled") {
@@ -30,7 +30,7 @@ func TestOrganizeFolderAsksBeforeUsingExistingDateFolder(t *testing.T) {
 		t.Fatalf("cancel moved the photo: %v", err)
 	}
 	out.Reset()
-	if err := organizeFolder(strings.NewReader("y\n"), &out, []string{root}, nil); err != nil {
+	if err := organizeFolder(strings.NewReader("y\n"), &out, []string{root}, photoFlags("organize", nil)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(root, "20261010", "IMG_0001.JPG")); err != nil {
@@ -55,9 +55,9 @@ func TestOrganizeFolderFlags(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(dest, "2026", "10", "10"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	flags := map[string]string{"recursive": "true", "format": "YYYY/MM/DD", "dest": dest, "dry-run": "true", "yes": "true"}
+	flags := map[string]any{"recursive": true, "format": "YYYY/MM/DD", "dest": dest, "dry-run": true, "yes": true}
 	var out bytes.Buffer
-	if err := organizeFolder(strings.NewReader(""), &out, []string{root}, flags); err != nil {
+	if err := organizeFolder(strings.NewReader(""), &out, []string{root}, photoFlags("organize", flags)); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "would organize 2") {
@@ -66,9 +66,9 @@ func TestOrganizeFolderFlags(t *testing.T) {
 	if _, err := os.Stat(nested); err != nil {
 		t.Fatalf("dry run moved a photo: %v", err)
 	}
-	flags["dry-run"] = "false"
+	flags["dry-run"] = false
 	out.Reset()
-	if err := organizeFolder(strings.NewReader(""), &out, []string{root}, flags); err != nil {
+	if err := organizeFolder(strings.NewReader(""), &out, []string{root}, photoFlags("organize", flags)); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"IMG_0001.JPG", "IMG_0002.JPG"} {
@@ -83,7 +83,7 @@ func TestOrganizeFolderFlags(t *testing.T) {
 
 func TestOrganizeFolderRejectsBadFormat(t *testing.T) {
 	for _, format := range []string{"../YYYY", "YYYY//MM", "photos", "YYYY MM"} {
-		err := organizeFolder(strings.NewReader(""), io.Discard, []string{t.TempDir()}, map[string]string{"format": format})
+		err := organizeFolder(strings.NewReader(""), io.Discard, []string{t.TempDir()}, photoFlags("organize", map[string]any{"format": format}))
 		if err == nil {
 			t.Errorf("format %q accepted", format)
 		}

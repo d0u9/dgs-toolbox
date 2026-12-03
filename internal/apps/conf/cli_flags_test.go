@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/config"
 	rcli "github.com/d0u9/rhumb/cli"
 )
@@ -14,9 +15,9 @@ import (
 // rhumbValues passes rhumb only the flags given: dgs hands an action every
 // declared flag, with "" or false for one not given.
 func TestRhumbValuesPassesOnlyGivenFlags(t *testing.T) {
-	got := rhumbValues(rhumbCommand("export"), map[string]string{
-		"to": "out", "zip": "", "overwrite": "false", "yes": "true", "bundle": "true",
-	})
+	got := rhumbValues(rhumbCommand("export"), confFlags("export", map[string]any{
+		"to": "out", "zip": "", "overwrite": false, "yes": true, "bundle": true,
+	}))
 	want := rcli.Values{"to": {"out"}, "yes": {"true"}}
 	if !maps.EqualFunc(got, want, slices.Equal) {
 		t.Fatalf("values = %v, want %v", got, want)
@@ -27,7 +28,7 @@ func TestRhumbValuesPassesOnlyGivenFlags(t *testing.T) {
 // --bundle, so each is refused without it.
 func TestExportRefusesBundleFlagsWithoutBundle(t *testing.T) {
 	for _, name := range bundleOnly {
-		err := exportAction(nil, io.Discard, []string{"*"}, map[string]string{name: "x"}, config.Config{})
+		err := exportAction(nil, io.Discard, []string{"*"}, confFlags("export", map[string]any{name: "x"}), config.Config{})
 		if err == nil || !strings.Contains(err.Error(), "needs --bundle") {
 			t.Errorf("--%s without --bundle: %v", name, err)
 		}
@@ -50,4 +51,17 @@ func TestRhumbFlagsNameConfDefaults(t *testing.T) {
 			t.Errorf("bundle --to names the export default: %q", f.Usage)
 		}
 	}
+}
+
+func confFlags(action string, given map[string]any) dgsapp.Flags {
+	for _, candidate := range New().Actions {
+		if candidate.ID == action {
+			return dgsapp.NewFlags(candidate.Flags, given)
+		}
+	}
+	panic("unknown Conf action " + action)
+}
+
+func rhumbTestFlags(path []string, given map[string]any) dgsapp.Flags {
+	return dgsapp.NewFlags(rhumbFlags(path), given)
 }

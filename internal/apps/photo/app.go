@@ -45,19 +45,19 @@ func New() dgsapp.App {
 			{
 				ID: "import", Help: importHelp, Usage: "[<source>]", MaxArgs: 1, // no source with --profile
 				Description: "Import originals into independently verified destinations.",
-				Flags: []dgsapp.ActionFlag{
+				Flags: []dgsapp.Flag{
 					{Name: "profile", Bare: listProfiles, Usage: "run a profile from photo/config.json: its source, destinations and settings; alone, list them"},
-					{Name: "dest", Repeatable: true, Usage: "destination directory; repeat for each copy"},
-					{Name: "move", Bool: true, Usage: "delete each source only after every destination verifies it"},
-					{Name: "incremental", Bool: true, Default: "true", Usage: "find existing copies by size and SHA-256 in each destination"},
+					{Name: "dest", Kind: dgsapp.KindList, Usage: "destination directory; repeat for each copy"},
+					{Name: "move", Kind: dgsapp.KindBool, Usage: "delete each source only after every destination verifies it"},
+					{Name: "incremental", Kind: dgsapp.KindBool, Default: true, Usage: "find existing copies by size and SHA-256 in each destination"},
 					{Name: "duplicates", Default: "skip", Usage: "name conflict policy: skip or keep-both"},
 					{Name: "workers", Default: "1", Usage: "whole-file workers per destination (1–8)"},
-					{Name: "ext", Repeatable: true, Usage: "include this extension (e.g. JPG); repeat to select several; default all regular files"},
+					{Name: "ext", Kind: dgsapp.KindList, Usage: "include this extension (e.g. JPG); repeat to select several; default all regular files"},
 					{Name: "range", Usage: "only shots taken in this capture-day range: YYYYMMDD-YYYYMMDD, -YYYYMMDD or YYYYMMDD-"},
-					{Name: "organize", Bool: true, Usage: "organize imported JPG/RAW into YYYYMMDD folders"},
-					{Name: "allow-check-rename", Bool: true, Usage: "on SMB and other mounts without exclusive rename, publish by checking then renaming; locks each destination"},
-					{Name: "dry-run", Shorthand: "n", Bool: true, Usage: "preview selected files and destination inventories without writing or deleting"},
-					{Name: "delete-state", Bool: true, Usage: "delete destination state after full success; retain unfinished batches"},
+					{Name: "organize", Kind: dgsapp.KindBool, Usage: "organize imported JPG/RAW into YYYYMMDD folders"},
+					{Name: "allow-check-rename", Kind: dgsapp.KindBool, Usage: "on SMB and other mounts without exclusive rename, publish by checking then renaming; locks each destination"},
+					{Name: "dry-run", Shorthand: "n", Kind: dgsapp.KindBool, Usage: "preview selected files and destination inventories without writing or deleting"},
+					{Name: "delete-state", Kind: dgsapp.KindBool, Usage: "delete destination state after full success; retain unfinished batches"},
 				},
 				RunWithConfig: importDirectories,
 			},
@@ -67,10 +67,10 @@ func New() dgsapp.App {
 				Usage:       "<folder>",
 				Description: "Move photos in a folder into capture-date folders (YYYYMMDD by default).",
 				Args:        1,
-				Flags: []dgsapp.ActionFlag{
-					{Name: "yes", Shorthand: "y", Bool: true, Usage: "move into date folders that already exist without asking"},
-					{Name: "dry-run", Shorthand: "n", Bool: true, Usage: "show where each photo would go without moving anything"},
-					{Name: "recursive", Shorthand: "r", Bool: true, Usage: "also organize photos in subfolders (hidden folders are skipped)"},
+				Flags: []dgsapp.Flag{
+					{Name: "yes", Shorthand: "y", Kind: dgsapp.KindBool, Usage: "move into date folders that already exist without asking"},
+					{Name: "dry-run", Shorthand: "n", Kind: dgsapp.KindBool, Usage: "show where each photo would go without moving anything"},
+					{Name: "recursive", Shorthand: "r", Kind: dgsapp.KindBool, Usage: "also organize photos in subfolders (hidden folders are skipped)"},
 					{Name: "format", Default: postprocess.DefaultLayout, Usage: "date folder format from YYYY, MM, DD, - _ . and / (e.g. YYYY/MM/DD)"},
 					{Name: "dest", Usage: "create date folders under this directory instead of <folder>"},
 				},

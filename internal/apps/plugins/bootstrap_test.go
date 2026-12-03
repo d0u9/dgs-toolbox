@@ -2,24 +2,27 @@ package plugins
 
 import (
 	"bytes"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 
+	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/config"
 	"dgs-toolbox/internal/entrytemplate"
 )
 
-func vaultFlags(t *testing.T, vault string) map[string]string {
-	t.Helper()
-	raw, err := json.Marshal([]string{vault})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return map[string]string{"vault": string(raw)}
+func vaultFlags(vault string) map[string]any {
+	return map[string]any{"vault": []string{vault}}
+}
+
+func exportFlags(vault string) dgsapp.Flags {
+	return dgsapp.NewFlags([]dgsapp.Flag{vaultFlag, forceFlag}, vaultFlags(vault))
+}
+
+func bootstrapFlags(given map[string]any) dgsapp.Flags {
+	return dgsapp.NewFlags([]dgsapp.Flag{vaultFlag, fromFlag}, given)
 }
 
 // A dgs built without make plugins cannot install the Obsidian plugin itself,
@@ -34,7 +37,7 @@ func TestBootstrapSetsUpAFreshVaultAndSaysWhatIsLeft(t *testing.T) {
 	}
 	global := config.Default()
 	var out bytes.Buffer
-	_ = bootstrap(&out, vaultFlags(t, vault), global)
+	_ = bootstrap(&out, bootstrapFlags(vaultFlags(vault)), global)
 
 	for _, path := range []string{
 		config.DefaultPluginsObsidianPublic + "/quickAddShim.js",
@@ -70,10 +73,10 @@ func TestBootstrapKeepsWhatIsThereAndTakesExportedFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	global := config.Default()
-	flags := vaultFlags(t, vault)
+	flags := vaultFlags(vault)
 	flags["from"] = from
 	var out bytes.Buffer
-	_ = bootstrap(&out, flags, global)
+	_ = bootstrap(&out, bootstrapFlags(flags), global)
 	timelines := filepath.Join(vault, filepath.FromSlash(config.DefaultPluginsObsidianTimelines))
 	if data, _ := os.ReadFile(timelines); string(data) != "exported" {
 		t.Fatalf("timelines.json %q", data)
@@ -82,19 +85,19 @@ func TestBootstrapKeepsWhatIsThereAndTakesExportedFiles(t *testing.T) {
 	if err := os.WriteFile(timelines, []byte("mine"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	_ = bootstrap(&out, vaultFlags(t, vault), global)
+	_ = bootstrap(&out, bootstrapFlags(vaultFlags(vault)), global)
 	if data, _ := os.ReadFile(timelines); string(data) != "mine" {
 		t.Fatalf("bootstrap replaced timelines.json: %q", data)
 	}
 
 	exported := t.TempDir()
-	if err := export(&out, exported, vaultFlags(t, vault), global); err != nil {
+	if err := export(&out, exported, exportFlags(vault), global); err != nil {
 		t.Fatal(err)
 	}
 	if data, _ := os.ReadFile(filepath.Join(exported, "timelines.json")); string(data) != "mine" {
 		t.Fatalf("exported timelines.json %q", data)
 	}
-	if err := export(&out, exported, vaultFlags(t, vault), global); err == nil {
+	if err := export(&out, exported, exportFlags(vault), global); err == nil {
 		t.Fatal("export wrote over an earlier export without --force")
 	}
 }
@@ -118,7 +121,7 @@ func freshVault(t *testing.T) string {
 func TestBootstrapPlantsTheEntryTemplates(t *testing.T) {
 	vault := freshVault(t)
 	var out bytes.Buffer
-	_ = bootstrap(&out, vaultFlags(t, vault), config.Default())
+	_ = bootstrap(&out, bootstrapFlags(vaultFlags(vault)), config.Default())
 	for _, name := range []string{"daily-entry.md", "location-entry.md", "quick-note.md", "daily-note.md"} {
 		data, err := os.ReadFile(filepath.Join(vault, filepath.FromSlash(config.DefaultPluginsObsidianEntries), name))
 		if err != nil {
@@ -151,10 +154,10 @@ func TestBootstrapKeepsExportsAndTakesEntryTemplates(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(from, "daily-entry.md"), []byte("- exported {{.Content}}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	flags := vaultFlags(t, vault)
+	flags := vaultFlags(vault)
 	flags["from"] = from
 	var out bytes.Buffer
-	_ = bootstrap(&out, flags, global)
+	_ = bootstrap(&out, bootstrapFlags(flags), global)
 	folder := filepath.Join(vault, filepath.FromSlash(config.DefaultPluginsObsidianEntries))
 	if data, _ := os.ReadFile(filepath.Join(folder, "daily-entry.md")); string(data) != "- exported {{.Content}}\n" {
 		t.Fatalf("daily-entry.md = %q, want the exported one", data)
@@ -168,7 +171,7 @@ func TestBootstrapKeepsExportsAndTakesEntryTemplates(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	_ = bootstrap(&out, vaultFlags(t, vault), global)
+	_ = bootstrap(&out, bootstrapFlags(vaultFlags(vault)), global)
 	if data, _ := os.ReadFile(filepath.Join(folder, "location-entry.md")); string(data) != "- mine {{.Content}}\n" {
 		t.Fatalf("bootstrap replaced location-entry.md: %q", data)
 	}
@@ -177,7 +180,7 @@ func TestBootstrapKeepsExportsAndTakesEntryTemplates(t *testing.T) {
 	}
 
 	exported := t.TempDir()
-	if err := export(&out, exported, vaultFlags(t, vault), global); err != nil {
+	if err := export(&out, exported, exportFlags(vault), global); err != nil {
 		t.Fatal(err)
 	}
 	if data, _ := os.ReadFile(filepath.Join(exported, "location-entry.md")); string(data) != "- mine {{.Content}}\n" {

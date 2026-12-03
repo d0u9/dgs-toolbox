@@ -64,7 +64,7 @@ func TestSharedKeyWarningsDoNotBlockCLI(t *testing.T) {
 		t.Fatal("warning missing")
 	}
 	out.Reset()
-	if err := runCrypt(&out, settings, "encrypt", source, map[string]string{"host": `["host-a","host-b"]`}); err != nil {
+	if err := runCryptWithFlags(&out, settings, "encrypt", source, map[string]any{"host": []string{"host-a", "host-b"}}); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "warning:") || !strings.Contains(out.String(), "verified by decryption") {
@@ -103,10 +103,10 @@ func TestCryptDoesNotWriteExtraKeys(t *testing.T) {
 	var out bytes.Buffer
 	cipher := filepath.Join(root, "output.age")
 	restored := filepath.Join(root, "restored")
-	if err := runCrypt(&out, settings, "encrypt", source, map[string]string{"host": `["host-a"]`, "output": cipher}); err != nil {
+	if err := runCryptWithFlags(&out, settings, "encrypt", source, map[string]any{"host": []string{"host-a"}, "output": cipher}); err != nil {
 		t.Fatal(err)
 	}
-	if err := runCrypt(&out, settings, "decrypt", cipher, map[string]string{"output": restored}); err != nil {
+	if err := runCryptWithFlags(&out, settings, "decrypt", cipher, map[string]any{"output": restored}); err != nil {
 		t.Fatal(err)
 	}
 	after := map[string]bool{}
@@ -130,7 +130,7 @@ func TestCredInterruptHelper(t *testing.T) {
 	if os.Getenv("DGS_CRED_INTERRUPT_CHILD") != "1" {
 		return
 	}
-	err := runCrypt(os.Stdout, os.Getenv("DGS_CRED_TEST_CONFIG"), "decrypt", os.Getenv("DGS_CRED_TEST_CIPHER"), map[string]string{"output": os.Getenv("DGS_CRED_TEST_OUTPUT")})
+	err := runCryptWithFlags(os.Stdout, os.Getenv("DGS_CRED_TEST_CONFIG"), "decrypt", os.Getenv("DGS_CRED_TEST_CIPHER"), map[string]any{"output": os.Getenv("DGS_CRED_TEST_OUTPUT")})
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected cancellation, got %v", err)
 	}
@@ -184,7 +184,7 @@ func TestCredInterruptCleansPlaintext(t *testing.T) {
 	}
 	// A cancelled run must not block a clean retry.
 	var retry bytes.Buffer
-	if err := runCrypt(&retry, settings, "decrypt", cipher, map[string]string{"output": destination}); err != nil {
+	if err := runCryptWithFlags(&retry, settings, "decrypt", cipher, map[string]any{"output": destination}); err != nil {
 		t.Fatal(err)
 	}
 }

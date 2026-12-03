@@ -2,15 +2,12 @@ package photo
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"os"
 	"os/signal"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -25,7 +22,7 @@ import (
 	"dgs-toolbox/internal/verifiedcopy"
 )
 
-func importDirectories(_ io.Reader, out io.Writer, args []string, flags map[string]string, global config.Config) error {
+func importDirectories(_ io.Reader, out io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	// The first signal cancels the import cleanly. Restoring the default
@@ -38,20 +35,14 @@ func importDirectories(_ io.Reader, out io.Writer, args []string, flags map[stri
 	return importDirectoriesContext(ctx, out, args, flags, global)
 }
 
-func importDirectoriesContext(ctx context.Context, out io.Writer, args []string, flags map[string]string, global config.Config) error {
-	if flags["profile"] == listProfiles {
-		// "--profile card" reads card as an argument; alone it lists them.
-		if len(args) != 1 {
-			return printProfiles(out, global)
-		}
-		flags = maps.Clone(flags)
-		flags["profile"], args = args[0], nil
+func importDirectoriesContext(ctx context.Context, out io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
+	// "--profile card" reads card as an argument; alone it lists them.
+	if flags.String("profile") == listProfiles && len(args) != 1 {
+		return printProfiles(out, global)
 	}
 	// A profile names the extensions a camera may write; a card without one
 	// of them is not a misspelling, unlike a typed --ext.
-	var givenNames []string
-	_ = json.Unmarshal([]byte(flags[dgsapp.GivenFlags]), &givenNames)
-	extFromProfile := flags["profile"] != "" && !slices.Contains(givenNames, "ext")
+	extFromProfile := flags.String("profile") != "" && !flags.Given("ext")
 	args, flags, err := withImportProfile(args, flags, global)
 	if err != nil {
 		return err
@@ -63,10 +54,7 @@ func importDirectoriesContext(ctx context.Context, out io.Writer, args []string,
 	if err != nil {
 		return err
 	}
-	var targets, extensions []string
-	if err := json.Unmarshal([]byte(flags["dest"]), &targets); err != nil {
-		return errors.New("repeat --dest for each destination directory")
-	}
+	targets := flags.List("dest")
 	for i, target := range targets {
 		if strings.TrimSpace(target) == "" {
 			return errors.New("destination must not be empty")
@@ -79,17 +67,15 @@ func importDirectoriesContext(ctx context.Context, out io.Writer, args []string,
 	if err := importer.ValidateTargets(source, targets); err != nil {
 		return err
 	}
-	workers, err := strconv.Atoi(flags["workers"])
+	workers, err := strconv.Atoi(flags.String("workers"))
 	if err != nil || workers < 1 || workers > importer.MaxWorkers {
 		return fmt.Errorf("workers must be 1–%d", importer.MaxWorkers)
 	}
-	conflict := importer.ConflictPolicy(flags["duplicates"])
+	conflict := importer.ConflictPolicy(flags.String("duplicates"))
 	if conflict != importer.Skip && conflict != importer.KeepBoth {
 		return errors.New("duplicates must be skip or keep-both; replace is unavailable")
 	}
-	if err := json.Unmarshal([]byte(flags["ext"]), &extensions); err != nil {
-		return errors.New("repeat --ext for each extension")
-	}
+	extensions := flags.List("ext")
 	selected := make(map[string]bool)
 	var order []string
 	for _, extension := range extensions {
@@ -133,7 +119,7 @@ func importDirectoriesContext(ctx context.Context, out io.Writer, args []string,
 			return fmt.Errorf("no file in %s has extension %s", source, extension)
 		}
 	}
-	if within, err := parseDateRange(flags["range"]); err != nil {
+	if within, err := parseDateRange(flags.String("range")); err != nil {
 		return err
 	} else if within.set() {
 		before := len(files)
@@ -142,7 +128,7 @@ func importDirectoriesContext(ctx context.Context, out io.Writer, args []string,
 		for _, path := range undated {
 			fmt.Fprintf(out, "No capture date, not imported: %s\n", path)
 		}
-		fmt.Fprintf(out, "Range %s: %d of %d files\n", flags["range"], len(files), before)
+		fmt.Fprintf(out, "Range %s: %d of %d files\n", flags.String("range"), len(files), before)
 	}
 	if err := ctx.Err(); err != nil {
 		return err
@@ -151,7 +137,7 @@ func importDirectoriesContext(ctx context.Context, out io.Writer, args []string,
 		fmt.Fprintln(out, "No regular files in Source. Nothing imported.")
 		return nil
 	}
-	if flags["dry-run"] == "true" {
+	if flags.Bool("dry-run") {
 		fmt.Fprintln(out, "Dry run: inventory only; incremental SHA-256 checks and capture-date planning happen during execution.")
 		for _, file := range files {
 			fmt.Fprintf(out, "Source: %s (%d bytes)\n", file.path, file.size)
@@ -174,7 +160,7 @@ func importDirectoriesContext(ctx context.Context, out io.Writer, args []string,
 				return err
 			}
 		}
-		fmt.Fprintf(out, "Selected: %d files; move=%t, incremental=%t, duplicates=%s, workers=%d, organize=%t\n", len(files), flags["move"] == "true", flags["incremental"] != "false", conflict, workers, flags["organize"] == "true")
+		fmt.Fprintf(out, "Selected: %d files; move=%t, incremental=%t, duplicates=%s, workers=%d, organize=%t\n", len(files), flags.Bool("move"), flags.Bool("incremental"), conflict, workers, flags.Bool("organize"))
 		return nil
 	}
 	identities := make([]os.FileInfo, len(targets))
@@ -187,13 +173,13 @@ func importDirectoriesContext(ctx context.Context, out io.Writer, args []string,
 	plans := make([]importer.Plan, len(targets))
 	for i, target := range targets {
 		plans[i] = importer.Plan{Jobs: buildJobs(source, target, files), SourceRoot: source, DestinationRoot: target,
-			StatePath: filepath.Join(target, stateName), Conflict: conflict, Workers: workers, Incremental: flags["incremental"] != "false"}
+			StatePath: filepath.Join(target, stateName), Conflict: conflict, Workers: workers, Incremental: flags.Bool("incremental")}
 	}
 	operation := importer.Copy
-	if flags["move"] == "true" {
+	if flags.Bool("move") {
 		operation = importer.Move
 	}
-	if flags["allow-check-rename"] == "true" {
+	if flags.Bool("allow-check-rename") {
 		release, err := allowCheckRename(out, targets)
 		if err != nil {
 			return err
@@ -281,7 +267,7 @@ func importDirectoriesContext(ctx context.Context, out io.Writer, args []string,
 			unfinished++
 		}
 	}
-	if flags["organize"] == "true" && ctx.Err() == nil {
+	if flags.Bool("organize") && ctx.Err() == nil {
 		for i, target := range result.Targets {
 			unfinished += organizeImportTarget(ctx, out, source, targets[i], plans[i].StatePath, target)
 		}
@@ -306,7 +292,7 @@ func importDirectoriesContext(ctx context.Context, out io.Writer, args []string,
 		}
 		return fmt.Errorf("%s; see the failed lines above. Copies that did finish are kept, so rerunning imports only the rest", verdict)
 	}
-	if flags["delete-state"] == "true" {
+	if flags.Bool("delete-state") {
 		// Inspect every target before removing any resume bookkeeping.
 		for i, plan := range plans {
 			if err := verifiedcopy.CheckRoot(targets[i], identities[i]); err != nil {
@@ -461,8 +447,11 @@ func printProfiles(out io.Writer, global config.Config) error {
 // withImportProfile fills the flags of a --profile run from the configured
 // profile. A flag given on the command line keeps its value; --dest given
 // replaces the profile's list. A profile never moves.
-func withImportProfile(args []string, flags map[string]string, global config.Config) ([]string, map[string]string, error) {
-	name := flags["profile"]
+func withImportProfile(args []string, flags dgsapp.Flags, global config.Config) ([]string, dgsapp.Flags, error) {
+	name := flags.String("profile")
+	if name == listProfiles && len(args) == 1 {
+		name, args = args[0], nil
+	}
 	if name == "" {
 		return args, flags, nil
 	}
@@ -470,38 +459,25 @@ func withImportProfile(args []string, flags map[string]string, global config.Con
 	if !ok {
 		names := global.PhotoImportProfileNames()
 		if len(names) == 0 {
-			return nil, nil, fmt.Errorf("no import profile %q: none is configured in photo/config.json", name)
+			return nil, dgsapp.Flags{}, fmt.Errorf("no import profile %q: none is configured in photo/config.json", name)
 		}
-		return nil, nil, fmt.Errorf("no import profile %q; configured: %s", name, strings.Join(names, ", "))
+		return nil, dgsapp.Flags{}, fmt.Errorf("no import profile %q; configured: %s", name, strings.Join(names, ", "))
 	}
 	if len(args) > 0 {
-		return nil, nil, errors.New("a source argument is not given with --profile; the profile names it")
+		return nil, dgsapp.Flags{}, errors.New("a source argument is not given with --profile; the profile names it")
 	}
-	var givenNames []string
-	_ = json.Unmarshal([]byte(flags[dgsapp.GivenFlags]), &givenNames)
-	given := func(flag string) bool { return slices.Contains(givenNames, flag) }
-	merged := maps.Clone(flags)
-	set := func(flag, value string) {
-		if !given(flag) {
-			merged[flag] = value
-		}
+	defaults := map[string]any{
+		"dest": profile.Dest, "ext": profile.Ext, "organize": profile.Organize,
+		"allow-check-rename": profile.AllowCheckRename,
 	}
-	list := func(values []string) string {
-		encoded, _ := json.Marshal(append([]string{}, values...))
-		return string(encoded)
-	}
-	set("dest", list(profile.Dest))
-	set("ext", list(profile.Ext))
 	if profile.Duplicates != "" {
-		set("duplicates", profile.Duplicates)
+		defaults["duplicates"] = profile.Duplicates
 	}
 	if profile.Workers > 0 {
-		set("workers", strconv.Itoa(profile.Workers))
+		defaults["workers"] = strconv.Itoa(profile.Workers)
 	}
 	if profile.Incremental != nil {
-		set("incremental", strconv.FormatBool(*profile.Incremental))
+		defaults["incremental"] = *profile.Incremental
 	}
-	set("organize", strconv.FormatBool(profile.Organize))
-	set("allow-check-rename", strconv.FormatBool(profile.AllowCheckRename))
-	return []string{profile.Source}, merged, nil
+	return []string{profile.Source}, flags.WithDefaults(defaults), nil
 }

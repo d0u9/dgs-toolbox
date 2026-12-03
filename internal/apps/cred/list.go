@@ -16,7 +16,7 @@ func listAction(kind string) dgsapp.Action {
 		ID:          kind,
 		Description: "List recipient " + kind + " without opening the TUI.",
 		Help:        "Read hosts/groups from recipients in cred/config.json. No vault or private keys are opened.\nExamples:\n  dgs cred key " + kind + "\n  dgs --config /path/to/config-directory cred key " + kind,
-		RunWithConfig: func(_ io.Reader, out io.Writer, _ []string, _ map[string]string, global config.Config) error {
+		RunWithConfig: func(_ io.Reader, out io.Writer, _ []string, _ dgsapp.Flags, global config.Config) error {
 			return listRecipients(out, global.CredentialsPath(), kind)
 		},
 	}

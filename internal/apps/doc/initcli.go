@@ -6,13 +6,14 @@ import (
 	"os"
 	"time"
 
+	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/config"
 	"dgs-toolbox/internal/doc/tree"
 )
 
 // initAction makes a folder a doc tree: the marker, and the example Template
 // when there is none. Nothing else in the folder is touched.
-func initAction(_ io.Reader, out io.Writer, args []string, flags map[string]string, global config.Config) error {
+func initAction(_ io.Reader, out io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
 	root := global.DocRoot()
 	if len(args) > 0 {
 		root = args[0]
@@ -25,17 +26,17 @@ func initAction(_ io.Reader, out io.Writer, args []string, flags map[string]stri
 		root = wd
 	}
 	outlines := 1
-	switch flags["outlines"] {
+	switch flags.String("outlines") {
 	case "", tree.OutlinesPaths:
 	case tree.OutlinesFolders:
 		outlines = 2
 	default:
 		return fmt.Errorf("--outlines must be %s or %s", tree.OutlinesPaths, tree.OutlinesFolders)
 	}
-	if err := tree.InitWithOptions(root, time.Now(), flags["layout"], outlines, func(path string) { fmt.Fprintf(out, "wrote  %s\n", path) }); err != nil {
+	if err := tree.InitWithOptions(root, time.Now(), flags.String("layout"), outlines, func(path string) { fmt.Fprintf(out, "wrote  %s\n", path) }); err != nil {
 		return err
 	}
-	if flags["layout"] == "in-place" {
+	if flags.String("layout") == "in-place" {
 		fmt.Fprintf(out, "\n%s is an in-place doc tree. Browse and import PDFs or images with `dgs doc`.\n", root)
 		return nil
 	}

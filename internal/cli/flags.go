@@ -1,0 +1,49 @@
+package cli
+
+import (
+	"fmt"
+
+	dgsapp "dgs-toolbox/internal/app"
+	"github.com/spf13/cobra"
+)
+
+type registeredFlags struct {
+	options []dgsapp.Flag
+	read    []func() any
+}
+
+func addFlags(command *cobra.Command, flags []dgsapp.Flag) registeredFlags {
+	registered := registeredFlags{options: flags, read: make([]func() any, 0, len(flags))}
+	for _, flag := range flags {
+		registered.read = append(registered.read, registerFlag(command, flag))
+	}
+	return registered
+}
+
+func registerFlag(command *cobra.Command, flag dgsapp.Flag) func() any {
+	set := command.Flags()
+	switch flag.Kind {
+	case dgsapp.KindString:
+		value := set.StringP(flag.Name, flag.Shorthand, flag.DefaultValue().(string), flag.Usage)
+		set.Lookup(flag.Name).NoOptDefVal = flag.Bare
+		return func() any { return *value }
+	case dgsapp.KindBool:
+		value := set.BoolP(flag.Name, flag.Shorthand, flag.DefaultValue().(bool), flag.Usage)
+		return func() any { return *value }
+	case dgsapp.KindList:
+		value := set.StringArrayP(flag.Name, flag.Shorthand, flag.DefaultValue().([]string), flag.Usage)
+		return func() any { return *value }
+	default:
+		panic(fmt.Sprintf("flag --%s has unknown kind %d", flag.Name, flag.Kind))
+	}
+}
+
+func (f registeredFlags) given(command *cobra.Command) dgsapp.Flags {
+	values := make(map[string]any)
+	for index, flag := range f.options {
+		if command.Flags().Changed(flag.Name) {
+			values[flag.Name] = f.read[index]()
+		}
+	}
+	return dgsapp.NewFlags(f.options, values)
+}

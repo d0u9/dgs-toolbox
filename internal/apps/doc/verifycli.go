@@ -2,6 +2,7 @@ package doc
 
 import (
 	"context"
+	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/doc/tree"
 	"fmt"
 	"io"
@@ -13,12 +14,12 @@ import (
 
 // verifyAction checks a tree against its sidecars and changes nothing. It
 // fails when it finds anything, so a script can tell.
-func verifyAction(_ io.Reader, out io.Writer, args []string, flags map[string]string, global config.Config) error {
+func verifyAction(_ io.Reader, out io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
 	var root string
 	if len(args) > 0 {
 		root = args[0]
 	} else {
-		chosen, err := global.DocTreeNamed(flags["tree"])
+		chosen, err := global.DocTreeNamed(flags.String("tree"))
 		if err != nil {
 			return err
 		}
@@ -32,7 +33,7 @@ func verifyAction(_ io.Reader, out io.Writer, args []string, flags map[string]st
 		root = wd
 	}
 	var progress check.Progress
-	if flags["quiet"] != "true" {
+	if !flags.Bool("quiet") {
 		progress = func(path string, done, total int) {
 			fmt.Fprintf(out, "reading  %d/%d  %s\n", done+1, total, path)
 		}

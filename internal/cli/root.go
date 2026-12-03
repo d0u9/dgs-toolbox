@@ -1,9 +1,7 @@
 package cli
 
 import (
-	"encoding/json"
 	"fmt"
-	"slices"
 
 	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/buildinfo"
@@ -71,12 +69,12 @@ func newAppCommand(app dgsapp.App, run dgsapp.Runner, configPath *string) *cobra
 			command.Long = app.Help
 		}
 		chosen := addReports(command, app.Reports)
-		given := addFlags(command, leaf.Flags)
+		flags := addFlags(command, leaf.Flags)
 		command.RunE = func(cmd *cobra.Command, _ []string) error {
 			if report, ok := chosen(); ok {
-				return runReport(cmd, report, *configPath, app.ID, leaf.Flags)
+				return runReport(cmd, report, *configPath, app.ID, flags)
 			}
-			return run(dgsapp.Launch{App: app.ID, Command: leaf.ID, ConfigPath: *configPath, Flags: given(cmd)})
+			return run(dgsapp.Launch{App: app.ID, Command: leaf.ID, ConfigPath: *configPath, Flags: flags.given(cmd)})
 		}
 		addActions(command, app.ID, app.Actions, configPath, nil)
 		return command
@@ -90,7 +88,7 @@ func newAppCommand(app dgsapp.App, run dgsapp.Runner, configPath *string) *cobra
 	chosen := addReports(command, app.Reports)
 	command.RunE = func(cmd *cobra.Command, _ []string) error {
 		if report, ok := chosen(); ok {
-			return runReport(cmd, report, *configPath, app.ID, nil)
+			return runReport(cmd, report, *configPath, app.ID, registeredFlags{})
 		}
 		if len(app.Commands) == 0 {
 			// Nothing to open: an app of Actions alone lists them.
@@ -99,6 +97,7 @@ func newAppCommand(app dgsapp.App, run dgsapp.Runner, configPath *string) *cobra
 		return run(dgsapp.Launch{App: app.ID, ConfigPath: *configPath})
 	}
 
+	workspaces := make(map[string]registeredFlags, len(app.Commands))
 	for _, leaf := range app.Commands {
 		leaf := leaf
 		sub := &cobra.Command{
@@ -107,18 +106,19 @@ func newAppCommand(app dgsapp.App, run dgsapp.Runner, configPath *string) *cobra
 			Long:  leaf.Help,
 			Args:  cobra.NoArgs,
 		}
-		given := addFlags(sub, leaf.Flags)
+		flags := addFlags(sub, leaf.Flags)
+		workspaces[leaf.ID] = flags
 		sub.RunE = func(cmd *cobra.Command, _ []string) error {
-			return run(dgsapp.Launch{App: app.ID, Command: leaf.ID, ConfigPath: *configPath, Flags: given(cmd)})
+			return run(dgsapp.Launch{App: app.ID, Command: leaf.ID, ConfigPath: *configPath, Flags: flags.given(cmd)})
 		}
 		command.AddCommand(sub)
 	}
-	addActions(command, app.ID, app.Actions, configPath, app.Commands)
+	addActions(command, app.ID, app.Actions, configPath, workspaces)
 	return command
 }
 
 // addActions registers an app's shell-only subcommands.
-func addActions(command *cobra.Command, part string, actions []dgsapp.Action, configPath *string, workspaces []dgsapp.Command) {
+func addActions(command *cobra.Command, part string, actions []dgsapp.Action, configPath *string, workspaces map[string]registeredFlags) {
 	for _, action := range actions {
 		action := action
 		if len(action.Actions) > 0 {
@@ -127,6 +127,7 @@ func addActions(command *cobra.Command, part string, actions []dgsapp.Action, co
 			command.AddCommand(group)
 			continue
 		}
+		var options registeredFlags
 		sub := &cobra.Command{
 			Use:     action.ID + " " + action.Usage,
 			Aliases: action.Aliases,
@@ -134,32 +135,9 @@ func addActions(command *cobra.Command, part string, actions []dgsapp.Action, co
 			Long:    action.Help,
 			Args:    actionArgs(action),
 			RunE: func(cmd *cobra.Command, args []string) error {
-				flags := make(map[string]string, len(action.Flags)+1)
-				var givenNames []string
-				for _, flag := range action.Flags {
-					if cmd.Flags().Changed(flag.Name) {
-						givenNames = append(givenNames, flag.Name)
-					}
-				}
-				encodedGiven, _ := json.Marshal(givenNames)
-				flags[dgsapp.GivenFlags] = string(encodedGiven)
-				for _, flag := range action.Flags {
-					if flag.Repeatable {
-						values, err := cmd.Flags().GetStringArray(flag.Name)
-						if err != nil {
-							return err
-						}
-						encoded, err := json.Marshal(values)
-						if err != nil {
-							return err
-						}
-						flags[flag.Name] = string(encoded)
-					} else {
-						flags[flag.Name] = cmd.Flags().Lookup(flag.Name).Value.String()
-					}
-				}
+				flags := options.given(cmd)
 				if action.RunWithConfig != nil {
-					global, err := loadWithFlags(cmd, *configPath, part, workspaceFlags(workspaces, action.ID))
+					global, err := loadWithFlags(cmd, *configPath, part, workspaces[action.ID])
 					if err != nil {
 						return err
 					}
@@ -180,16 +158,7 @@ func addActions(command *cobra.Command, part string, actions []dgsapp.Action, co
 			}
 			return nil, cobra.ShellCompDirectiveDefault
 		}
-		for _, flag := range action.Flags {
-			if flag.Repeatable {
-				sub.Flags().StringArrayP(flag.Name, flag.Shorthand, nil, flag.Usage)
-			} else if flag.Bool {
-				sub.Flags().BoolP(flag.Name, flag.Shorthand, flag.Default == "true", flag.Usage)
-			} else {
-				sub.Flags().StringP(flag.Name, flag.Shorthand, flag.Default, flag.Usage)
-				sub.Flags().Lookup(flag.Name).NoOptDefVal = flag.Bare
-			}
-		}
+		options = addFlags(sub, action.Flags)
 		for _, flag := range action.Flags {
 			if flag.Complete == nil {
 				continue
@@ -271,40 +240,6 @@ func actionArgs(action dgsapp.Action) cobra.PositionalArgs {
 	return cobra.ExactArgs(action.Args)
 }
 
-// addFlags registers a command's flags and returns the ones given on the
-// command line, so flags left out keep the configured values.
-func addFlags(command *cobra.Command, flags []dgsapp.Flag) func(*cobra.Command) map[string]string {
-	for _, flag := range flags {
-		command.Flags().String(flag.Name, "", flag.Usage)
-	}
-	return func(cmd *cobra.Command) map[string]string {
-		var given map[string]string
-		for _, flag := range flags {
-			if value, supplied := workspaceValue(cmd, flag.Name); supplied {
-				if given == nil {
-					given = map[string]string{}
-				}
-				given[flag.Name] = value
-			}
-		}
-		return given
-	}
-}
-
-func workspaceValue(command *cobra.Command, name string) (string, bool) {
-	if !command.Flags().Changed(name) {
-		return "", false
-	}
-	return command.Flags().Lookup(name).Value.String(), true
-}
-
-func workspaceFlags(workspaces []dgsapp.Command, id string) []dgsapp.Flag {
-	if index := slices.IndexFunc(workspaces, func(workspace dgsapp.Command) bool { return workspace.ID == id }); index >= 0 {
-		return workspaces[index].Flags
-	}
-	return nil
-}
-
 // addReports turns an app's reports into flags on its command and returns the
 // one the caller asked for. A report answers on stdout and never opens the TUI.
 func addReports(command *cobra.Command, reports []dgsapp.Report) func() (dgsapp.Report, bool) {
@@ -323,7 +258,7 @@ func addReports(command *cobra.Command, reports []dgsapp.Report) func() (dgsapp.
 }
 
 // runReport loads the configuration the report reads and writes it to stdout.
-func runReport(command *cobra.Command, report dgsapp.Report, configPath, app string, flags []dgsapp.Flag) error {
+func runReport(command *cobra.Command, report dgsapp.Report, configPath, app string, flags registeredFlags) error {
 	global, err := loadWithFlags(command, configPath, app, flags)
 	if err != nil {
 		return err
@@ -331,14 +266,12 @@ func runReport(command *cobra.Command, report dgsapp.Report, configPath, app str
 	return report.Run(command.OutOrStdout(), global)
 }
 
-func loadWithFlags(command *cobra.Command, path, part string, flags []dgsapp.Flag) (config.Config, error) {
+func loadWithFlags(command *cobra.Command, path, part string, flags registeredFlags) (config.Config, error) {
 	global, err := config.LoadFor(path, part)
 	if err != nil {
 		return global, err
 	}
-	err = config.ApplyFlags(&global, flags, func(name string) (string, bool) {
-		return workspaceValue(command, name)
-	})
+	err = config.ApplyFlags(&global, flags.options, flags.given(command).GivenString)
 	return global, err
 }
 

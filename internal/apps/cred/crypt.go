@@ -2,7 +2,6 @@ package cred
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -25,49 +24,41 @@ func cryptAction(kind string) dgsapp.Action {
 		ID: map[string]string{"encrypt": "e", "decrypt": "d"}[kind], Aliases: []string{kind}, Usage: "<source> [-o <destination>]", Args: 1,
 		Description: map[string]string{"encrypt": "Encrypt", "decrypt": "Decrypt"}[kind] + " a file outside the vault without replacing files.",
 		Help:        map[string]string{"encrypt": encryptHelp, "decrypt": decryptHelp}[kind],
-		Flags:       []dgsapp.ActionFlag{{Name: "output", Shorthand: "o", Usage: "destination file (default: add/remove .age; must not exist)"}},
-		RunWithConfig: func(_ io.Reader, out io.Writer, args []string, flags map[string]string, global config.Config) error {
+		Flags:       []dgsapp.Flag{{Name: "output", Shorthand: "o", Usage: "destination file (default: add/remove .age; must not exist)"}},
+		RunWithConfig: func(_ io.Reader, out io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
 			return runCrypt(out, global.CredentialsPath(), kind, args[0], flags)
 		},
 	}
 	if kind == "encrypt" {
 		action.Flags = append(action.Flags,
-			dgsapp.ActionFlag{Name: "host", Shorthand: "H", Repeatable: true, Usage: "recipient host; repeat -H for multiple hosts", Complete: completeHosts},
-			dgsapp.ActionFlag{Name: "group", Shorthand: "G", Repeatable: true, Usage: "recipient group (full g- name); repeat -G for multiple groups", Complete: completeGroups})
+			dgsapp.Flag{Name: "host", Shorthand: "H", Kind: dgsapp.KindList, Usage: "recipient host; repeat -H for multiple hosts", Complete: completeHosts},
+			dgsapp.Flag{Name: "group", Shorthand: "G", Kind: dgsapp.KindList, Usage: "recipient group (full g- name); repeat -G for multiple groups", Complete: completeGroups})
 	}
 	return action
 }
 
-func runCrypt(out io.Writer, configPath, kind, source string, flags map[string]string) error {
+func runCrypt(out io.Writer, configPath, kind, source string, flags dgsapp.Flags) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	return runCryptContext(ctx, out, configPath, kind, source, flags)
 }
 
-func runCryptContext(ctx context.Context, out io.Writer, configPath, kind, source string, flags map[string]string) error {
+func runCryptContext(ctx context.Context, out io.Writer, configPath, kind, source string, flags dgsapp.Flags) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 
-	var given []string
-	if raw := flags[dgsapp.GivenFlags]; raw != "" {
-		if err := json.Unmarshal([]byte(raw), &given); err != nil {
-			return fmt.Errorf("invalid flag metadata: %w", err)
-		}
+	if flags.Given("output") && flags.String("output") == "" {
+		return fmt.Errorf("--output (-o) requires a nonempty file path")
 	}
-	for _, name := range given {
-		switch name {
-		case "output":
-			if flags[name] == "" {
-				return fmt.Errorf("--output (-o) requires a nonempty file path")
-			}
-		case "host", "group":
-			if flags[name] == "[]" || flags[name] == "" {
+	if kind == "encrypt" {
+		for _, name := range []string{"host", "group"} {
+			if flags.Given(name) && len(flags.List(name)) == 0 {
 				return fmt.Errorf("--%s requires a nonempty %s name", name, name)
 			}
 		}
 	}
-	destination, err := cryptPaths(kind, source, flags["output"])
+	destination, err := cryptPaths(kind, source, flags.String("output"))
 	if err != nil {
 		return err
 	}
@@ -154,19 +145,9 @@ func runCryptContext(ctx context.Context, out io.Writer, configPath, kind, sourc
 	return err
 }
 
-func selectRecipients(folder recipients.Folder, flags map[string]string) ([]seal.Recipient, error) {
-	var hosts []string
-	if raw := flags["host"]; raw != "" {
-		if err := json.Unmarshal([]byte(raw), &hosts); err != nil {
-			return nil, err
-		}
-	}
-	var groups []string
-	if raw := flags["group"]; raw != "" {
-		if err := json.Unmarshal([]byte(raw), &groups); err != nil {
-			return nil, err
-		}
-	}
+func selectRecipients(folder recipients.Folder, flags dgsapp.Flags) ([]seal.Recipient, error) {
+	hosts := flags.List("host")
+	groups := flags.List("group")
 	for _, name := range groups {
 		if strings.TrimSpace(name) == "" {
 			return nil, fmt.Errorf("--group (-G) requires a nonempty group name")

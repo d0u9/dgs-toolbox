@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/config"
 	"dgs-toolbox/internal/doc/outline"
 	"dgs-toolbox/internal/doc/snapshot"
@@ -17,8 +18,8 @@ import (
 // explainAction prints how each Outline, or those named, places one Item's
 // PDFs, or why it does not: every condition asked, the branch taken, and
 // what each part of the layout wrote. It changes nothing.
-func explainAction(_ io.Reader, out io.Writer, args []string, flags map[string]string, global config.Config) error {
-	named, err := global.DocTreeNamed(flags["tree"])
+func explainAction(_ io.Reader, out io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
+	named, err := global.DocTreeNamed(flags.String("tree"))
 	if err != nil {
 		return err
 	}

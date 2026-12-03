@@ -14,8 +14,8 @@ import (
 func TestInitActionSecretsFlag(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "root")
 	secrets := filepath.Join(t.TempDir(), "secrets")
-	flags := map[string]string{"secrets": secrets}
-	if err := initAction(nil, io.Discard, []string{root}, flags, config.Config{}); err != nil {
+	flags := map[string]any{"secrets": secrets}
+	if err := initAction(nil, io.Discard, []string{root}, confFlags("init", flags), config.Config{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(secrets, "README.md")); err != nil {

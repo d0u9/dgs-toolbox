@@ -26,7 +26,7 @@ func TestCLIImportNeverOverwritesPhotosWithState(t *testing.T) {
 	settings := config.Default()
 	settings.Photo.Import.StateFile = "old.JPG"
 	var out bytes.Buffer
-	if err := importDirectoriesContext(context.Background(), &out, []string{source}, flags, settings); err == nil {
+	if err := importDirectoriesContext(context.Background(), &out, []string{source}, photoFlags("import", flags), settings); err == nil {
 		t.Fatal("state collision silently succeeded")
 	}
 	for _, target := range targets {

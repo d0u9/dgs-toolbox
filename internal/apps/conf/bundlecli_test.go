@@ -15,19 +15,19 @@ import (
 func TestExportAction_BundleFlags(t *testing.T) {
 	g := configFor(buildExportableRoot(t))
 	for _, c := range []struct {
-		flags map[string]string
+		flags map[string]any
 		want  string
 	}{
-		{map[string]string{"bundle": "true", "zip": "x.zip"}, "does not take --zip"},
-		{map[string]string{"bundle": "true", "to": "-"}, "cannot write to stdout"},
-		{map[string]string{"bundle": "true", "format": "yaml"}, "--bundle does not"},
-		{map[string]string{"bundle": "true", "to": t.TempDir(), "download": "later"}, `unknown download "later"`},
-		{map[string]string{"to": t.TempDir(), "download": "build"}, "it needs --bundle"},
-		{map[string]string{"to": t.TempDir(), "services": t.TempDir()}, "it needs --bundle"},
-		{map[string]string{"to": t.TempDir(), "install-root": "/srv/example"}, "--install-root chooses"},
-		{map[string]string{"to": t.TempDir(), "label-prefix": "example"}, "--label-prefix chooses"},
+		{map[string]any{"bundle": true, "zip": "x.zip"}, "does not take --zip"},
+		{map[string]any{"bundle": true, "to": "-"}, "cannot write to stdout"},
+		{map[string]any{"bundle": true, "format": "yaml"}, "--bundle does not"},
+		{map[string]any{"bundle": true, "to": t.TempDir(), "download": "later"}, `unknown download "later"`},
+		{map[string]any{"to": t.TempDir(), "download": "build"}, "it needs --bundle"},
+		{map[string]any{"to": t.TempDir(), "services": t.TempDir()}, "it needs --bundle"},
+		{map[string]any{"to": t.TempDir(), "install-root": "/srv/example"}, "--install-root chooses"},
+		{map[string]any{"to": t.TempDir(), "label-prefix": "example"}, "--label-prefix chooses"},
 	} {
-		err := exportAction(strings.NewReader(""), &bytes.Buffer{}, []string{"node:srv"}, c.flags, g)
+		err := exportAction(strings.NewReader(""), &bytes.Buffer{}, []string{"node:srv"}, confFlags("export", c.flags), g)
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("flags %v: err = %v, want %q", c.flags, err, c.want)
 		}
@@ -38,8 +38,8 @@ func TestExportAction_BundleFlags(t *testing.T) {
 func TestExportAction_BundleRefusedWritesNothing(t *testing.T) {
 	g := configFor(buildExportableRoot(t))
 	dest := t.TempDir()
-	flags := map[string]string{"bundle": "true", "to": dest, "yes": "true"}
-	err := exportAction(strings.NewReader(""), &bytes.Buffer{}, []string{"node:srv"}, flags, g)
+	flags := map[string]any{"bundle": true, "to": dest, "yes": true}
+	err := exportAction(strings.NewReader(""), &bytes.Buffer{}, []string{"node:srv"}, confFlags("export", flags), g)
 	if err == nil || !strings.Contains(err.Error(), "no deploy definition") {
 		t.Fatalf("err = %v", err)
 	}
@@ -84,21 +84,21 @@ func TestBundleAction_UsesConfServices(t *testing.T) {
 	export, services := writeBundleExport(t)
 	bin := filepath.Join(t.TempDir(), "demo")
 	os.WriteFile(bin, []byte("#!/bin/sh\n"), 0o755)
-	flags := map[string]string{"platform": "linux/amd64", "bin": bin}
+	flags := map[string]any{"platform": "linux/amd64", "bin": bin}
 
 	var g config.Config
 	flags["to"] = filepath.Join(t.TempDir(), "b")
-	if err := rhumbAction("deploy", "build")(nil, &bytes.Buffer{}, []string{export}, flags, g); err == nil || !strings.Contains(err.Error(), "no deploy definition") {
+	if err := rhumbAction("deploy", "build")(nil, &bytes.Buffer{}, []string{export}, rhumbTestFlags([]string{"deploy", "build"}, flags), g); err == nil || !strings.Contains(err.Error(), "no deploy definition") {
 		t.Fatalf("without services: err = %v", err)
 	}
 
 	g.Conf.Services = services
 	var out bytes.Buffer
-	if err := rhumbAction("deploy", "build")(nil, &out, []string{export}, flags, g); err != nil {
+	if err := rhumbAction("deploy", "build")(nil, &out, []string{export}, rhumbTestFlags([]string{"deploy", "build"}, flags), g); err != nil {
 		t.Fatal(err)
 	}
 	for _, f := range []string{"ctl", "bin/demo", "conf/app.conf", "manifest.yaml"} {
-		if _, err := os.Stat(filepath.Join(flags["to"], f)); err != nil {
+		if _, err := os.Stat(filepath.Join(flags["to"].(string), f)); err != nil {
 			t.Errorf("bundle lacks %s", f)
 		}
 	}
@@ -109,7 +109,7 @@ func TestBundleAction_UsesConfServices(t *testing.T) {
 	g.Conf.Services = t.TempDir()
 	flags["services"] = services
 	flags["to"] = filepath.Join(t.TempDir(), "b")
-	if err := rhumbAction("deploy", "build")(nil, &bytes.Buffer{}, []string{export}, flags, g); err != nil {
+	if err := rhumbAction("deploy", "build")(nil, &bytes.Buffer{}, []string{export}, rhumbTestFlags([]string{"deploy", "build"}, flags), g); err != nil {
 		t.Fatalf("--services did not override conf.services: %v", err)
 	}
 }
@@ -125,18 +125,18 @@ func TestBundleAction_InstallRootAndLabelPrefix(t *testing.T) {
 	g.Conf.InstallRoot = "/srv/example"
 	g.Conf.LabelPrefix = "example"
 	for _, c := range []struct {
-		flags map[string]string
+		flags map[string]any
 		want  []string
 	}{
-		{map[string]string{}, []string{"DIR='/srv/example/demo'\n", "LABEL=example.node-1.node-1-demo\n", "written by dgs.", "# dgs-bundle: $DIR"}},
-		{map[string]string{"install-root": "/opt/example", "label-prefix": "example-b", "tool": "example"}, []string{"DIR='/opt/example/demo'\n", "LABEL=example-b.node-1.node-1-demo\n", "written by example.", "# example-bundle: $DIR"}},
+		{map[string]any{}, []string{"DIR='/srv/example/demo'\n", "LABEL=example.node-1.node-1-demo\n", "written by dgs.", "# dgs-bundle: $DIR"}},
+		{map[string]any{"install-root": "/opt/example", "label-prefix": "example-b", "tool": "example"}, []string{"DIR='/opt/example/demo'\n", "LABEL=example-b.node-1.node-1-demo\n", "written by example.", "# example-bundle: $DIR"}},
 	} {
 		c.flags["platform"], c.flags["bin"] = "linux/amd64", bin
 		c.flags["to"] = filepath.Join(t.TempDir(), "b")
-		if err := rhumbAction("deploy", "build")(nil, &bytes.Buffer{}, []string{export}, c.flags, g); err != nil {
+		if err := rhumbAction("deploy", "build")(nil, &bytes.Buffer{}, []string{export}, rhumbTestFlags([]string{"deploy", "build"}, c.flags), g); err != nil {
 			t.Fatal(err)
 		}
-		ctl, _ := os.ReadFile(filepath.Join(c.flags["to"], "ctl"))
+		ctl, _ := os.ReadFile(filepath.Join(c.flags["to"].(string), "ctl"))
 		for _, w := range c.want {
 			if !strings.Contains(string(ctl), w) {
 				t.Errorf("flags %v: ctl lacks %q", c.flags, w)
@@ -150,7 +150,7 @@ func TestBundleAction_InstallRootAndLabelPrefix(t *testing.T) {
 func TestBundleOptions_FromConf(t *testing.T) {
 	var g config.Config
 	g.Conf.Services, g.Conf.InstallRoot, g.Conf.LabelPrefix = "/srv/example/defs", "/srv/example", "example"
-	opt, err := bundleOptions(map[string]string{"download": "build"}, g)
+	opt, err := bundleOptions(confFlags("export", map[string]any{"download": "build"}), g)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,12 +172,12 @@ func TestBundleAction_OverwriteRelabels(t *testing.T) {
 	os.WriteFile(filepath.Join(to, "ctl"), []byte("#!/bin/sh\nLABEL=rhumb.node-1.node-1-demo\n"), 0o755)
 	bin := filepath.Join(t.TempDir(), "demo")
 	os.WriteFile(bin, []byte("#!/bin/sh\n"), 0o755)
-	flags := map[string]string{"to": to, "platform": "linux/amd64", "bin": bin}
-	if err := rhumbAction("deploy", "build")(nil, &bytes.Buffer{}, []string{export}, flags, g); err == nil || !strings.Contains(err.Error(), "another bundle") {
+	flags := map[string]any{"to": to, "platform": "linux/amd64", "bin": bin}
+	if err := rhumbAction("deploy", "build")(nil, &bytes.Buffer{}, []string{export}, rhumbTestFlags([]string{"deploy", "build"}, flags), g); err == nil || !strings.Contains(err.Error(), "another bundle") {
 		t.Fatalf("without --overwrite: err = %v", err)
 	}
-	flags["relabel"] = "true"
-	if err := rhumbAction("deploy", "build")(nil, &bytes.Buffer{}, []string{export}, flags, g); err != nil {
+	flags["relabel"] = true
+	if err := rhumbAction("deploy", "build")(nil, &bytes.Buffer{}, []string{export}, rhumbTestFlags([]string{"deploy", "build"}, flags), g); err != nil {
 		t.Fatal(err)
 	}
 	if ctl, _ := os.ReadFile(filepath.Join(to, "ctl")); !strings.Contains(string(ctl), "LABEL=example.node-1.node-1-demo\n") {
@@ -189,11 +189,11 @@ func TestBundleAction_Refusals(t *testing.T) {
 	export, services := writeBundleExport(t)
 	g := config.Config{}
 	g.Conf.Services = services
-	if err := rhumbAction("deploy", "build")(nil, &bytes.Buffer{}, []string{export}, map[string]string{}, g); err == nil || !strings.Contains(err.Error(), "--to") {
+	if err := rhumbAction("deploy", "build")(nil, &bytes.Buffer{}, []string{export}, rhumbTestFlags([]string{"deploy", "build"}, map[string]any{}), g); err == nil || !strings.Contains(err.Error(), "--to") {
 		t.Errorf("no --to: err = %v", err)
 	}
-	flags := map[string]string{"to": filepath.Join(t.TempDir(), "b"), "download": "later"}
-	if err := rhumbAction("deploy", "build")(nil, &bytes.Buffer{}, []string{export}, flags, g); err == nil || !strings.Contains(err.Error(), `unknown download "later"`) {
+	flags := map[string]any{"to": filepath.Join(t.TempDir(), "b"), "download": "later"}
+	if err := rhumbAction("deploy", "build")(nil, &bytes.Buffer{}, []string{export}, rhumbTestFlags([]string{"deploy", "build"}, flags), g); err == nil || !strings.Contains(err.Error(), `unknown download "later"`) {
 		t.Errorf("bad --download: err = %v", err)
 	}
 }
@@ -215,7 +215,7 @@ func TestBundleGCAction(t *testing.T) {
 	os.WriteFile(filepath.Join(shims, "demo-kept"), []byte("#!/bin/sh\n# dgs-bundle: "+kept+"\n"), 0o755)
 
 	var out bytes.Buffer
-	if err := rhumbAction("deploy", "gc")(nil, &out, nil, map[string]string{}, config.Config{}); err != nil {
+	if err := rhumbAction("deploy", "gc")(nil, &out, nil, rhumbTestFlags([]string{"deploy", "gc"}, map[string]any{}), config.Config{}); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "demo-gone") || strings.Contains(out.String(), "demo-kept") || !strings.Contains(out.String(), "--yes") {
@@ -225,14 +225,14 @@ func TestBundleGCAction(t *testing.T) {
 		t.Fatal("listing removed the shim")
 	}
 
-	if err := rhumbAction("deploy", "gc")(nil, &bytes.Buffer{}, nil, map[string]string{"yes": "true"}, config.Config{}); err != nil {
+	if err := rhumbAction("deploy", "gc")(nil, &bytes.Buffer{}, nil, rhumbTestFlags([]string{"deploy", "gc"}, map[string]any{"yes": true}), config.Config{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(gone); err == nil {
 		t.Fatal("--yes left the shim")
 	}
 	out.Reset()
-	rhumbAction("deploy", "gc")(nil, &out, nil, map[string]string{}, config.Config{})
+	rhumbAction("deploy", "gc")(nil, &out, nil, rhumbTestFlags([]string{"deploy", "gc"}, map[string]any{}), config.Config{})
 	if !strings.Contains(out.String(), "nothing left behind") {
 		t.Fatalf("after removal = %q", out.String())
 	}
@@ -240,16 +240,16 @@ func TestBundleGCAction(t *testing.T) {
 
 func TestBundleToolOptions(t *testing.T) {
 	g := config.Config{}
-	opt, err := bundleOptions(nil, g)
+	opt, err := bundleOptions(confFlags("export", nil), g)
 	if err != nil || opt.Tool != "dgs" {
 		t.Fatalf("default tool = %q, %v", opt.Tool, err)
 	}
 	g.Conf.Tool = "example"
-	opt, err = bundleOptions(nil, g)
+	opt, err = bundleOptions(confFlags("export", nil), g)
 	if err != nil || opt.Tool != "example" {
 		t.Fatalf("configured tool = %q, %v", opt.Tool, err)
 	}
-	opt, err = bundleOptions(map[string]string{"tool": "other"}, g)
+	opt, err = bundleOptions(confFlags("export", map[string]any{"tool": "other"}), g)
 	if err != nil || opt.Tool != "other" {
 		t.Fatalf("override tool = %q, %v", opt.Tool, err)
 	}

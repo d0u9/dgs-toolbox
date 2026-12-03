@@ -41,9 +41,9 @@ func rhumbCommand(path ...string) rcli.Command {
 
 // rhumbFlags offers the flags rhumb's command at path declares, or only
 // those named, each with the conf setting it defaults to, if any.
-func rhumbFlags(path []string, only ...string) []dgsapp.ActionFlag {
+func rhumbFlags(path []string, only ...string) []dgsapp.Flag {
 	c := rhumbCommand(path...)
-	var flags []dgsapp.ActionFlag
+	var flags []dgsapp.Flag
 	for _, o := range c.Options {
 		if len(only) > 0 && !slices.Contains(only, o.Name) {
 			continue
@@ -52,32 +52,50 @@ func rhumbFlags(path []string, only ...string) []dgsapp.ActionFlag {
 		if d := cmp.Or(confDefaults[c.Name+" "+o.Name], confDefaults[o.Name]); d != "" {
 			usage += " (default: " + d + ")"
 		}
-		flags = append(flags, dgsapp.ActionFlag{Name: o.Name, Shorthand: o.Alias, Usage: usage, Bool: o.Kind == rcli.KindBool})
+		kind := dgsapp.KindString
+		if o.Kind == rcli.KindBool {
+			kind = dgsapp.KindBool
+		} else if o.Kind == rcli.KindList {
+			kind = dgsapp.KindList
+		}
+		flags = append(flags, dgsapp.Flag{Name: o.Name, Shorthand: o.Alias, Usage: usage, Kind: kind})
 	}
 	return flags
 }
 
-// rhumbValues are the values given for the flags rhumb's command c
-// declares. dgs hands every declared flag to an action, given or not; an
-// empty string, or false, is a flag not given.
-func rhumbValues(c rcli.Command, flags map[string]string) rcli.Values {
-	values := rcli.Values{}
+// rhumbValues adapts typed values to rhumb's command boundary.
+func rhumbValues(c rcli.Command, flags dgsapp.Flags) rcli.Values {
+	values := make(rcli.Values)
 	for _, o := range c.Options {
-		if v := flags[o.Name]; v != "" && !(o.Kind == rcli.KindBool && v == "false") {
-			values[o.Name] = []string{v}
+		if !flags.Declared(o.Name) {
+			continue
+		}
+		switch o.Kind {
+		case rcli.KindBool:
+			if flags.Bool(o.Name) {
+				values[o.Name] = []string{"true"}
+			}
+		case rcli.KindList:
+			if list := flags.List(o.Name); len(list) > 0 {
+				values[o.Name] = list
+			}
+		default:
+			if value := flags.String(o.Name); value != "" {
+				values[o.Name] = []string{value}
+			}
 		}
 	}
 	return values
 }
 
 // callRhumb runs rhumb's command at path with the values given for its flags.
-func callRhumb(path []string, in io.Reader, out io.Writer, args []string, flags map[string]string, s rcli.Settings) error {
+func callRhumb(path []string, in io.Reader, out io.Writer, args []string, flags dgsapp.Flags, s rcli.Settings) error {
 	return rcli.Call(in, out, slices.Concat(path, args), rhumbValues(rhumbCommand(path...), flags), s)
 }
 
 // rhumbAction is an action that runs rhumb's command at path as it is.
-func rhumbAction(path ...string) func(io.Reader, io.Writer, []string, map[string]string, config.Config) error {
-	return func(in io.Reader, out io.Writer, args []string, flags map[string]string, g config.Config) error {
+func rhumbAction(path ...string) func(io.Reader, io.Writer, []string, dgsapp.Flags, config.Config) error {
+	return func(in io.Reader, out io.Writer, args []string, flags dgsapp.Flags, g config.Config) error {
 		return callRhumb(path, in, out, args, flags, settings(g))
 	}
 }
@@ -93,12 +111,12 @@ func writeTargetReport(out io.Writer, g config.Config) error {
 // bundleOnly are the flags export offers from deploy build, for --bundle.
 var bundleOnly = []string{"download", "services", "install-root", "label-prefix", "tool"}
 
-func exportAction(in io.Reader, out io.Writer, args []string, flags map[string]string, g config.Config) error {
-	if flags["bundle"] == "true" {
+func exportAction(in io.Reader, out io.Writer, args []string, flags dgsapp.Flags, g config.Config) error {
+	if flags.Bool("bundle") {
 		return exportBundles(in, out, args, flags, g)
 	}
 	for _, name := range bundleOnly {
-		if flags[name] != "" {
+		if flags.String(name) != "" {
 			return fmt.Errorf("--%s chooses how a bundle is built; it needs --bundle", name)
 		}
 	}
@@ -107,9 +125,9 @@ func exportAction(in io.Reader, out io.Writer, args []string, flags map[string]s
 
 // initAction runs rhumb init, into --secrets when given: dgs offers it
 // because conf.secrets is otherwise the only way to name one.
-func initAction(in io.Reader, out io.Writer, args []string, flags map[string]string, g config.Config) error {
+func initAction(in io.Reader, out io.Writer, args []string, flags dgsapp.Flags, g config.Config) error {
 	s := settings(g)
-	s.Secrets = cmp.Or(flags["secrets"], s.Secrets)
+	s.Secrets = cmp.Or(flags.String("secrets"), s.Secrets)
 	return callRhumb([]string{"init"}, in, out, args, flags, s)
 }
 

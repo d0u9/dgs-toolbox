@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/config"
 	"dgs-toolbox/internal/doc/anchor"
 	"dgs-toolbox/internal/doc/tree"
@@ -16,12 +17,12 @@ import (
 // a bill's tenancy, by the bill's date. It lists what it would write, and
 // writes only with --apply. Where several Items fit it lists them and
 // writes nothing.
-func linkAction(_ io.Reader, out io.Writer, args []string, flags map[string]string, global config.Config) error {
+func linkAction(_ io.Reader, out io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
 	var root string
 	if len(args) > 0 {
 		root = args[0]
 	} else {
-		chosen, err := global.DocTreeNamed(flags["tree"])
+		chosen, err := global.DocTreeNamed(flags.String("tree"))
 		if err != nil {
 			return err
 		}
@@ -77,7 +78,7 @@ func linkAction(_ io.Reader, out io.Writer, args []string, flags map[string]stri
 		fmt.Fprintf(out, "No link to fill: %d left to choose on the page.\n", len(unsure))
 		return nil
 	}
-	if flags["apply"] != "true" {
+	if !flags.Bool("apply") {
 		fmt.Fprintf(out, "%d links to write, %d to choose on the page. Nothing was changed: run again with --apply to write them.\n", len(proposals), len(unsure))
 		return nil
 	}

@@ -27,7 +27,7 @@ func New() dgsapp.App {
 			Usage:         "[<dir>]",
 			Description:   "Make a folder a doc tree, by writing its marker and an example Template.",
 			MaxArgs:       1,
-			Flags:         []dgsapp.ActionFlag{{Name: "layout", Usage: "in-place to record files where they are; omitted uses by-Item"}, {Name: "outlines", Usage: "paths for Doc 1 rules (default); folders for folder skeletons"}},
+			Flags:         []dgsapp.Flag{{Name: "layout", Usage: "in-place to record files where they are; omitted uses by-Item"}, {Name: "outlines", Usage: "paths for Doc 1 rules (default); folders for folder skeletons"}},
 			RunWithConfig: initAction,
 		}, {
 			ID:          "verify",
@@ -35,9 +35,9 @@ func New() dgsapp.App {
 			Usage:       "[<dir>]",
 			Description: "Check every PDF against its sidecar and digest. Changes nothing.",
 			MaxArgs:     1,
-			Flags: []dgsapp.ActionFlag{
+			Flags: []dgsapp.Flag{
 				{Name: "tree", Shorthand: "t", Usage: "the tree in doc.trees to use, when there are several"},
-				{Name: "quiet", Shorthand: "q", Bool: true, Usage: "report only the result, not every file as it is read"},
+				{Name: "quiet", Shorthand: "q", Kind: dgsapp.KindBool, Usage: "report only the result, not every file as it is read"},
 			},
 			RunWithConfig: verifyAction,
 		}, {
@@ -46,10 +46,10 @@ func New() dgsapp.App {
 			Usage:       "[<outline>...]",
 			Description: "Export Outlines into their folders: those given, or every one with a folder. Checks everything first; a conflict writes nothing.",
 			MaxArgs:     64,
-			Flags: []dgsapp.ActionFlag{
+			Flags: []dgsapp.Flag{
 				{Name: "tree", Shorthand: "t", Usage: "the tree in doc.trees to use, when there are several"},
 				{Name: "to", Usage: "a folder for an Outline this time, instead of its own: <outline>=<folder>, comma separated"},
-				{Name: "dry-run", Shorthand: "n", Bool: true, Usage: "plan and check, and write nothing"},
+				{Name: "dry-run", Shorthand: "n", Kind: dgsapp.KindBool, Usage: "plan and check, and write nothing"},
 			},
 			RunWithConfig: exportAction,
 		}, {
@@ -58,9 +58,9 @@ func New() dgsapp.App {
 			Usage:       "[<dir>]",
 			Description: "Fill each empty link field whose within finds exactly one Item, such as a bill's tenancy by its date. Lists them; writes only with --apply.",
 			MaxArgs:     1,
-			Flags: []dgsapp.ActionFlag{
+			Flags: []dgsapp.Flag{
 				{Name: "tree", Shorthand: "t", Usage: "the tree in doc.trees to use, when there are several"},
-				{Name: "apply", Bool: true, Usage: "write the links listed"},
+				{Name: "apply", Kind: dgsapp.KindBool, Usage: "write the links listed"},
 			},
 			RunWithConfig: linkAction,
 		}, {
@@ -70,7 +70,7 @@ func New() dgsapp.App {
 			Description: "Show how each Outline, or those given, places an Item's PDFs, or why it does not: each condition, branch and key. Changes nothing.",
 			MinArgs:     1,
 			MaxArgs:     64,
-			Flags: []dgsapp.ActionFlag{
+			Flags: []dgsapp.Flag{
 				{Name: "tree", Shorthand: "t", Usage: "the tree in doc.trees to use, when there are several"},
 			},
 			RunWithConfig: explainAction,

@@ -8,18 +8,19 @@ import (
 	"path/filepath"
 	"strings"
 
+	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/apps/photo/postprocess"
 )
 
 // organizeFolder moves the photos inside a folder into capture-date folders.
 // It reads every capture date first and asks before moving anything into a
 // date folder that already exists, unless flags say yes or dry-run.
-func organizeFolder(in io.Reader, out io.Writer, args []string, flags map[string]string) error {
+func organizeFolder(in io.Reader, out io.Writer, args []string, flags dgsapp.Flags) error {
 	root, err := filepath.Abs(expandHome(args[0]))
 	if err != nil {
 		return err
 	}
-	layout := flags["format"]
+	layout := flags.String("format")
 	if layout == "" {
 		layout = postprocess.DefaultLayout
 	}
@@ -27,13 +28,13 @@ func organizeFolder(in io.Reader, out io.Writer, args []string, flags map[string
 		return err
 	}
 	dest := root
-	if flags["dest"] != "" {
-		if dest, err = filepath.Abs(expandHome(flags["dest"])); err != nil {
+	if flags.String("dest") != "" {
+		if dest, err = filepath.Abs(expandHome(flags.String("dest"))); err != nil {
 			return err
 		}
 	}
 	list := postprocess.FolderFiles
-	if flags["recursive"] == "true" {
+	if flags.Bool("recursive") {
 		list = postprocess.TreeFiles
 	}
 	files, err := list(root)
@@ -55,11 +56,11 @@ func organizeFolder(in io.Reader, out io.Writer, args []string, flags map[string
 			fmt.Fprintf(out, "  %s/\n", date)
 		}
 	}
-	if flags["dry-run"] == "true" {
+	if flags.Bool("dry-run") {
 		printPlan(out, root, plan.Files)
 		return nil
 	}
-	if len(existing) > 0 && flags["yes"] != "true" {
+	if len(existing) > 0 && !flags.Bool("yes") {
 		fmt.Fprint(out, "Continue and move photos into them? [y/N] ")
 		answer, _ := bufio.NewReader(in).ReadString('\n')
 		if answer = strings.ToLower(strings.TrimSpace(answer)); answer != "y" && answer != "yes" {

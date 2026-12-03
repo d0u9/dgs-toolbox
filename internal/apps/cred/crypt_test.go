@@ -3,11 +3,13 @@ package cred
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/cred/opened"
 	"dgs-toolbox/internal/cred/record"
 	"filippo.io/age"
@@ -39,8 +41,8 @@ func TestCryptStandaloneRoundTrip(t *testing.T) {
 	source := write("notes.txt", plain)
 	encrypted := filepath.Join(root, "notes.age")
 	var out bytes.Buffer
-	flags := map[string]string{"output": encrypted, "host": `["HOST-A"]`, "group": `["G-TEAM"]`}
-	if err := runCrypt(&out, configPath, "encrypt", source, flags); err != nil {
+	flags := map[string]any{"output": encrypted, "host": []string{"HOST-A"}, "group": []string{"G-TEAM"}}
+	if err := runCryptWithFlags(&out, configPath, "encrypt", source, flags); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "verified by decryption") {
@@ -50,7 +52,7 @@ func TestCryptStandaloneRoundTrip(t *testing.T) {
 		t.Fatalf("unexpected record: %v", err)
 	}
 	restored := filepath.Join(root, "restored.txt")
-	if err := runCrypt(&out, configPath, "decrypt", encrypted, map[string]string{"output": restored}); err != nil {
+	if err := runCryptWithFlags(&out, configPath, "decrypt", encrypted, map[string]any{"output": restored}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := os.ReadFile(restored)
@@ -62,31 +64,31 @@ func TestCryptStandaloneRoundTrip(t *testing.T) {
 		t.Fatalf("mode %v", info.Mode())
 	}
 	for _, kind := range []string{"encrypt", "decrypt"} {
-		if err := runCrypt(&out, configPath, kind, source, map[string]string{"output": " "}); err == nil {
+		if err := runCryptWithFlags(&out, configPath, kind, source, map[string]any{"output": " "}); err == nil {
 			t.Fatal("blank output accepted")
 		}
 	}
-	if err := runCrypt(&out, configPath, "encrypt", source, flags); err == nil {
+	if err := runCryptWithFlags(&out, configPath, "encrypt", source, flags); err == nil {
 		t.Fatal("overwrote ciphertext")
 	}
-	if err := runCrypt(&out, configPath, "decrypt", encrypted, map[string]string{"output": restored}); err == nil {
+	if err := runCryptWithFlags(&out, configPath, "decrypt", encrypted, map[string]any{"output": restored}); err == nil {
 		t.Fatal("overwrote plaintext")
 	}
 	flags["output"] = filepath.Join(root, "unknown.age")
-	flags["host"] = `["missing"]`
-	if err := runCrypt(&out, configPath, "encrypt", source, flags); err == nil {
+	flags["host"] = []string{"missing"}
+	if err := runCryptWithFlags(&out, configPath, "encrypt", source, flags); err == nil {
 		t.Fatal("unknown host accepted")
 	}
-	if _, err := os.Stat(flags["output"]); !os.IsNotExist(err) {
+	if _, err := os.Stat(flags["output"].(string)); !os.IsNotExist(err) {
 		t.Fatal("output created on failure")
 	}
-	flags["host"] = `[]`
+	delete(flags, "host")
 	flags["output"] = filepath.Join(root, "folder.age")
 	write("folder/item.txt", plain)
-	if err := runCrypt(&out, configPath, "encrypt", filepath.Join(root, "folder"), flags); err != nil {
+	if err := runCryptWithFlags(&out, configPath, "encrypt", filepath.Join(root, "folder"), flags); err != nil {
 		t.Fatal(err)
 	}
-	expanded, err := opened.Open(flags["output"], []age.Identity{id}, 0)
+	expanded, err := opened.Open(flags["output"].(string), []age.Identity{id}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +99,7 @@ func TestCryptStandaloneRoundTrip(t *testing.T) {
 	// A pre-existing part file belongs to another operation and must survive.
 	flags["output"] = filepath.Join(root, "busy.age")
 	part := write("busy.age.dgs-part", []byte("existing operation"))
-	if err := runCrypt(&out, configPath, "encrypt", source, flags); err == nil {
+	if err := runCryptWithFlags(&out, configPath, "encrypt", source, flags); err == nil {
 		t.Fatal("existing part accepted")
 	}
 	if got, err := os.ReadFile(part); err != nil || string(got) != "existing operation" {
@@ -109,23 +111,25 @@ func TestCryptStandaloneRoundTrip(t *testing.T) {
 	}
 	write("recipients/hosts/host-b.json", []byte(`{"keys":[{"public_key":"`+foreign.Recipient().String()+`","description":"Other"}]}`))
 	flags["output"] = filepath.Join(root, "foreign.age")
-	flags["host"], flags["group"] = `["host-b"]`, `[]`
+	flags["host"] = []string{"host-b"}
+	delete(flags, "group")
 	out.Reset()
-	if err := runCrypt(&out, configPath, "encrypt", source, flags); err != nil {
+	if err := runCryptWithFlags(&out, configPath, "encrypt", source, flags); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "not verified by decryption") {
 		t.Fatal(out.String())
 	}
-	if err := runCrypt(&out, configPath, "decrypt", flags["output"], map[string]string{"output": filepath.Join(root, "wrong-key")}); err == nil {
+	if err := runCryptWithFlags(&out, configPath, "decrypt", flags["output"].(string), map[string]any{"output": filepath.Join(root, "wrong-key")}); err == nil {
 		t.Fatal("wrong identity accepted")
 	}
-	flags["group"] = `["missing"]`
-	if err := runCrypt(&out, configPath, "encrypt", source, flags); err == nil {
+	flags["group"] = []string{"missing"}
+	if err := runCryptWithFlags(&out, configPath, "encrypt", source, flags); err == nil {
 		t.Fatal("unknown group accepted")
 	}
-	flags["host"], flags["group"] = `[]`, `[]`
-	if err := runCrypt(&out, configPath, "encrypt", source, flags); err == nil {
+	delete(flags, "host")
+	delete(flags, "group")
+	if err := runCryptWithFlags(&out, configPath, "encrypt", source, flags); err == nil {
 		t.Fatal("empty selection accepted")
 	}
 	// Corrupt an otherwise valid ciphertext; authenticated decryption must not publish.
@@ -136,7 +140,7 @@ func TestCryptStandaloneRoundTrip(t *testing.T) {
 	cipher[len(cipher)-1] ^= 1
 	damaged := write("damaged.age", cipher)
 	damagedOutput := filepath.Join(root, "damaged-output")
-	if err := runCrypt(&out, configPath, "decrypt", damaged, map[string]string{"output": damagedOutput}); err == nil {
+	if err := runCryptWithFlags(&out, configPath, "decrypt", damaged, map[string]any{"output": damagedOutput}); err == nil {
 		t.Fatal("tampered ciphertext accepted")
 	}
 	if _, err := os.Stat(damagedOutput); !os.IsNotExist(err) {
@@ -147,13 +151,13 @@ func TestCryptStandaloneRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	missingConfig := write("missing-config.json", missingSettings)
-	if err := runCrypt(&out, missingConfig, "decrypt", encrypted, map[string]string{"output": damagedOutput}); err == nil || !strings.Contains(err.Error(), "missing-identities") {
+	if err := runCryptWithFlags(&out, missingConfig, "decrypt", encrypted, map[string]any{"output": damagedOutput}); err == nil || !strings.Contains(err.Error(), "missing-identities") {
 		t.Fatalf("missing identity diagnostics: %v", err)
 	}
 	// Authentication failure must not publish any plaintext.
 	bad := write("bad.age", []byte("not an age file"))
 	dest := filepath.Join(root, "bad-output")
-	if err := runCrypt(&out, configPath, "decrypt", bad, map[string]string{"output": dest}); err == nil {
+	if err := runCryptWithFlags(&out, configPath, "decrypt", bad, map[string]any{"output": dest}); err == nil {
 		t.Fatal("invalid ciphertext accepted")
 	}
 	if _, err := os.Stat(dest); !os.IsNotExist(err) {
@@ -202,4 +206,8 @@ func TestCryptPathValidation(t *testing.T) {
 			t.Fatalf("accepted %+v", tc)
 		}
 	}
+}
+
+func runCryptWithFlags(out io.Writer, configPath, kind, source string, given map[string]any) error {
+	return runCrypt(out, configPath, kind, source, dgsapp.NewFlags(cryptAction(kind).Flags, given))
 }

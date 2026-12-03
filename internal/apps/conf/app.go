@@ -36,7 +36,7 @@ func New() dgsapp.App {
 			Usage:       "[<dir>]",
 			Description: "Write the scaffold a generator root starts from, overwriting nothing.",
 			MaxArgs:     1,
-			Flags: append([]dgsapp.ActionFlag{
+			Flags: append([]dgsapp.Flag{
 				{Name: "secrets", Usage: "the secrets root to scaffold too (default: conf.secrets)"},
 			}, rhumbFlags([]string{"init"})...),
 			RunWithConfig: initAction,
@@ -46,8 +46,8 @@ func New() dgsapp.App {
 			Usage:       "<selector>...",
 			Description: "Render the targets a selector matches and write them to a folder, a zip or deploy bundles.",
 			MinArgs:     1,
-			Flags: slices.Concat(rhumbFlags([]string{"export"}), []dgsapp.ActionFlag{
-				{Name: "bundle", Bool: true, Usage: "build a deploy bundle per instance with a manifest, as rhumb deploy build does"},
+			Flags: slices.Concat(rhumbFlags([]string{"export"}), []dgsapp.Flag{
+				{Name: "bundle", Kind: dgsapp.KindBool, Usage: "build a deploy bundle per instance with a manifest, as rhumb deploy build does"},
 			}, rhumbFlags([]string{"deploy", "build"}, bundleOnly...)),
 			RunWithConfig: exportAction,
 		}, {

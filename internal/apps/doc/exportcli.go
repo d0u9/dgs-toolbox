@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	dgsapp "dgs-toolbox/internal/app"
 	docweb "dgs-toolbox/internal/apps/doc/web"
 	"dgs-toolbox/internal/config"
 	"dgs-toolbox/internal/doc/export"
@@ -25,8 +26,8 @@ import (
 // their folders: those given, or every one with rules or Snapshots and a
 // folder. The whole run is planned and checked first; any conflict, missing
 // key or problem means nothing is written.
-func exportAction(_ io.Reader, out io.Writer, args []string, flags map[string]string, global config.Config) error {
-	named, err := global.DocTreeNamed(flags["tree"])
+func exportAction(_ io.Reader, out io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
+	named, err := global.DocTreeNamed(flags.String("tree"))
 	if err != nil {
 		return err
 	}
@@ -51,7 +52,7 @@ func exportAction(_ io.Reader, out io.Writer, args []string, flags map[string]st
 	if err != nil {
 		return err
 	}
-	chosen, err := parseTo(flags["to"])
+	chosen, err := parseTo(flags.String("to"))
 	if err != nil {
 		return err
 	}
@@ -81,7 +82,7 @@ func exportAction(_ io.Reader, out io.Writer, args []string, flags map[string]st
 	case !ready:
 		fmt.Fprintln(out, "Nothing was written.")
 		return errors.New("the export has conflicts or missing keys")
-	case flags["dry-run"] == "true":
+	case flags.Bool("dry-run"):
 		fmt.Fprintln(out, "Dry run: nothing was written.")
 		return nil
 	}
