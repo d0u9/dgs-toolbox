@@ -1,6 +1,7 @@
 package conf
 
 import (
+	"cmp"
 	"fmt"
 	"io"
 
@@ -39,7 +40,9 @@ func secretAction(in io.Reader, out io.Writer, args []string, flags map[string]s
 }
 
 func initAction(in io.Reader, out io.Writer, args []string, flags map[string]string, g config.Config) error {
-	return rcli.Init(in, out, args, flags, settings(g))
+	s := settings(g)
+	s.Secrets = cmp.Or(flags["secrets"], s.Secrets)
+	return rcli.Init(in, out, args, flags, s)
 }
 
 func reservationsAction(in io.Reader, out io.Writer, args []string, flags map[string]string, g config.Config) error {
