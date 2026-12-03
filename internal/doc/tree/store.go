@@ -16,7 +16,7 @@ type Store struct {
 	sourceNames map[string]map[string][]string
 	root        string
 	meta        string // where the marker, sidecars, definitions and trash are
-	layout      layout.Layout
+	layout      layout.Selection
 	outlines    int
 }
 
@@ -45,12 +45,12 @@ func unsupportedLayout() error {
 }
 
 // at constructs unchecked by-Item storage only for package-internal tests.
-func at(root string) *Store   { return &Store{root: root, meta: root, layout: layout.ByItem()} }
+func at(root string) *Store   { return &Store{root: root, meta: root, layout: layout.Default()} }
 func (s *Store) Root() string { return s.root }
 
 // Folder is the Item's own folder, when the layout gives each Item one.
 func (s *Store) Folder(id string) (string, bool) {
-	f, ok := s.layout.(layout.Folders)
+	f, ok := s.layout.Layout.(layout.Folders)
 	if !ok {
 		return "", false
 	}
@@ -126,23 +126,16 @@ func Placing(item Item) layout.Item {
 // Items reads every sidecar in this Store's selected layout.
 func (s *Store) Items() ([]Item, error) { return s.LoadItems() }
 
-func selectLayout(marker Marker) (layout.Layout, error) {
-	if marker.Layout == nil {
-		return layout.ByItem(), nil
+func selectLayout(marker Marker) (layout.Selection, error) {
+	if selected, ok := layout.Select(marker.Layout); ok {
+		return selected, nil
 	}
-	if *marker.Layout == "in-place" {
-		return layout.RecordedPaths(), nil
-	}
-	return nil, unsupportedLayout()
+	return layout.Selection{}, unsupportedLayout()
 }
 
 // InPlace reports whether files have recorded paths and may be shared.
 func (s *Store) InPlace() bool {
-	if s == nil {
-		return false
-	}
-	_, ok := s.layout.(layout.Folders)
-	return !ok
+	return s != nil && s.layout.RecordsPaths
 }
 
 // RequireFileWrites refuses attachment changes, deletion and merge until their

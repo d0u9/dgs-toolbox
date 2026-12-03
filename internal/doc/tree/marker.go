@@ -139,14 +139,13 @@ func (st *Store) Require() error {
 	}
 	marker, err := readMarker(st.root)
 	if err == nil {
-		var selected layout.Layout
+		var selected layout.Selection
 		selected, err = selectLayout(marker)
 		if err == nil {
-			_, folders := selected.(layout.Folders)
 			if st.OutlineVersion() != outlineVersion(marker) {
 				return fmt.Errorf("tree Outline version changed after opening; reopen the tree")
 			}
-			if st.InPlace() == folders {
+			if st.layout.Name != selected.Name {
 				return fmt.Errorf("tree layout changed after opening; reopen the tree")
 			}
 		}
@@ -177,7 +176,8 @@ func InitWithOptions(root string, now time.Time, name string, outlines int, repo
 	if name != "" {
 		marker.Layout = &name
 	}
-	if _, err := selectLayout(marker); err != nil {
+	selected, err := selectLayout(marker)
+	if err != nil {
 		return err
 	}
 	var before []Template
@@ -188,7 +188,7 @@ func InitWithOptions(root string, now time.Time, name string, outlines int, repo
 		return err
 	}
 	meta := root
-	if name == "in-place" {
+	if selected.SeparateMeta {
 		meta = filepath.Join(root, MetaDir)
 		if _, err := os.Stat(filepath.Join(root, MarkerName)); err == nil {
 			return fmt.Errorf("%s: already a doc tree", root)
@@ -212,7 +212,7 @@ func InitWithOptions(root string, now time.Time, name string, outlines int, repo
 		}
 		return err
 	}
-	if name == "in-place" {
+	if selected.CreateItemsDir {
 		if err := os.MkdirAll(filepath.Join(meta, ItemsDir), 0755); err != nil {
 			return err
 		}
@@ -235,7 +235,7 @@ func InitWithOptions(root string, now time.Time, name string, outlines int, repo
 		return nil
 	}
 	example := ExampleTemplate
-	if name == "in-place" {
+	if selected.LockExample {
 		example = strings.Replace(example, "type: id_card\n", "type: id_card\nlocked: true              # changed identity papers must be restored, not revised\n", 1)
 	}
 	if err := os.WriteFile(filepath.Join(templates, "id_card.yaml"), []byte(example), 0o644); err != nil {
