@@ -40,6 +40,13 @@ func rhumbCommand(path ...string) rcli.Command {
 	return c
 }
 
+// flagKinds is the dgs flag kind of each rhumb option kind.
+var flagKinds = map[rcli.Kind]dgsapp.Kind{
+	rcli.KindString: dgsapp.KindString,
+	rcli.KindBool:   dgsapp.KindBool,
+	rcli.KindList:   dgsapp.KindList,
+}
+
 // rhumbFlags offers the flags rhumb's command at path declares, or only
 // those named, each with the conf setting it defaults to, if any.
 func rhumbFlags(path []string, only ...string) []dgsapp.Flag {
@@ -51,11 +58,9 @@ func rhumbFlags(path []string, only ...string) []dgsapp.Flag {
 		}
 		o.Default = cmp.Or(confDefaults[c.Name+" "+o.Name], confDefaults[o.Name], o.Default)
 		usage := o.Usage()
-		kind := dgsapp.KindString
-		if o.Kind == rcli.KindBool {
-			kind = dgsapp.KindBool
-		} else if o.Kind == rcli.KindList {
-			kind = dgsapp.KindList
+		kind, ok := flagKinds[o.Kind]
+		if !ok {
+			panic(fmt.Sprintf("rhumb --%s has a kind dgs does not offer", o.Name))
 		}
 		flags = append(flags, dgsapp.Flag{Name: o.Name, Shorthand: o.Alias, Usage: usage, Kind: kind})
 	}

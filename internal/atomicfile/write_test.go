@@ -67,3 +67,9 @@ func (f failingStage) Close() error {
 	}
 	return err
 }
+
+func TestStageRefusesUmaskWithoutMode(t *testing.T) {
+	if _, err := Stage(t.TempDir(), []byte("x"), Options{Umask: true, Durability: Cache}); err == nil {
+		t.Fatal("staged a file with no permissions")
+	}
+}

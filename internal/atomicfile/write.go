@@ -58,6 +58,9 @@ type stagedFile interface {
 var openStageFile = createTemporary
 
 func createTemporary(dir string, options Options) (stagedFile, error) {
+	if options.Umask && options.Mode == 0 {
+		return nil, errors.New("atomicfile: Umask needs a Mode to filter")
+	}
 	if !options.Umask {
 		return os.CreateTemp(dir, options.Pattern)
 	}

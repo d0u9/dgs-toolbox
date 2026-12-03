@@ -2,7 +2,6 @@ package gpxfile
 
 import (
 	"bytes"
-	"os"
 	"path/filepath"
 
 	"dgs-toolbox/internal/atomicfile"
@@ -18,11 +17,8 @@ func Update(path string, edit func(staged string) error) error {
 	if err != nil {
 		return err
 	}
-	info, err := os.Stat(path)
-	if err != nil {
-		return err
-	}
-	options := atomicfile.Options{Pattern: "." + filepath.Base(path) + ".*.tmp", Mode: info.Mode().Perm(), Durability: atomicfile.Truth}
+	// The staged copy is scratch for edit; replaceFile publishes the result.
+	options := atomicfile.Options{Pattern: "." + filepath.Base(path) + ".*.tmp", Durability: atomicfile.Cache}
 	return atomicfile.WithStaged(filepath.Dir(path), data, options, func(stagePath string) error {
 		if err := edit(stagePath); err != nil {
 			return err
