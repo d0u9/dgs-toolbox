@@ -31,15 +31,13 @@ func New() dgsapp.App {
 			Run:         writeTargetReport,
 		}},
 		Actions: []dgsapp.Action{{
-			ID:          "init",
-			Help:        actionHelp["init"],
-			Usage:       "[<dir>]",
-			Description: "Write the scaffold a generator root starts from, overwriting nothing.",
-			MaxArgs:     1,
-			Flags: append([]dgsapp.Flag{
-				{Name: "secrets", Usage: "the secrets root to scaffold too (default: conf.secrets)"},
-			}, rhumbFlags([]string{"init"})...),
-			RunWithConfig: initAction,
+			ID:            "init",
+			Help:          actionHelp["init"],
+			Usage:         "[<dir>]",
+			Description:   "Write the scaffold a generator root starts from, overwriting nothing.",
+			MaxArgs:       1,
+			Flags:         rhumbFlags([]string{"init"}),
+			RunWithConfig: rhumbAction("init"),
 		}, {
 			ID:          "export",
 			Help:        actionHelp["export"],
@@ -123,33 +121,37 @@ func New() dgsapp.App {
 					}
 					return m
 				},
-				Flags: []dgsapp.Flag{
-					{
-						Name:  "root",
-						Usage: "generator root, one subdirectory per service (default: conf.root)",
-						Apply: func(global *config.Config, value string) error {
-							global.Conf.Root = value
-							return nil
-						},
-					},
-					{
-						Name:  "secrets",
-						Usage: "directory a manifest's secrets file is named relative to (default: conf.secrets)",
-						Apply: func(global *config.Config, value string) error {
-							global.Conf.Secrets = value
-							return nil
-						},
-					},
-					{
-						Name:  "services",
-						Usage: "directory of deploy service definitions (default: conf.services)",
-						Apply: func(global *config.Config, value string) error {
-							global.Conf.Services = value
-							return nil
-						},
-					},
-				},
+				Flags: settingFlags,
 			},
 		},
 	}
+}
+
+// settingFlags override the conf settings rhumb's commands read. They are
+// the workspace's flags, and as conf is a direct app, every action's too.
+var settingFlags = []dgsapp.Flag{
+	{
+		Name:  "root",
+		Usage: "generator root, one subdirectory per service (default: conf.root)",
+		Apply: func(global *config.Config, value string) error {
+			global.Conf.Root = value
+			return nil
+		},
+	},
+	{
+		Name:  "secrets",
+		Usage: "directory a manifest's secrets file is named relative to (default: conf.secrets)",
+		Apply: func(global *config.Config, value string) error {
+			global.Conf.Secrets = value
+			return nil
+		},
+	},
+	{
+		Name:  "services",
+		Usage: "directory of deploy service definitions (default: conf.services)",
+		Apply: func(global *config.Config, value string) error {
+			global.Conf.Services = value
+			return nil
+		},
+	},
 }

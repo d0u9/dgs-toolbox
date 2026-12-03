@@ -563,3 +563,19 @@ func TestActionFlagCompletionAppliesWorkspaceFlags(t *testing.T) {
 		t.Fatalf("completion = %q, want the given root", out.String())
 	}
 }
+
+// A direct app's workspace flags reach its actions: conf init writes into the
+// --secrets given, over conf.secrets.
+func TestDirectAppWorkspaceFlagsReachActions(t *testing.T) {
+	t.Setenv(config.EnvPath, t.TempDir())
+	root, secrets := filepath.Join(t.TempDir(), "root"), filepath.Join(t.TempDir(), "secrets")
+	command := NewRootCommand(apps.All(), func(dgsapp.Launch) error { return nil })
+	command.SetOut(io.Discard)
+	command.SetArgs([]string{"conf", "init", root, "--secrets", secrets})
+	if err := command.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(secrets, "README.md")); err != nil {
+		t.Fatalf("secrets root not scaffolded: %v", err)
+	}
+}

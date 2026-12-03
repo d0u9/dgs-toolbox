@@ -23,7 +23,6 @@ func TestExportAction_BundleFlags(t *testing.T) {
 		{map[string]any{"bundle": true, "format": "yaml"}, "--bundle does not"},
 		{map[string]any{"bundle": true, "to": t.TempDir(), "download": "later"}, `unknown download "later"`},
 		{map[string]any{"to": t.TempDir(), "download": "build"}, "it needs --bundle"},
-		{map[string]any{"to": t.TempDir(), "services": t.TempDir()}, "it needs --bundle"},
 		{map[string]any{"to": t.TempDir(), "install-root": "/srv/example"}, "--install-root chooses"},
 		{map[string]any{"to": t.TempDir(), "label-prefix": "example"}, "--label-prefix chooses"},
 	} {
@@ -104,13 +103,6 @@ func TestBundleAction_UsesConfServices(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "ctl install") {
 		t.Errorf("output = %q", out.String())
-	}
-
-	g.Conf.Services = t.TempDir()
-	flags["services"] = services
-	flags["to"] = filepath.Join(t.TempDir(), "b")
-	if err := rhumbAction("deploy", "build")(nil, &bytes.Buffer{}, []string{export}, rhumbTestFlags([]string{"deploy", "build"}, flags), g); err != nil {
-		t.Fatalf("--services did not override conf.services: %v", err)
 	}
 }
 

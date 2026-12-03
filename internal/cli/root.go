@@ -72,14 +72,16 @@ func newAppCommand(app dgsapp.App, run dgsapp.Runner, configPath *string) *cobra
 			command.Long = app.Help
 		}
 		chosen := addReports(command, app.Reports)
-		flags := addFlags(command, leaf.Flags)
+		// A direct app's workspace flags set its configuration for every
+		// command under it, its actions too.
+		flags := addFlags(command.PersistentFlags(), leaf.Flags)
 		command.RunE = func(cmd *cobra.Command, _ []string) error {
 			if report, ok := chosen(); ok {
 				return runReport(cmd, report, *configPath, app.ID, flags)
 			}
 			return run(dgsapp.Launch{App: app.ID, Command: leaf.ID, ConfigPath: *configPath, Flags: flags.given(cmd)})
 		}
-		addActions(command, app.ID, app.Actions, configPath, nil)
+		addActions(command, app.ID, app.Actions, configPath, nil, flags)
 		return command
 	}
 	command := &cobra.Command{
@@ -102,21 +104,20 @@ func newAppCommand(app dgsapp.App, run dgsapp.Runner, configPath *string) *cobra
 
 	workspaces := make(map[string]registeredFlags, len(app.Commands))
 	for _, leaf := range app.Commands {
-		leaf := leaf
 		sub := &cobra.Command{
 			Use:   leaf.ID,
 			Short: leaf.Description,
 			Long:  leaf.Help,
 			Args:  cobra.NoArgs,
 		}
-		flags := addFlags(sub, leaf.Flags)
+		flags := addFlags(sub.Flags(), leaf.Flags)
 		workspaces[leaf.ID] = flags
 		sub.RunE = func(cmd *cobra.Command, _ []string) error {
 			return run(dgsapp.Launch{App: app.ID, Command: leaf.ID, ConfigPath: *configPath, Flags: flags.given(cmd)})
 		}
 		command.AddCommand(sub)
 	}
-	addActions(command, app.ID, app.Actions, configPath, workspaces)
+	addActions(command, app.ID, app.Actions, configPath, workspaces, registeredFlags{})
 	return command
 }
 

@@ -9,16 +9,22 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// addActions registers an app's shell-only subcommands.
-func addActions(command *cobra.Command, part string, actions []dgsapp.Action, configPath *string, workspaces map[string]registeredFlags) {
+// addActions registers an app's shell-only subcommands. An action's
+// configuration takes the flags of the workspace it shares a name with, or
+// else shared, a direct app's workspace flags.
+func addActions(command *cobra.Command, part string, actions []dgsapp.Action, configPath *string, workspaces map[string]registeredFlags, shared registeredFlags) {
 	for _, action := range actions {
 		if len(action.Actions) > 0 {
 			group := &cobra.Command{Use: action.ID, Short: action.Description, Long: action.Help}
-			addActions(group, part, action.Actions, configPath, nil)
+			addActions(group, part, action.Actions, configPath, nil, shared)
 			command.AddCommand(group)
 			continue
 		}
-		sub := newActionCommand(action, part, configPath, workspaces[action.ID])
+		workspace, ok := workspaces[action.ID]
+		if !ok {
+			workspace = shared
+		}
+		sub := newActionCommand(action, part, configPath, workspace)
 		mergeActionWithWorkspace(command, sub, action, part)
 		command.AddCommand(sub)
 	}
@@ -33,7 +39,7 @@ func newActionCommand(action dgsapp.Action, part string, configPath *string, wor
 		Args:              actionArgs(action),
 		ValidArgsFunction: actionCompletionArgs(action),
 	}
-	options := addFlags(sub, action.Flags)
+	options := addFlags(sub.Flags(), action.Flags)
 	sub.RunE = func(cmd *cobra.Command, args []string) error {
 		flags := options.given(cmd)
 		if action.RunWithConfig == nil {

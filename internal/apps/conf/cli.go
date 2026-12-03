@@ -46,7 +46,7 @@ func rhumbFlags(path []string, only ...string) []dgsapp.Flag {
 	c := rhumbCommand(path...)
 	var flags []dgsapp.Flag
 	for _, o := range c.Options {
-		if len(only) > 0 && !slices.Contains(only, o.Name) {
+		if len(only) > 0 && !slices.Contains(only, o.Name) || isSettingFlag(o.Name) {
 			continue
 		}
 		usage := o.Help
@@ -62,6 +62,12 @@ func rhumbFlags(path []string, only ...string) []dgsapp.Flag {
 		flags = append(flags, dgsapp.Flag{Name: o.Name, Shorthand: o.Alias, Usage: usage, Kind: kind})
 	}
 	return flags
+}
+
+// isSettingFlag reports a rhumb flag that conf offers as a setting flag
+// instead: it reaches rhumb through Settings.
+func isSettingFlag(name string) bool {
+	return slices.ContainsFunc(settingFlags, func(f dgsapp.Flag) bool { return f.Name == name })
 }
 
 // rhumbValues are the values given for the flags rhumb's command c declares.
@@ -104,7 +110,7 @@ func writeTargetReport(out io.Writer, g config.Config) error {
 }
 
 // bundleOnly are the flags export offers from deploy build, for --bundle.
-var bundleOnly = []string{"download", "services", "install-root", "label-prefix", "tool"}
+var bundleOnly = []string{"download", "install-root", "label-prefix", "tool"}
 
 // bundleFlags are bundleOnly as export offers them: each says it needs
 // --bundle.
@@ -126,14 +132,6 @@ func exportAction(in io.Reader, out io.Writer, args []string, flags dgsapp.Flags
 		}
 	}
 	return callRhumb([]string{"export"}, in, out, args, flags, settings(g))
-}
-
-// initAction runs rhumb init, into --secrets when given: dgs offers it
-// because conf.secrets is otherwise the only way to name one.
-func initAction(in io.Reader, out io.Writer, args []string, flags dgsapp.Flags, g config.Config) error {
-	s := settings(g)
-	s.Secrets = cmp.Or(flags.String("secrets"), s.Secrets)
-	return callRhumb([]string{"init"}, in, out, args, flags, s)
 }
 
 func exists(n int) string {

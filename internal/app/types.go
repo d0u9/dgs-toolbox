@@ -121,7 +121,37 @@ func (a App) Check() error {
 			}
 		}
 	}
-	return checkActions(a.ID, a.Actions)
+	if err := checkActions(a.ID, a.Actions); err != nil {
+		return err
+	}
+	return a.checkSharedFlags()
+}
+
+// checkSharedFlags refuses an action flag of a direct app that its
+// workspace already declares: the workspace's reaches every action.
+func (a App) checkSharedFlags() error {
+	if !a.Direct || len(a.Commands) != 1 {
+		return nil
+	}
+	shared := map[string]bool{}
+	for _, flag := range a.Commands[0].Flags {
+		shared[flag.Name] = true
+	}
+	var check func(path string, actions []Action) error
+	check = func(path string, actions []Action) error {
+		for _, action := range actions {
+			for _, flag := range action.Flags {
+				if shared[flag.Name] {
+					return fmt.Errorf("dgs %s %s --%s: the workspace already gives this flag to every action", path, action.ID, flag.Name)
+				}
+			}
+			if err := check(path+" "+action.ID, action.Actions); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	return check(a.ID, a.Actions)
 }
 
 func checkActions(path string, actions []Action) error {

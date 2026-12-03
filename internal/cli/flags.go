@@ -5,6 +5,7 @@ import (
 
 	dgsapp "dgs-toolbox/internal/app"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
 
 type registeredFlags struct {
@@ -12,16 +13,15 @@ type registeredFlags struct {
 	read    []func() any
 }
 
-func addFlags(command *cobra.Command, flags []dgsapp.Flag) registeredFlags {
+func addFlags(set *pflag.FlagSet, flags []dgsapp.Flag) registeredFlags {
 	registered := registeredFlags{options: flags, read: make([]func() any, 0, len(flags))}
 	for _, flag := range flags {
-		registered.read = append(registered.read, registerFlag(command, flag))
+		registered.read = append(registered.read, registerFlag(set, flag))
 	}
 	return registered
 }
 
-func registerFlag(command *cobra.Command, flag dgsapp.Flag) func() any {
-	set := command.Flags()
+func registerFlag(set *pflag.FlagSet, flag dgsapp.Flag) func() any {
 	switch flag.Kind {
 	case dgsapp.KindString:
 		value := set.StringP(flag.Name, flag.Shorthand, flag.DefaultValue().(string), flag.Usage)
