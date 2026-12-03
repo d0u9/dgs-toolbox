@@ -22,7 +22,7 @@ func Update(path string, edit func(staged string) error) error {
 	if err != nil {
 		return err
 	}
-	options := atomicfile.Options{Pattern: "." + filepath.Base(path) + ".*.tmp", Mode: info.Mode().Perm(), ModeAt: atomicfile.AfterWrite}
+	options := atomicfile.Options{Pattern: "." + filepath.Base(path) + ".*.tmp", Mode: info.Mode().Perm()}
 	return atomicfile.WithStaged(filepath.Dir(path), data, options, func(stagePath string) error {
 		if err := edit(stagePath); err != nil {
 			return err

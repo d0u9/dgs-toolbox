@@ -26,7 +26,7 @@ func TestStagedPublicationStopsOnWriteOrCloseFailure(t *testing.T) {
 					}
 				}}, nil
 			}
-			err := WithStaged(dir, []byte("synthetic GPX"), Options{Pattern: ".trip.gpx.*.tmp", ModeAt: AtCreate, Mode: 0o644}, func(staged string) error {
+			err := WithStaged(dir, []byte("synthetic GPX"), Options{Pattern: ".trip.gpx.*.tmp", Umask: true, Mode: 0o644}, func(staged string) error {
 				t.Error("attempted to publish a failed stage")
 				return RenameExclusive(staged, final)
 			})

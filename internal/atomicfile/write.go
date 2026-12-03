@@ -12,22 +12,17 @@ import (
 	"syscall"
 )
 
-// ModeTiming selects when to set permissions on the temporary file. The zero
-// value keeps the private mode used by CreateTemp.
-type ModeTiming uint8
-
-const (
-	BeforeWrite ModeTiming = iota + 1
-	AfterWrite
-	AfterClose
-	// AtCreate applies the process umask to the requested mode.
-	AtCreate
-)
-
+// Options say how a staged file is created.
 type Options struct {
-	Pattern  string
-	Mode     fs.FileMode
-	ModeAt   ModeTiming
+	// Pattern names the temporary file, as for os.CreateTemp.
+	Pattern string
+	// Mode is the published file's permissions. Zero keeps the private 0600
+	// os.CreateTemp gives.
+	Mode fs.FileMode
+	// Umask filters Mode through the process umask, as for a file created
+	// directly; otherwise Mode is set exactly.
+	Umask bool
+	// SyncFile flushes the staged bytes before the file is closed.
 	SyncFile bool
 }
 
@@ -42,7 +37,7 @@ type stagedFile interface {
 var openStageFile = createTemporary
 
 func createTemporary(dir string, options Options) (stagedFile, error) {
-	if options.ModeAt != AtCreate {
+	if !options.Umask {
 		return os.CreateTemp(dir, options.Pattern)
 	}
 	if dir == "" {
@@ -72,24 +67,12 @@ func Stage(dir string, data []byte, options Options) (string, error) {
 		_ = os.Remove(name)
 		return "", err
 	}
-	if options.ModeAt == AfterClose {
-		if err := os.Chmod(name, options.Mode); err != nil {
-			_ = os.Remove(name)
-			return "", err
-		}
-	}
 	return name, nil
 }
 
 func write(file stagedFile, data []byte, options Options) error {
-	var err error
-	if options.ModeAt == BeforeWrite {
-		err = file.Chmod(options.Mode)
-	}
-	if err == nil {
-		_, err = file.Write(data)
-	}
-	if err == nil && options.ModeAt == AfterWrite {
+	_, err := file.Write(data)
+	if err == nil && options.Mode != 0 && !options.Umask {
 		err = file.Chmod(options.Mode)
 	}
 	if err == nil && options.SyncFile {

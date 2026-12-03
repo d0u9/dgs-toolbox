@@ -14,6 +14,6 @@ func WriteFileAtomic(path string, data []byte) error {
 		return err
 	}
 	return atomicfile.Write(path, data, atomicfile.Options{
-		Pattern: ".dgs-part-*", Mode: 0o644, ModeAt: atomicfile.AfterClose, SyncFile: true,
+		Pattern: ".dgs-part-*", Mode: 0o644, SyncFile: true,
 	})
 }
