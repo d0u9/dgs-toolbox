@@ -146,6 +146,17 @@ func TestABrokenShellPartStopsEverything(t *testing.T) {
 	}
 }
 
+func TestCredentialsPartIsReadWhenTheAppRequestsIt(t *testing.T) {
+	dir := writeConfig(t, `{"cred":{"unknown":true}}`)
+	loaded, err := LoadDir(dir)
+	if err != nil || loaded.PartErr("cred") != nil {
+		t.Fatalf("global load handled the deferred cred part: %v, %v", err, loaded.PartErr("cred"))
+	}
+	if _, found, err := LoadCredentials(loaded.CredentialsPath()); !found || err == nil {
+		t.Fatalf("cred load found = %t, error = %v; want invalid file error", found, err)
+	}
+}
+
 // The single-file layout this one replaced is refused by name rather than
 // silently ignored: settings someone wrote must not quietly stop applying.
 func TestTheOldSingleFileIsRefused(t *testing.T) {
