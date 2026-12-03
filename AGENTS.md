@@ -70,6 +70,11 @@ embedded asset or special case for a named program.**
 - Credentials: [designs](docs/apps/cred/). Decrypted content stays in memory
   unless a user-confirmed Action writes it. Replace a vault only after the new
   vault decrypts back to the same SHA-256.
+- Files are written through `internal/atomicfile`, and each write names its
+  `Durability`: `Truth` for a file nothing can rebuild (originals, sidecars,
+  document metadata, credentials, state), flushed before publication and its
+  directory after; `Cache` for what a reader rebuilds. `TestWritesNameTheirDurability`
+  in `internal/architecture` fails on a write that leaves it unnamed.
 - Original files and sidecars are truth. Caches/indexes/databases live locally,
   outside the described tree, at documented configurable paths. Write originals
   first, then cache. Missing, corrupt or unknown-version caches are discarded
@@ -88,7 +93,10 @@ embedded asset or special case for a named program.**
   CLI actions take arguments, write stdout and return without a TUI, and are
   excluded from pickers. An action may share a leaf's name: positional
   arguments or action flags run the action; otherwise the leaf opens. The two
-  must not define a flag of the same name. Esc at a leaf root returns to the picker; there it exits.
+  must not define a flag of the same name. A direct app's workspace flag marked
+  `Actions` sets the configuration its actions read too, and no action may
+  declare it again; `App.Check` refuses such a declaration. Esc at a leaf root
+  returns to the picker; there it exits.
 - TUI text is English: labels, hints, statuses, dates and weekday names
   (`Wed`, not a localized name). Localized names belong in what `dgs` writes
   for the user — notes, through mapping tables — never in the TUI. Served web
