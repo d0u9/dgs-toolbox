@@ -1,6 +1,7 @@
 package app
 
 import (
+	"io"
 	"slices"
 	"testing"
 
@@ -40,16 +41,22 @@ func TestFlagsRejectAnUndeclaredName(t *testing.T) {
 
 func TestAppCheckRefusesFlagsAgainstTheirCommandKind(t *testing.T) {
 	apply := func(*config.Config, string) error { return nil }
+	run := func(io.Reader, io.Writer, []string, Flags) error { return nil }
+	runWithConfig := func(io.Reader, io.Writer, []string, Flags, config.Config) error { return nil }
 	for name, app := range map[string]App{
 		"workspace without Apply": {ID: "a", Commands: []Command{{ID: "w", Flags: []Flag{{Name: "root"}}}}},
 		"bool workspace flag":     {ID: "a", Commands: []Command{{ID: "w", Flags: []Flag{{Name: "on", Kind: KindBool, Apply: apply}}}}},
-		"action with Apply":       {ID: "a", Actions: []Action{{ID: "g", Actions: []Action{{ID: "x", Flags: []Flag{{Name: "dest", Apply: apply}}}}}}},
+		"action with Apply":       {ID: "a", Actions: []Action{{ID: "g", Actions: []Action{{ID: "x", Run: run, Flags: []Flag{{Name: "dest", Apply: apply}}}}}}},
+		"action that cannot run":  {ID: "a", Actions: []Action{{ID: "x"}}},
+		"action with two runs":    {ID: "a", Actions: []Action{{ID: "x", Run: run, RunWithConfig: runWithConfig}}},
+		"group that runs":         {ID: "a", Actions: []Action{{ID: "g", Run: run, Actions: []Action{{ID: "x", Run: run}}}}},
+		"report named as a flag":  {ID: "a", Direct: true, Reports: []Report{{Flag: "root"}}, Commands: []Command{{ID: "w", Flags: []Flag{{Name: "root", Apply: apply}}}}},
 	} {
 		if err := app.Check(); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
 	}
-	ok := App{ID: "a", Commands: []Command{{ID: "w", Flags: []Flag{{Name: "root", Apply: apply}}}}, Actions: []Action{{ID: "x", Flags: []Flag{{Name: "dest"}}}}}
+	ok := App{ID: "a", Commands: []Command{{ID: "w", Flags: []Flag{{Name: "root", Apply: apply}}}}, Actions: []Action{{ID: "x", Run: run, Flags: []Flag{{Name: "dest"}}}}}
 	if err := ok.Check(); err != nil {
 		t.Fatal(err)
 	}

@@ -101,14 +101,23 @@ type Launch struct {
 // terminal and to make the boundary between Cobra and Bubble Tea explicit.
 type Runner func(Launch) error
 
-// Check reports a flag declared against its kind of command: a workspace flag
-// sets the configuration, so it is a string with Apply; an action flag is
-// handed to the action, so it has no Apply.
+// Check reports a declaration the CLI cannot run as written: a workspace
+// flag that is not a string with Apply (it sets the configuration), an action
+// flag with Apply (it is handed to the action), a leaf action without exactly
+// one of Run and RunWithConfig, a group that runs or takes flags, and a report
+// flag a workspace flag of the same command also names.
 func (a App) Check() error {
+	names := map[string]bool{}
+	for _, report := range a.Reports {
+		names[report.Flag] = true
+	}
 	for _, command := range a.Commands {
 		for _, flag := range command.Flags {
 			if flag.Apply == nil || flag.Kind != KindString {
 				return fmt.Errorf("dgs %s %s --%s: a workspace flag is a string with Apply", a.ID, command.ID, flag.Name)
+			}
+			if a.Direct && names[flag.Name] {
+				return fmt.Errorf("dgs %s --%s: a report and a workspace flag share the name", a.ID, flag.Name)
 			}
 		}
 	}
@@ -117,13 +126,23 @@ func (a App) Check() error {
 
 func checkActions(path string, actions []Action) error {
 	for _, action := range actions {
+		where := path + " " + action.ID
+		if len(action.Actions) > 0 {
+			if action.Run != nil || action.RunWithConfig != nil || len(action.Flags) > 0 {
+				return fmt.Errorf("dgs %s: a group neither runs nor takes flags", where)
+			}
+			if err := checkActions(where, action.Actions); err != nil {
+				return err
+			}
+			continue
+		}
+		if (action.Run == nil) == (action.RunWithConfig == nil) {
+			return fmt.Errorf("dgs %s: an action has exactly one of Run and RunWithConfig", where)
+		}
 		for _, flag := range action.Flags {
 			if flag.Apply != nil {
-				return fmt.Errorf("dgs %s %s --%s: an action flag has no Apply", path, action.ID, flag.Name)
+				return fmt.Errorf("dgs %s --%s: an action flag has no Apply", where, flag.Name)
 			}
-		}
-		if err := checkActions(path+" "+action.ID, action.Actions); err != nil {
-			return err
 		}
 	}
 	return nil
