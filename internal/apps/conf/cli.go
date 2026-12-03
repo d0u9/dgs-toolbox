@@ -11,6 +11,7 @@ import (
 	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/config"
 	rcli "github.com/d0u9/rhumb/cli"
+	"github.com/d0u9/rhumb/deploy"
 )
 
 // The command-line half of dgs conf is rhumb's: these adapt dgs's
@@ -21,13 +22,12 @@ func settings(g config.Config) rcli.Settings {
 	return rcli.Settings{Root: g.ConfRoot(), Secrets: g.ConfSecrets(), ExportDir: g.ConfExportDir(), Deploy: configBundleOptions(g)}
 }
 
-// confDefaults names the conf setting a rhumb flag defaults to in dgs, by
-// flag name, or by command and flag name where one command differs.
+// confDefaults is what a rhumb flag defaults to in dgs, in place of rhumb's
+// own, by flag name, or by command and flag name where one command differs.
 var confDefaults = map[string]string{
 	"export to":    "conf.export.dir",
-	"services":     "conf.services",
-	"install-root": "conf.install_root",
-	"label-prefix": "conf.label_prefix",
+	"install-root": "conf.install_root, else " + deploy.DefaultInstallRoot,
+	"label-prefix": "conf.label_prefix, else " + deploy.DefaultLabelPrefix,
 	"tool":         "conf.tool, else " + config.DefaultConfTool,
 }
 
@@ -49,10 +49,8 @@ func rhumbFlags(path []string, only ...string) []dgsapp.Flag {
 		if len(only) > 0 && !slices.Contains(only, o.Name) || isSettingFlag(o.Name) {
 			continue
 		}
-		usage := o.Help
-		if d := cmp.Or(confDefaults[c.Name+" "+o.Name], confDefaults[o.Name]); d != "" {
-			usage += " (default: " + d + ")"
-		}
+		o.Default = cmp.Or(confDefaults[c.Name+" "+o.Name], confDefaults[o.Name], o.Default)
+		usage := o.Usage()
 		kind := dgsapp.KindString
 		if o.Kind == rcli.KindBool {
 			kind = dgsapp.KindBool
