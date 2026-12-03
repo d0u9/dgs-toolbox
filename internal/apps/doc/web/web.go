@@ -1108,31 +1108,15 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 	_ = json.NewEncoder(w).Encode(value)
 }
 
-var (
-	serverOnce sync.Once
-	serverURL  string
-	serverErr  error
-)
+var pageServer webui.Server
 
-// Serve starts the page once per process and returns the URL to open. The
-// address is always a loopback one.
+// Serve starts the page once per process and returns the bound URL to open.
 func Serve(settings Settings) (string, error) {
-	serverOnce.Do(func() {
-		listener, err := net.Listen("tcp", settings.Addr)
-		if err != nil {
-			serverErr = err
-			return
-		}
-		addr := listener.Addr().(*net.TCPAddr)
-		serverURL = "http://" + net.JoinHostPort(addr.IP.String(), strconv.Itoa(addr.Port)) + "/"
-		handler := Handler(settings)
-		go func() {
-			if err := http.Serve(listener, handler); err != nil && !errors.Is(err, http.ErrServerClosed) {
-				serverErr = err
-			}
-		}()
-	})
-	return serverURL, serverErr
+	return pageServer.Start(settings.Addr, pageURL, func() http.Handler { return Handler(settings) }, nil)
+}
+
+func pageURL(addr *net.TCPAddr) string {
+	return "http://" + net.JoinHostPort(addr.IP.String(), strconv.Itoa(addr.Port)) + "/"
 }
 
 func (s server) attachPDF(w http.ResponseWriter, r *http.Request) {

@@ -13,12 +13,10 @@ package webgraph
 import (
 	"embed"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io/fs"
 	"net"
 	"net/http"
-	"sync"
 
 	"dgs-toolbox/internal/webui"
 )
@@ -148,29 +146,13 @@ func Handler(load Load) http.Handler {
 // Server is one running page. Start returns the same server for the same
 // address, so reopening the command reuses it rather than failing to bind.
 type Server struct {
-	once sync.Once
-	url  string
-	err  error
+	page webui.Server
 }
 
 // Start listens on addr and serves load's graph, once per Server. It returns
 // the URL to open. The server runs until the process exits.
 func (s *Server) Start(addr string, load Load) (string, error) {
-	s.once.Do(func() {
-		listener, err := net.Listen("tcp", addr)
-		if err != nil {
-			s.err = err
-			return
-		}
-		s.url = pageURL(listener.Addr().(*net.TCPAddr))
-		go func() {
-			err := http.Serve(listener, Handler(load))
-			if err != nil && !errors.Is(err, http.ErrServerClosed) {
-				s.err = err
-			}
-		}()
-	})
-	return s.url, s.err
+	return s.page.Start(addr, pageURL, func() http.Handler { return Handler(load) }, nil)
 }
 
 // pageURL is the address to open. A server listening on every interface is

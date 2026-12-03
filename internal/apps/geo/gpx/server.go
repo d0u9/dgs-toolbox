@@ -149,34 +149,12 @@ func sameOrigin(next http.Handler) http.Handler {
 	})
 }
 
-var (
-	serverOnce sync.Once
-	serverURL  string
-	serverErr  error
-)
+var pageServer webui.Server
 
 // Serve starts the web server once per process and returns its URL. Reopening
 // the command reuses the running server; it stops when the toolbox exits.
 func Serve(settings Settings) (string, error) {
-	serverOnce.Do(func() {
-		if settings.tilesErr != nil {
-			serverErr = settings.tilesErr
-			return
-		}
-		listener, err := net.Listen("tcp", settings.Addr)
-		if err != nil {
-			serverErr = err
-			return
-		}
-		serverURL = pageURL(listener.Addr().(*net.TCPAddr))
-		go func() {
-			err := http.Serve(listener, Handler(settings))
-			if err != nil && !errors.Is(err, http.ErrServerClosed) {
-				serverErr = err
-			}
-		}()
-	})
-	return serverURL, serverErr
+	return pageServer.Start(settings.Addr, pageURL, func() http.Handler { return Handler(settings) }, settings.tilesErr)
 }
 
 // pageURL is the address to open the page at. A server listening on every

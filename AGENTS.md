@@ -123,8 +123,6 @@ embedded asset or special case for a named program.**
   [tui-imports.txt](internal/architecture/tui-imports.txt) and
   [long-functions.txt](internal/architecture/long-functions.txt).
   Remove entries as their violations are fixed.
-- Graph, GPX and document pages duplicate server startup and publish serve
-  errors without synchronization.
 - Home-directory expansion and photo extension keys are duplicated.
 - Config loading knows individual part names, and app-to-part links can go
   unchecked.
