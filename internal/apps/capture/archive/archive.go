@@ -10,6 +10,7 @@ import (
 	"dgs-toolbox/internal/verifiedcopy"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 )
@@ -54,8 +55,10 @@ func Move(capturePath, root string) (string, error) {
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		return "", fmt.Errorf("create archive folder: %w", err)
 	}
-	if err := os.Rename(source, destination); err == nil {
+	if err := atomicfile.Move(source, destination); err == nil {
 		return destination, nil
+	} else if errors.Is(err, fs.ErrExist) {
+		return "", fmt.Errorf("%s: %w", filepath.Base(destination), ErrExists)
 	} else if !errors.Is(err, crossDeviceError) {
 		return "", err
 	}

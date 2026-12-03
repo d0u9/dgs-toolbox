@@ -15,7 +15,6 @@ import (
 	"runtime"
 	"sort"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -259,10 +258,7 @@ func Rename(path, name string) (string, error) {
 	if target == full {
 		return full, nil
 	}
-	err = atomicfile.MoveExclusive(full, target)
-	if errors.Is(err, atomicfile.ErrNoExclusiveRename) {
-		err = checkThenRename(full, target)
-	}
+	err = atomicfile.Move(full, target)
 	if errors.Is(err, os.ErrExist) {
 		return "", ErrExists
 	}
@@ -270,25 +266,6 @@ func Rename(path, name string) (string, error) {
 		return "", err
 	}
 	return target, nil
-}
-
-// renameMu serialises checkThenRename, so renames in this process never
-// replace each other.
-var renameMu sync.Mutex
-
-// checkThenRename renames where the filesystem can refuse an existing name
-// neither on rename nor by hard link, as SMB shares often cannot. Another
-// program creating the same name between the check and the rename could
-// still be replaced.
-func checkThenRename(from, to string) error {
-	renameMu.Lock()
-	defer renameMu.Unlock()
-	if _, err := os.Lstat(to); err == nil {
-		return os.ErrExist
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-	return os.Rename(from, to)
 }
 
 // Taken says whether a folder already holds this name, so a save dialog can

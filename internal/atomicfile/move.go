@@ -3,7 +3,9 @@ package atomicfile
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
+	"sync"
 	"syscall"
 )
 
@@ -48,7 +50,9 @@ func moveExclusive(from, to string, rename, link func(from, to string) error) er
 	}
 	if err := link(from, to); err != nil {
 		if !errors.Is(err, os.ErrExist) && LinkUnsupported(err) {
-			return fmt.Errorf("%s: %w", to, ErrNoExclusiveRename)
+			// The link's own error stays in the chain: EXDEV says the two
+			// names are on different filesystems.
+			return fmt.Errorf("%s: %w: %w", to, ErrNoExclusiveRename, err)
 		}
 		return err
 	}
@@ -56,4 +60,30 @@ func moveExclusive(from, to string, rename, link func(from, to string) error) er
 		return fmt.Errorf("%s: %w: %w", from, ErrSourceLeft, err)
 	}
 	return nil
+}
+
+var moveMu sync.Mutex
+
+// Move moves from to to within one filesystem without replacing an existing
+// to, which is fs.ErrExist. Where the filesystem can refuse an existing name
+// itself, MoveExclusive does. Where it can do neither an exclusive rename nor
+// a hard link, as SMB mounts often cannot, Move checks before it renames:
+// moves in this process never race, but another program writing the same
+// name in between could still be replaced.
+func Move(from, to string) error { return move(from, to, MoveExclusive) }
+
+// move is Move with its exclusive move given, for tests.
+func move(from, to string, exclusive func(from, to string) error) error {
+	err := exclusive(from, to)
+	if !errors.Is(err, ErrNoExclusiveRename) || errors.Is(err, syscall.EXDEV) {
+		return err
+	}
+	moveMu.Lock()
+	defer moveMu.Unlock()
+	if _, err := os.Lstat(to); err == nil {
+		return fmt.Errorf("%s: %w", to, fs.ErrExist)
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return os.Rename(from, to)
 }

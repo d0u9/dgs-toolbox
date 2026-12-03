@@ -2,6 +2,7 @@ package tree
 
 import (
 	"bytes"
+	"dgs-toolbox/internal/atomicfile"
 	"errors"
 	"fmt"
 	"gopkg.in/yaml.v3"
@@ -236,7 +237,7 @@ func (s *Store) TrashDefinition(dir, name string, now time.Time) (string, error)
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return "", err
 	}
-	return to, os.Rename(from, to)
+	return to, atomicfile.Move(from, to)
 }
 
 // TrashDefinition validates the name and delegates to the Store. Checks for

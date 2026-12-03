@@ -5,6 +5,7 @@
 package vaultmove
 
 import (
+	"dgs-toolbox/internal/atomicfile"
 	"errors"
 	"fmt"
 	"os"
@@ -106,14 +107,14 @@ func Move(root, from, to string) (Result, error) {
 	if err != nil {
 		return result, err
 	}
-	if err := os.Rename(source, destination); err != nil {
+	if err := atomicfile.Move(source, destination); err != nil {
 		return result, err
 	}
 	sourceRecord := record.PathFor(source)
 	if _, err := os.Lstat(sourceRecord); err != nil {
 		return result, nil
 	}
-	if err := os.Rename(sourceRecord, record.PathFor(destination)); err != nil {
+	if err := atomicfile.Move(sourceRecord, record.PathFor(destination)); err != nil {
 		return result, fmt.Errorf("%s moved, but its record did not: %w", result.To, err)
 	}
 	result.Record = record.PathFor(result.To)

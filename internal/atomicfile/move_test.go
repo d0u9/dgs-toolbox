@@ -70,3 +70,28 @@ func TestPermissionErrorsByOperation(t *testing.T) {
 		t.Error("a link's EPERM read as a failure")
 	}
 }
+
+// Where the filesystem can refuse an existing name in neither way, Move
+// checks first and still refuses a taken name.
+func TestMoveChecksWhereNothingRefuses(t *testing.T) {
+	dir := t.TempDir()
+	from, taken, free := filepath.Join(dir, "a.gpx"), filepath.Join(dir, "b.gpx"), filepath.Join(dir, "c.gpx")
+	for _, path := range []string{from, taken} {
+		if err := os.WriteFile(path, []byte(path), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	none := func(string, string) error { return ErrNoExclusiveRename }
+	if err := move(from, taken, none); !errors.Is(err, os.ErrExist) {
+		t.Fatalf("taken name: %v", err)
+	}
+	if data, _ := os.ReadFile(taken); string(data) != taken {
+		t.Fatal("taken file was replaced")
+	}
+	if err := move(from, free, none); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(free); err != nil {
+		t.Fatal(err)
+	}
+}

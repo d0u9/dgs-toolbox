@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"dgs-toolbox/internal/atomicfile"
 	"errors"
 	"fmt"
 	"net/url"
@@ -88,7 +89,7 @@ func trash(goos, home, dataHome, path string, now time.Time) (string, error) {
 }
 
 func move(from, to string) error {
-	err := os.Rename(from, to)
+	err := atomicfile.Move(from, to)
 	var linkErr *os.LinkError
 	if errors.As(err, &linkErr) && errors.Is(linkErr.Err, syscall.EXDEV) {
 		return fmt.Errorf("%s is on another volume than the trash; it was not moved", from)

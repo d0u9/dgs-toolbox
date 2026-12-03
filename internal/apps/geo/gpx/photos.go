@@ -9,12 +9,14 @@ package gpx
 import (
 	"bytes"
 	"crypto/sha256"
+	"dgs-toolbox/internal/atomicfile"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"image"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -389,7 +391,9 @@ func trashUnlinked(path string) error {
 		if err := os.MkdirAll(trash, 0o755); err != nil {
 			return err
 		}
-		if err := os.Rename(filepath.Join(dir, entry.Name()), filepath.Join(trash, entry.Name())); err != nil {
+		// A photo of that name already in the trash keeps this one in place.
+		err := atomicfile.Move(filepath.Join(dir, entry.Name()), filepath.Join(trash, entry.Name()))
+		if err != nil && !errors.Is(err, fs.ErrExist) {
 			return err
 		}
 	}
@@ -403,7 +407,7 @@ func renamePhotos(from, to string) error {
 	if _, err := os.Stat(oldDir); errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
-	if err := os.Rename(oldDir, newDir); err != nil {
+	if err := atomicfile.Move(oldDir, newDir); err != nil {
 		return err
 	}
 	file, err := gpxfile.Open(to)
@@ -464,7 +468,7 @@ func untrashLinked(path string) error {
 		if _, err := os.Lstat(to); err == nil {
 			continue // the photo is there already
 		}
-		if err := os.Rename(from, to); err != nil {
+		if err := atomicfile.Move(from, to); err != nil && !errors.Is(err, fs.ErrExist) {
 			return err
 		}
 	}

@@ -2,6 +2,7 @@ package tree
 
 import (
 	"context"
+	"dgs-toolbox/internal/atomicfile"
 	"errors"
 	"fmt"
 	"maps"
@@ -376,7 +377,7 @@ func (st *Store) TrashRevision(id string, digest string, now time.Time) (Item, s
 		return Item{}, "", err
 	}
 	if hasPDF {
-		if err := os.Rename(from, to); err != nil {
+		if err := atomicfile.Move(from, to); err != nil {
 			_ = os.Remove(metadataPath)
 			return Item{}, "", err
 		}
@@ -617,7 +618,7 @@ func (st *Store) Trash(id string, now time.Time) (string, error) {
 	if _, err := os.Lstat(to); err == nil {
 		return "", fmt.Errorf("%s is already in the trash", to)
 	}
-	return to, os.Rename(folder, to)
+	return to, atomicfile.Move(folder, to)
 }
 
 // SetFrequent marks or unmarks an Item as one the owner opens often.

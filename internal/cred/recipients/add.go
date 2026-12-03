@@ -252,7 +252,7 @@ func RenameHost(root, oldName, newName string) (string, []string, error) {
 			return "", nil, fmt.Errorf("%s already exists", filepath.Join(HostsDir, newName+FileSuffix))
 		}
 	}
-	if err := os.Rename(from, to); err != nil {
+	if err := atomicfile.Move(from, to); err != nil {
 		return "", nil, err
 	}
 	newFile := filepath.Join(HostsDir, newName+FileSuffix)
