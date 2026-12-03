@@ -11,6 +11,7 @@ import (
 
 	"dgs-toolbox/internal/apps/capture/organizer"
 	"dgs-toolbox/internal/config"
+	"dgs-toolbox/internal/homepath"
 )
 
 // writeRecipeReport answers "which Recipes does this binary offer, and what
@@ -79,9 +80,9 @@ func writeRecipeReport(out io.Writer, global config.Config) error {
 // be undone.
 func writeStarters(out io.Writer, global config.Config) error {
 	directories := map[organizer.StarterKind]string{
-		organizer.StarterRecipes:   expandHome(global.CaptureRecipesDir()),
-		organizer.StarterWorkflows: expandHome(global.CaptureWorkflowsDir()),
-		organizer.StarterMappings:  expandHome(global.CaptureMappingsDir()),
+		organizer.StarterRecipes:   homepath.User(global.CaptureRecipesDir()),
+		organizer.StarterWorkflows: homepath.User(global.CaptureWorkflowsDir()),
+		organizer.StarterMappings:  homepath.User(global.CaptureMappingsDir()),
 	}
 	written, kept := 0, 0
 	for _, kind := range organizer.StarterKinds {
@@ -282,12 +283,12 @@ func requirementList(requirements []organizer.FieldRequirement) string {
 func obsidianSettings(global config.Config) organizer.Settings {
 	obsidian := global.CaptureObsidian()
 	settings := organizer.DefaultSettings()
-	settings.ObsidianVault = expandHome(obsidian.Vault)
+	settings.ObsidianVault = homepath.User(obsidian.Vault)
 	if settings.ObsidianVault != "" && obsidian.Templates != "" {
 		settings.TemplateDir = filepath.Join(settings.ObsidianVault, obsidian.Templates)
 	}
 	settings.DailyNote = obsidian.Daily.Note
-	settings.Mappings = organizer.LoadMappings(expandHome(global.CaptureMappingsDir())).Tables
+	settings.Mappings = organizer.LoadMappings(homepath.User(global.CaptureMappingsDir())).Tables
 	settings.Sources = loadWorkflows(global).Sources
 	if obsidian.Daily.Section != "" {
 		settings.DailySection = obsidian.Daily.Section
@@ -299,7 +300,7 @@ func obsidianSettings(global config.Config) organizer.Settings {
 	reminders := global.CaptureReminders()
 	settings.ReminderList = reminders.List
 	settings.ReminderRadius = reminders.Radius
-	settings.GPXDirectory = expandHome(global.Capture.GPX.Root)
+	settings.GPXDirectory = homepath.User(global.Capture.GPX.Root)
 	return settings
 }
 
@@ -307,12 +308,12 @@ func obsidianSettings(global config.Config) organizer.Settings {
 // rather than returned, the way a Recipe's are: a file that cannot be read
 // costs its own workflow the fields it described, not the session.
 func loadWorkflows(global config.Config) organizer.LoadedWorkflows {
-	return organizer.LoadWorkflows(expandHome(global.CaptureWorkflowsDir()))
+	return organizer.LoadWorkflows(homepath.User(global.CaptureWorkflowsDir()))
 }
 
 // loadRecipes reads the configured Recipe directory. Failures are carried
 // rather than returned as an error: a bad Recipe file must not stop the session
 // from opening, only that Recipe from being offered.
 func loadRecipes(global config.Config) organizer.Loaded {
-	return organizer.Load(expandHome(global.CaptureRecipesDir()))
+	return organizer.Load(homepath.User(global.CaptureRecipesDir()))
 }

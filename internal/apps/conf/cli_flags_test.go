@@ -12,13 +12,12 @@ import (
 	rcli "github.com/d0u9/rhumb/cli"
 )
 
-// rhumbValues passes rhumb only the flags given: dgs hands an action every
-// declared flag, with "" or false for one not given.
+// rhumbValues passes rhumb the flags given, as given, and none of dgs's own.
 func TestRhumbValuesPassesOnlyGivenFlags(t *testing.T) {
 	got := rhumbValues(rhumbCommand("export"), confFlags("export", map[string]any{
-		"to": "out", "zip": "", "overwrite": false, "yes": true, "bundle": true,
+		"to": "out", "overwrite": false, "yes": true, "bundle": true,
 	}))
-	want := rcli.Values{"to": {"out"}, "yes": {"true"}}
+	want := rcli.Values{"to": {"out"}, "overwrite": {"false"}, "yes": {"true"}}
 	if !maps.EqualFunc(got, want, slices.Equal) {
 		t.Fatalf("values = %v, want %v", got, want)
 	}

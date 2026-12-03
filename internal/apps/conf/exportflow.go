@@ -436,12 +436,12 @@ func (m InspectModel) updateExport(msg tea.KeyMsg) (InspectModel, tea.Cmd) {
 // a .zip destination sits in.
 func (m InspectModel) openPicker() tea.Cmd {
 	flow := m.export
-	start := expandHome(strings.TrimSpace(flow.form.Value(fieldDest)))
+	start := homepath.User(strings.TrimSpace(flow.form.Value(fieldDest)))
 	if strings.EqualFold(filepath.Ext(start), ".zip") {
 		start = filepath.Dir(start)
 	}
 	if info, err := os.Stat(start); err != nil || !info.IsDir() {
-		start = expandHome(m.exportDir)
+		start = homepath.User(m.exportDir)
 	}
 	w, h := m.pickerSize()
 	flow.picker = fileexplorer.New(start, w-4, h-6, fileexplorer.WithFilter(fileexplorer.Directories()))
@@ -536,7 +536,7 @@ func (m *InspectModel) planExport() {
 	flow.zip = flow.form.Value(fieldFormat) == formatZip
 	flow.bundle = flow.form.Value(fieldFormat) == formatBundle
 	flow.overwrite = flow.form.Checked(fieldOverwrite)
-	flow.where = expandHome(dest)
+	flow.where = homepath.User(dest)
 	if flow.zip {
 		name, err := zipFileName(flow.form.Value(fieldZipName))
 		if err != nil {
@@ -786,15 +786,6 @@ func exportDestination(dest, name string) string {
 		return filepath.Join(filepath.Dir(dest), name)
 	}
 	return filepath.Join(dest, name)
-}
-
-func expandHome(path string) string {
-	if home, err := os.UserHomeDir(); err == nil {
-		path, _ = homepath.ExpandWith(path, home, func(home, suffix string) string {
-			return filepath.Join(home, suffix)
-		})
-	}
-	return path
 }
 
 func (m InspectModel) renderer() engine.Renderer {

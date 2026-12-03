@@ -19,6 +19,7 @@ import (
 	"dgs-toolbox/internal/apps/photo/photofile"
 	"dgs-toolbox/internal/apps/photo/postprocess"
 	"dgs-toolbox/internal/config"
+	"dgs-toolbox/internal/homepath"
 	"dgs-toolbox/internal/verifiedcopy"
 )
 
@@ -50,7 +51,7 @@ func importDirectoriesContext(ctx context.Context, out io.Writer, args []string,
 	if len(args) != 1 || strings.TrimSpace(args[0]) == "" {
 		return errors.New("one source directory is required")
 	}
-	source, err := filepath.Abs(expandHome(args[0]))
+	source, err := filepath.Abs(homepath.User(args[0]))
 	if err != nil {
 		return err
 	}
@@ -59,7 +60,7 @@ func importDirectoriesContext(ctx context.Context, out io.Writer, args []string,
 		if strings.TrimSpace(target) == "" {
 			return errors.New("destination must not be empty")
 		}
-		targets[i], err = filepath.Abs(expandHome(target))
+		targets[i], err = filepath.Abs(homepath.User(target))
 		if err != nil {
 			return err
 		}

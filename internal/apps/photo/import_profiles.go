@@ -11,6 +11,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"dgs-toolbox/internal/config"
+	"dgs-toolbox/internal/homepath"
 	"dgs-toolbox/internal/tui/form"
 )
 
@@ -32,9 +33,9 @@ func (m importModel) withProfiles(global config.Config) importModel {
 
 // profilePaths are a profile's source and destinations as Setup shows them.
 func profilePaths(profile config.PhotoImportProfile) []string {
-	paths := []string{displayPath(expandHome(profile.Source))}
+	paths := []string{displayPath(homepath.User(profile.Source))}
 	for _, root := range profile.Dest {
-		paths = append(paths, displayPath(expandHome(root)))
+		paths = append(paths, displayPath(homepath.User(root)))
 	}
 	return paths
 }
@@ -43,7 +44,7 @@ func profilePaths(profile config.PhotoImportProfile) []string {
 // when its card is not inserted; "" when all are.
 func missingPath(profile config.PhotoImportProfile) string {
 	for _, path := range profilePaths(profile) {
-		if info, err := os.Stat(expandHome(path)); err != nil || !info.IsDir() {
+		if info, err := os.Stat(homepath.User(path)); err != nil || !info.IsDir() {
 			return path
 		}
 	}
@@ -196,7 +197,7 @@ func (m importModel) profilesView(width int) string {
 	for i, name := range m.profileNames {
 		profile := m.profiles[name]
 		dest := " → " + destinationsLabel(profile.Dest)
-		detail := tailFit(displayPath(expandHome(profile.Source)), room-lipgloss.Width(dest)) + dest
+		detail := tailFit(displayPath(homepath.User(profile.Source)), room-lipgloss.Width(dest)) + dest
 		missing := m.profileMissing[name]
 		if missing != "" {
 			detail = "not there: " + tailFit(missing, room-len("not there: "))
@@ -224,7 +225,7 @@ func tailFit(text string, width int) string {
 
 func destinationsLabel(dest []string) string {
 	if len(dest) == 1 {
-		return tailFit(displayPath(expandHome(dest[0])), 24)
+		return tailFit(displayPath(homepath.User(dest[0])), 24)
 	}
 	return fmt.Sprintf("%d destinations", len(dest))
 }

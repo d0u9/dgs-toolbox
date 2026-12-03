@@ -311,10 +311,10 @@ func newImportModelWithSettings(stateFilename, source string, destinations ...st
 		demoPath("dst"),
 	}
 	if source != "" {
-		paths[sourceField] = displayPath(expandHome(source))
+		paths[sourceField] = displayPath(homepath.User(source))
 	}
 	if destination != "" {
-		paths[destinationField] = displayPath(expandHome(destination))
+		paths[destinationField] = displayPath(homepath.User(destination))
 	}
 	m := importModel{
 		paths:         paths,
@@ -356,7 +356,7 @@ func newImportModelWithSettings(stateFilename, source string, destinations ...st
 	}
 	if len(destinations) > 1 {
 		for _, root := range destinations[1:] {
-			m.extraDestinations = append(m.extraDestinations, displayPath(expandHome(root)))
+			m.extraDestinations = append(m.extraDestinations, displayPath(homepath.User(root)))
 		}
 		m.rebuildDirectoryControls()
 	}
@@ -399,7 +399,7 @@ func scanDirectories(paths [pathFieldCount]string, stateFilenames ...string) sca
 	}
 	scanTree("SRC", paths[sourceField], stateName, &summary.source, &summary.sourceErrors, &summary.sourceSkipped)
 	scanTree("DST", paths[destinationField], stateName, &summary.destination, &summary.destinationErrors, &summary.destinationSkipped)
-	if _, err := os.Stat(expandHome(paths[destinationField])); errors.Is(err, fs.ErrNotExist) {
+	if _, err := os.Stat(homepath.User(paths[destinationField])); errors.Is(err, fs.ErrNotExist) {
 		summary.destinationMissing = true
 	}
 	classifySidecars(summary.source)
@@ -418,7 +418,7 @@ func scanSource(root string) scanSummary {
 // scanTree inventories one root. side is "SRC" or "DST"; stateName is the
 // import-state file name left out of a destination.
 func scanTree(side, root, stateName string, target *[]scannedFile, errs, skipped *[]string) {
-	root = expandHome(root)
+	root = homepath.User(root)
 	walkRoot := root
 	if resolved, err := filepath.EvalSymlinks(root); err == nil {
 		walkRoot = resolved
@@ -1418,7 +1418,7 @@ func (m importModel) selectedPath(target string) (string, bool) {
 	if !ok {
 		return "", false
 	}
-	return filepath.Join(expandHome(root), filepath.FromSlash(item.ID)), true
+	return filepath.Join(homepath.User(root), filepath.FromSlash(item.ID)), true
 }
 
 func (m importModel) openSelected(quickLook bool) (tea.Model, tea.Cmd) {
@@ -1490,14 +1490,14 @@ func (m importModel) startProcessing() (tea.Model, tea.Cmd) {
 		m.actionNotice = "Destination scan incomplete — fix access and press r to rescan"
 		return m, nil
 	}
-	if err := importer.ValidateRoots(expandHome(m.paths[sourceField]), expandHome(m.paths[destinationField])); err != nil {
+	if err := importer.ValidateRoots(homepath.User(m.paths[sourceField]), homepath.User(m.paths[destinationField])); err != nil {
 		m.actionNotice = err.Error()
 		return m, nil
 	}
 	if m.controls.Checked(checkRenameID) && m.releaseCheckRename == nil {
 		roots := make([]string, 0, len(m.destinationRoots()))
 		for _, root := range m.destinationRoots() {
-			roots = append(roots, expandHome(root))
+			roots = append(roots, homepath.User(root))
 		}
 		release, err := allowCheckRename(io.Discard, roots)
 		if err != nil {
@@ -1508,7 +1508,7 @@ func (m importModel) startProcessing() (tea.Model, tea.Cmd) {
 	}
 	roots := make([]string, 0, len(m.destinationRoots()))
 	for _, root := range m.destinationRoots() {
-		roots = append(roots, expandHome(root))
+		roots = append(roots, homepath.User(root))
 	}
 	if err := checkPublication(roots); err != nil {
 		m.endCheckRename()
@@ -1521,8 +1521,8 @@ func (m importModel) startProcessing() (tea.Model, tea.Cmd) {
 	// A previous multi-target batch must not leave its per-target view behind.
 	m.targetProcessing, m.targetResults, m.targetIdentities = nil, nil, nil
 	files := append([]scannedFile(nil), m.filteredSource()...)
-	sourceRoot := expandHome(m.paths[sourceField])
-	destinationRoot := expandHome(m.paths[destinationField])
+	sourceRoot := homepath.User(m.paths[sourceField])
+	destinationRoot := homepath.User(m.paths[destinationField])
 	jobs := buildJobs(sourceRoot, destinationRoot, files)
 	operation := importer.Copy
 	if m.controls.Value(operationID) == "Move" {
@@ -1588,8 +1588,8 @@ func (m importModel) runPostProcessing() (tea.Model, tea.Cmd) {
 		m.postprocess = postprocessState{running: true}
 		return m.planNextTargetOrganization()
 	}
-	sourceRoot := expandHome(m.paths[sourceField])
-	root := expandHome(m.paths[destinationField])
+	sourceRoot := homepath.User(m.paths[sourceField])
+	root := homepath.User(m.paths[destinationField])
 	files := make([]postprocess.File, 0, len(m.processing.results))
 	existing := make([]postprocess.ExistingFile, 0)
 	for _, result := range m.processing.results {
@@ -1697,7 +1697,7 @@ func (m *importModel) openResult() {
 			}
 		}
 		if result.Existing || result.Phase == importer.PhaseAlreadyPresent {
-			label = fmt.Sprintf("✓  %s  ·  already present · SHA-256 MATCH", relativeTo(expandHome(m.paths[destinationField]), result.Destination))
+			label = fmt.Sprintf("✓  %s  ·  already present · SHA-256 MATCH", relativeTo(homepath.User(m.paths[destinationField]), result.Destination))
 		}
 		if result.Phase == importer.PhaseSourceKept {
 			label += "  ·  source kept: " + result.Error
@@ -1814,7 +1814,7 @@ func (m *importModel) applyTransferResult(result importer.Result) {
 	m.processing.failed, m.processing.skipped, m.processing.sourceKept = 0, 0, 0
 	m.processing.existing, m.processing.conflicts = 0, 0
 	m.processing.earlierKept = 0
-	if state, err := importer.LoadState(filepath.Join(expandHome(m.paths[destinationField]), m.stateFilename)); err == nil {
+	if state, err := importer.LoadState(filepath.Join(homepath.User(m.paths[destinationField]), m.stateFilename)); err == nil {
 		m.processing.earlierKept = importer.EarlierSourceKept(state)
 	}
 	for _, item := range result.Files {
@@ -1919,7 +1919,7 @@ func (m importModel) modalSize() (int, int) {
 }
 
 func pickerStart(path string) string {
-	path = expandHome(path)
+	path = homepath.User(path)
 	for path != "" {
 		info, err := os.Stat(path)
 		if err == nil {
@@ -1935,10 +1935,6 @@ func pickerStart(path string) string {
 		path = parent
 	}
 	return "."
-}
-
-func expandHome(path string) string {
-	return homepath.User(path)
 }
 
 func displayPath(path string) string {
@@ -2177,7 +2173,7 @@ func (m *importModel) cleanupResultState() bool {
 	if len(m.extraDestinations) > 0 {
 		return m.cleanupAllStates()
 	}
-	path := filepath.Join(expandHome(m.paths[destinationField]), m.stateFilename)
+	path := filepath.Join(homepath.User(m.paths[destinationField]), m.stateFilename)
 	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 		m.actionNotice = "Could not delete " + path + ": " + err.Error()
 		return false

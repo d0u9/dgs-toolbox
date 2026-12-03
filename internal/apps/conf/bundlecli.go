@@ -14,6 +14,7 @@ import (
 
 	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/config"
+	"dgs-toolbox/internal/homepath"
 	rcli "github.com/d0u9/rhumb/cli"
 	"github.com/d0u9/rhumb/deploy"
 	"github.com/d0u9/rhumb/engine"
@@ -59,7 +60,7 @@ func exportBundles(in io.Reader, out io.Writer, args []string, flags dgsapp.Flag
 	if where == "" {
 		return fmt.Errorf("no destination: give --to <dir>")
 	}
-	where = expandHome(where)
+	where = homepath.User(where)
 	l, err := rcli.LoadValid(s)
 	if err != nil {
 		return err

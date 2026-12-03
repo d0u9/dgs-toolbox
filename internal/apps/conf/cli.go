@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
 
 	dgsapp "dgs-toolbox/internal/app"
@@ -63,26 +64,20 @@ func rhumbFlags(path []string, only ...string) []dgsapp.Flag {
 	return flags
 }
 
-// rhumbValues adapts typed values to rhumb's command boundary.
+// rhumbValues are the values given for the flags rhumb's command c declares.
 func rhumbValues(c rcli.Command, flags dgsapp.Flags) rcli.Values {
 	values := make(rcli.Values)
 	for _, o := range c.Options {
-		if !flags.Declared(o.Name) {
+		if !flags.Declared(o.Name) || !flags.Given(o.Name) {
 			continue
 		}
 		switch o.Kind {
 		case rcli.KindBool:
-			if flags.Bool(o.Name) {
-				values[o.Name] = []string{"true"}
-			}
+			values[o.Name] = []string{strconv.FormatBool(flags.Bool(o.Name))}
 		case rcli.KindList:
-			if list := flags.List(o.Name); len(list) > 0 {
-				values[o.Name] = list
-			}
+			values[o.Name] = flags.List(o.Name)
 		default:
-			if value := flags.String(o.Name); value != "" {
-				values[o.Name] = []string{value}
-			}
+			values[o.Name] = []string{flags.String(o.Name)}
 		}
 	}
 	return values

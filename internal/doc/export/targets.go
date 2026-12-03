@@ -12,6 +12,7 @@ import (
 	"dgs-toolbox/internal/doc/snapshot"
 	"dgs-toolbox/internal/doc/tree"
 	"dgs-toolbox/internal/doc/view"
+	"dgs-toolbox/internal/homepath"
 )
 
 // Job is one folder to export into, with the rules that go there and the
@@ -105,7 +106,7 @@ func Jobs(sources []Source, chosen map[string]string, home string, names []strin
 			return filepath.Clean(f)
 		}
 		if o.Folder != "" {
-			return filepath.Clean(outline.Expand(o.Folder, home))
+			return filepath.Clean(homepath.Expand(o.Folder, home))
 		}
 		return ""
 	}

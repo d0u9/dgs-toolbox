@@ -18,17 +18,6 @@ import (
 	"github.com/muesli/termenv"
 )
 
-func TestExportExpandsHome(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("USERPROFILE", home)
-	for input, want := range map[string]string{"~": home, "~/exports": filepath.Join(home, "exports"), "~alice/exports": "~alice/exports"} {
-		if got := expandHome(input); got != want {
-			t.Errorf("expandHome(%q) = %q, want %q", input, got, want)
-		}
-	}
-}
-
 func selectedLabel(t *testing.T, m InspectModel) string {
 	t.Helper()
 	item, ok := m.list.Selected()

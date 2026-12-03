@@ -9,6 +9,7 @@ import (
 
 	"dgs-toolbox/internal/apps/photo/importer"
 	"dgs-toolbox/internal/apps/photo/postprocess"
+	"dgs-toolbox/internal/homepath"
 	"dgs-toolbox/internal/tui/form"
 	"dgs-toolbox/internal/tui/pageactions"
 	"dgs-toolbox/internal/tui/scrolllist"
@@ -129,13 +130,13 @@ func (m importModel) pickerPath(field int) string {
 }
 func (m *importModel) acceptPickedPath(path string) bool {
 	if m.pickerFor == destinationField {
-		candidate, _ := filepath.Abs(expandHome(path))
+		candidate, _ := filepath.Abs(homepath.User(path))
 		candidateInfo, _ := os.Stat(candidate)
 		for i, root := range m.destinationRoots() {
 			if !m.addingDestination && i == m.selectedTarget {
 				continue
 			}
-			existing, _ := filepath.Abs(expandHome(root))
+			existing, _ := filepath.Abs(homepath.User(root))
 			existingInfo, _ := os.Stat(existing)
 			same := filepath.Clean(candidate) == filepath.Clean(existing)
 			if candidateInfo != nil && existingInfo != nil {
@@ -172,14 +173,14 @@ func (m importModel) scanAllTargetsCmd(generation int) tea.Cmd {
 	roots := m.destinationRoots()
 	source, state := m.paths[sourceField], m.stateFilename
 	return func() tea.Msg {
-		src := scanSource(expandHome(source))
+		src := scanSource(homepath.User(source))
 		// Read once while scanning, so Range filters at once as it is typed.
-		src.days = captureDays(expandHome(source), src.source)
+		src.days = captureDays(homepath.User(source), src.source)
 		scans := make([]scanSummary, len(roots))
 		for i, root := range roots {
 			scans[i] = src
 			scanTree("DST", root, state, &scans[i].destination, &scans[i].destinationErrors, &scans[i].destinationSkipped)
-			if _, err := os.Stat(expandHome(root)); os.IsNotExist(err) {
+			if _, err := os.Stat(homepath.User(root)); os.IsNotExist(err) {
 				scans[i].destinationMissing = true
 			}
 		}
@@ -189,9 +190,9 @@ func (m importModel) scanAllTargetsCmd(generation int) tea.Cmd {
 func (m importModel) startMultipleProcessing() (tea.Model, tea.Cmd) {
 	roots := m.destinationRoots()
 	for i := range roots {
-		roots[i] = expandHome(roots[i])
+		roots[i] = homepath.User(roots[i])
 	}
-	source := expandHome(m.paths[sourceField])
+	source := homepath.User(m.paths[sourceField])
 	if err := importer.ValidateTargets(source, roots); err != nil {
 		m.actionNotice = err.Error()
 		return m, nil
@@ -342,7 +343,7 @@ func (m *importModel) applyMultipleResult(msg multipleTransferDoneMsg) {
 			m.stateFailed = true
 			notices = append(notices, fmt.Sprintf("Destination %d state: %s", i+1, target.StateError))
 		}
-		if state, err := importer.LoadState(filepath.Join(expandHome(m.destinationRoots()[i]), m.stateFilename)); err == nil {
+		if state, err := importer.LoadState(filepath.Join(homepath.User(m.destinationRoots()[i]), m.stateFilename)); err == nil {
 			m.processing.earlierKept += importer.EarlierSourceKept(state)
 		}
 	}
@@ -374,8 +375,8 @@ func (m importModel) planNextTargetOrganization() (tea.Model, tea.Cmd) {
 		m.postprocess.running = false
 		return m, nil
 	}
-	root := expandHome(m.destinationRoots()[m.postprocessTarget])
-	files, existing := organizationFiles(expandHome(m.paths[sourceField]), root, m.targetResults[m.postprocessTarget].Files)
+	root := homepath.User(m.destinationRoots()[m.postprocessTarget])
+	files, existing := organizationFiles(homepath.User(m.paths[sourceField]), root, m.targetResults[m.postprocessTarget].Files)
 	m.postprocess.running = true
 	return m.startOrganizationTask(func(ctx context.Context, report func(postprocess.Progress)) tea.Msg {
 		plan := postprocess.NewPlanWithProgress(ctx, root, files, existing, report)
@@ -403,7 +404,7 @@ func (m *importModel) updateTargetOrganization(result postprocess.Result) {
 func (m *importModel) openMultipleResult() {
 	var items []scrolllist.Item
 	for target, result := range m.targetResults {
-		root := expandHome(m.destinationRoots()[target])
+		root := homepath.User(m.destinationRoots()[target])
 		items = append(items, scrolllist.Item{ID: fmt.Sprintf("target-%d", target), Label: fmt.Sprintf("Destination %d/%d  %s", target+1, len(m.destinationRoots()), root)})
 		for _, file := range result.Files {
 			label := fmt.Sprintf("✓  %s  ·  %s  ·  SHA-256 MATCH", relativeTo(root, file.Destination), formatBytes(file.Size))
@@ -434,26 +435,26 @@ func (m *importModel) openMultipleResult() {
 func (m *importModel) cleanupAllStates() bool {
 	for i, root := range m.destinationRoots() {
 		if i < len(m.targetIdentities) {
-			if err := verifiedcopy.CheckRoot(expandHome(root), m.targetIdentities[i]); err != nil {
+			if err := verifiedcopy.CheckRoot(homepath.User(root), m.targetIdentities[i]); err != nil {
 				m.actionNotice = err.Error()
 				return false
 			}
 		}
 		// Like the CLI, keep every state while one still records an earlier
 		// Move whose sources were not deleted: it is what finishes that Move.
-		if state, err := importer.LoadState(filepath.Join(expandHome(root), m.stateFilename)); err == nil && importer.EarlierSourceKept(state) > 0 {
+		if state, err := importer.LoadState(filepath.Join(homepath.User(root), m.stateFilename)); err == nil && importer.EarlierSourceKept(state) > 0 {
 			m.actionNotice = fmt.Sprintf("Destination %d state still records an earlier Move with sources to delete; uncheck Delete state to keep it", i+1)
 			return false
 		}
 	}
 	for i, root := range m.destinationRoots() {
 		if i < len(m.targetIdentities) {
-			if err := verifiedcopy.CheckRoot(expandHome(root), m.targetIdentities[i]); err != nil {
+			if err := verifiedcopy.CheckRoot(homepath.User(root), m.targetIdentities[i]); err != nil {
 				m.actionNotice = err.Error()
 				return false
 			}
 		}
-		path := filepath.Join(expandHome(root), m.stateFilename)
+		path := filepath.Join(homepath.User(root), m.stateFilename)
 		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 			m.actionNotice = "Could not delete " + path + ": " + err.Error()
 			return false

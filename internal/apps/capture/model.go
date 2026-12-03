@@ -187,7 +187,7 @@ func newModel() model {
 // is Archive's folder and one configuration key has one reader.
 func newModelWithReject(root, indexFile, rejectRoot string) model {
 	m := newModelWithSettings(root, indexFile)
-	m.rejectRoot = expandHome(rejectRoot)
+	m.rejectRoot = homepath.User(rejectRoot)
 	return m
 }
 
@@ -198,7 +198,7 @@ func newModelWithSettings(root, indexFile string) model {
 	if root == "" {
 		root = "."
 	}
-	root = expandHome(root)
+	root = homepath.User(root)
 	if indexFile == "" {
 		indexFile = "index.json"
 	}
@@ -1493,10 +1493,6 @@ func displayPath(path string) string {
 		return "~" + strings.TrimPrefix(cleaned, home)
 	}
 	return cleaned
-}
-
-func expandHome(path string) string {
-	return homepath.User(path)
 }
 
 func fitHeight(content string, height, width int) string {

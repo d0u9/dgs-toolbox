@@ -11,21 +11,11 @@ import (
 	"dgs-toolbox/internal/config"
 	"dgs-toolbox/internal/tui"
 
+	"dgs-toolbox/internal/homepath"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 )
-
-func TestPhotoImportExpandsHome(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("USERPROFILE", home)
-	for input, want := range map[string]string{"~": home, "~/photos": filepath.Join(home, "photos"), "~alice/photos": "~alice/photos"} {
-		if got := expandHome(input); got != want {
-			t.Errorf("expandHome(%q) = %q, want %q", input, got, want)
-		}
-	}
-}
 
 func TestPhotoAppInjectsConfiguredImportStateFilename(t *testing.T) {
 	app := New()
@@ -107,7 +97,7 @@ func TestImportDefaultPathsResolveFromLongWorkingDirectory(t *testing.T) {
 	t.Chdir(root)
 	model := newImportModel().(importModel)
 	for field, name := range map[int]string{sourceField: "src", destinationField: "dst"} {
-		got := expandHome(model.paths[field])
+		got := homepath.User(model.paths[field])
 		want := filepath.Join(root, "testdata", "photo-import", name)
 		if !filepath.IsAbs(got) || got != want {
 			t.Errorf("%s default did not resolve against the working directory", name)
@@ -201,7 +191,7 @@ func TestChooseTreeRoot(t *testing.T) {
 	if model.picking {
 		t.Fatal("Enter did not choose the tree root")
 	}
-	if got := expandHome(model.paths[destinationField]); got != root {
+	if got := homepath.User(model.paths[destinationField]); got != root {
 		t.Fatalf("destination = %q, want %q", got, root)
 	}
 }

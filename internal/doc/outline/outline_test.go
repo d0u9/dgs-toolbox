@@ -11,15 +11,6 @@ import (
 	"dgs-toolbox/internal/doc/view"
 )
 
-func TestExpandOutlineFolderHome(t *testing.T) {
-	home := t.TempDir()
-	for input, want := range map[string]string{"~": home, "~/papers": filepath.Join(home, "papers"), "~alice/papers": "~alice/papers"} {
-		if got := Expand(input, home); got != want {
-			t.Errorf("Expand(%q) = %q, want %q", input, got, want)
-		}
-	}
-}
-
 func item(id, typ string, fields map[string]string, digests ...string) tree.Item {
 	it := tree.Item{ID: id, Type: typ, Kind: tree.KindDocument, Fields: fields}
 	for _, d := range digests {

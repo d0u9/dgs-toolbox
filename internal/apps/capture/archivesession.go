@@ -16,6 +16,7 @@ import (
 	"dgs-toolbox/internal/tui/pageactions"
 	"dgs-toolbox/internal/tui/scrolllist"
 
+	"dgs-toolbox/internal/homepath"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
@@ -127,10 +128,10 @@ type archiveMove struct {
 
 func newArchiveModel(root, indexFile, archiveRoot, rejectRoot string) archiveModel {
 	if archiveRoot != "" {
-		archiveRoot = expandHome(archiveRoot)
+		archiveRoot = homepath.User(archiveRoot)
 	}
 	if rejectRoot != "" {
-		rejectRoot = expandHome(rejectRoot)
+		rejectRoot = homepath.User(rejectRoot)
 	}
 	m := archiveModel{
 		width:       80,

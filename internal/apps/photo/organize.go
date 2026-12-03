@@ -10,13 +10,14 @@ import (
 
 	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/apps/photo/postprocess"
+	"dgs-toolbox/internal/homepath"
 )
 
 // organizeFolder moves the photos inside a folder into capture-date folders.
 // It reads every capture date first and asks before moving anything into a
 // date folder that already exists, unless flags say yes or dry-run.
 func organizeFolder(in io.Reader, out io.Writer, args []string, flags dgsapp.Flags) error {
-	root, err := filepath.Abs(expandHome(args[0]))
+	root, err := filepath.Abs(homepath.User(args[0]))
 	if err != nil {
 		return err
 	}
@@ -29,7 +30,7 @@ func organizeFolder(in io.Reader, out io.Writer, args []string, flags dgsapp.Fla
 	}
 	dest := root
 	if flags.String("dest") != "" {
-		if dest, err = filepath.Abs(expandHome(flags.String("dest"))); err != nil {
+		if dest, err = filepath.Abs(homepath.User(flags.String("dest"))); err != nil {
 			return err
 		}
 	}

@@ -11,6 +11,7 @@ import (
 	"dgs-toolbox/internal/doc/snapshot"
 	"dgs-toolbox/internal/doc/tree"
 	"dgs-toolbox/internal/doc/view"
+	"dgs-toolbox/internal/homepath"
 )
 
 type outlineJSON struct {
@@ -79,7 +80,7 @@ func (s server) outlineList(w http.ResponseWriter, _ *http.Request) {
 	for _, o := range entries {
 		j := outlineJSON{Outline: o}
 		if o.Folder != "" {
-			j.Default = outline.Expand(o.Folder, home())
+			j.Default = homepath.Expand(o.Folder, home())
 		}
 		out.Outlines = append(out.Outlines, j)
 	}
