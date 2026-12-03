@@ -15,22 +15,3 @@ func LoadFor(path, part string) (Config, error) {
 	}
 	return global, global.PartErr(part)
 }
-
-// ConfigFlag supplies a workspace flag's name and configuration setter.
-type ConfigFlag interface {
-	ConfigOverride() (name string, apply func(*Config, string) error)
-}
-
-// ApplyFlags applies the overrides that were supplied, in declaration order.
-func ApplyFlags[F ConfigFlag](global *Config, flags []F, given func(string) (string, bool)) error {
-	for _, flag := range flags {
-		name, apply := flag.ConfigOverride()
-		value, supplied := given(name)
-		if supplied {
-			if err := apply(global, value); err != nil {
-				return fmt.Errorf("--%s: %w", name, err)
-			}
-		}
-	}
-	return nil
-}

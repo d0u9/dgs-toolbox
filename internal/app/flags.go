@@ -54,11 +54,6 @@ type Flag struct {
 	Complete func(prefix string, global config.Config) ([]string, error)
 }
 
-// ConfigOverride is the name and setter config.ApplyFlags reads.
-func (f Flag) ConfigOverride() (string, func(*config.Config, string) error) {
-	return f.Name, f.Apply
-}
-
 // DefaultValue is the value the flag takes when it is not given: Default, or
 // its kind's zero value.
 func (f Flag) DefaultValue() any {
@@ -81,6 +76,7 @@ func (f Flag) checkedValue(value any) any {
 // Flags holds typed values and tracks which ones the caller supplied.
 type Flags struct {
 	declared map[string]Flag
+	order    []string
 	given    map[string]any
 }
 
@@ -97,6 +93,7 @@ func NewFlags(options []Flag, given map[string]any) Flags {
 		}
 		option.Default = option.DefaultValue()
 		flags.declared[option.Name] = option
+		flags.order = append(flags.order, option.Name)
 	}
 	for name, value := range given {
 		flags.given[name] = flags.flag(name).checkedValue(value)
@@ -136,13 +133,21 @@ func (f Flags) Given(name string) bool {
 	return given
 }
 
-// GivenString is a string flag's value and whether it was given.
-func (f Flags) GivenString(name string) (string, bool) {
-	return f.String(name), f.Given(name)
+// Apply sets the configuration from each given flag that declares Apply, in
+// declaration order: a workspace's flags override what the files say.
+func (f Flags) Apply(global *config.Config) error {
+	for _, name := range f.order {
+		option := f.declared[name]
+		value, given := f.given[name]
+		if !given || option.Apply == nil {
+			continue
+		}
+		if err := option.Apply(global, value.(string)); err != nil {
+			return fmt.Errorf("--%s: %w", name, err)
+		}
+	}
+	return nil
 }
-
-// AnyGiven reports whether any flag was given.
-func (f Flags) AnyGiven() bool { return len(f.given) > 0 }
 
 // Declared reports whether the command declares the flag.
 func (f Flags) Declared(name string) bool {

@@ -114,12 +114,12 @@ func TestCommandRoutes(t *testing.T) {
 			if err := command.Execute(); err != nil {
 				t.Fatalf("Execute() error = %v", err)
 			}
-			if got.Flags.AnyGiven() != (len(test.flags) > 0) {
-				t.Fatalf("unexpected given workspace flags: %#v", got.Flags)
-			}
-			for name, want := range test.flags {
-				if value, given := got.Flags.GivenString(name); !given || value != want {
-					t.Errorf("flag %s = %q, given = %t; want %q", name, value, given, want)
+			// Every workspace flag name the apps declare.
+			for _, name := range []string{"dir", "host", "port", "root", "secrets", "services"} {
+				given := got.Flags.Declared(name) && got.Flags.Given(name)
+				want, wanted := test.flags[name]
+				if given != wanted || given && got.Flags.String(name) != want {
+					t.Errorf("flag %s given = %t; want %q given = %t", name, given, want, wanted)
 				}
 			}
 			got.Flags = dgsapp.Flags{}

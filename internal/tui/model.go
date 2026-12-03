@@ -96,12 +96,9 @@ func NewModelWithGlobalConfig(apps []dgsapp.App, launch dgsapp.Launch, global dg
 		return m
 	}
 	m.selected = commandIndex
-	flags := apps[appIndex].Commands[commandIndex].Flags
-	if launch.Flags.AnyGiven() {
-		if err := dgsconfig.ApplyFlags(&m.globalConfig, flags, launch.Flags.GivenString); err != nil {
-			m.launchErr = err.Error()
-			return m
-		}
+	if err := launch.Flags.Apply(&m.globalConfig); err != nil {
+		m.launchErr = err.Error()
+		return m
 	}
 	return m.activate(choice{appIndex: appIndex, commandIndex: commandIndex})
 }

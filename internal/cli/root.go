@@ -151,8 +151,7 @@ func loadWithFlags(command *cobra.Command, path, part string, flags registeredFl
 	if err != nil {
 		return global, err
 	}
-	err = config.ApplyFlags(&global, flags.options, flags.given(command).GivenString)
-	return global, err
+	return global, flags.given(command).Apply(&global)
 }
 
 const rootHelp = `A workflow toolbox with terminal workspaces, local web pages and CLI actions.
