@@ -57,7 +57,7 @@ func TestSaveDraftReleasesHistoryOnlyOnSuccess(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			request := httptest.NewRequest(http.MethodPost, "/api/save-as", bytes.NewReader(body))
+			request := localRequest(http.MethodPost, "/api/save-as", bytes.NewReader(body))
 			request.Header.Set("Content-Type", "application/json")
 			response := httptest.NewRecorder()
 			Handler(Settings{}).ServeHTTP(response, request)

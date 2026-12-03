@@ -15,7 +15,7 @@ func TestGPXCompactStyles(t *testing.T) {
 		{"/app.css", "font-size: 10.8px"}, {"/ui/controls.css", ""}, {"/vendor/maplibre-gl.css", ""},
 	} {
 		rr := httptest.NewRecorder()
-		h.ServeHTTP(rr, httptest.NewRequest("GET", item.path, nil))
+		h.ServeHTTP(rr, localRequest("GET", item.path, nil))
 		if rr.Code != 200 || !strings.HasPrefix(rr.Header().Get("Content-Type"), "text/css") {
 			t.Fatalf("%s: %d", item.path, rr.Code)
 		}
@@ -23,13 +23,13 @@ func TestGPXCompactStyles(t *testing.T) {
 			t.Fatal(item.path, "not compact")
 		}
 		head := httptest.NewRecorder()
-		h.ServeHTTP(head, httptest.NewRequest("HEAD", item.path, nil))
+		h.ServeHTTP(head, localRequest("HEAD", item.path, nil))
 		if head.Code != 200 || head.Body.Len() != 0 {
 			t.Fatal("HEAD", head.Code)
 		}
 	}
 	rr := httptest.NewRecorder()
-	h.ServeHTTP(rr, httptest.NewRequest("GET", "/ui/tokens.css", nil))
+	h.ServeHTTP(rr, localRequest("GET", "/ui/tokens.css", nil))
 	original, err := io.ReadAll(mustOpenStyles(t, "tokens.css"))
 	if err != nil {
 		t.Fatal(err)
@@ -38,12 +38,12 @@ func TestGPXCompactStyles(t *testing.T) {
 		t.Fatal("shared tokens not scaled")
 	}
 	normal := httptest.NewRecorder()
-	webui.Handler().ServeHTTP(normal, httptest.NewRequest(http.MethodGet, "/ui/tokens.css", nil))
+	webui.Handler().ServeHTTP(normal, localRequest(http.MethodGet, "/ui/tokens.css", nil))
 	if normal.Body.String() != string(original) {
 		t.Fatal("other apps changed")
 	}
 	missing := httptest.NewRecorder()
-	h.ServeHTTP(missing, httptest.NewRequest("GET", "/missing.css", nil))
+	h.ServeHTTP(missing, localRequest("GET", "/missing.css", nil))
 	if missing.Code != 404 {
 		t.Fatal(missing.Code)
 	}

@@ -239,7 +239,7 @@ func Handler(settings Settings) http.Handler {
 	}
 	mux.Handle("GET /{$}", http.RedirectHandler("/browse/", http.StatusFound))
 	mux.Handle("GET /", serve)
-	return http.NewCrossOriginProtection().Handler(mux)
+	return webui.Guard(mux, false)
 }
 
 // api is one tree's API.

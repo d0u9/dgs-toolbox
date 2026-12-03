@@ -181,7 +181,7 @@ func TestDraftNamesKeepDotsAndRejectInvalidNames(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		req := httptest.NewRequest(http.MethodPost, "/api/draft", bytes.NewReader(body))
+		req := localRequest(http.MethodPost, "/api/draft", bytes.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, req)
@@ -204,7 +204,7 @@ func TestDraftNamesKeepDotsAndRejectInvalidNames(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		req := httptest.NewRequest(http.MethodPost, "/api/draft", bytes.NewReader(body))
+		req := localRequest(http.MethodPost, "/api/draft", bytes.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, req)

@@ -140,7 +140,7 @@ func Handler(load Load) http.Handler {
 	})
 	webui.Mount(mux)
 	mux.Handle("GET /", http.FileServerFS(static))
-	return mux
+	return webui.Guard(mux, false)
 }
 
 // Server is one running page. Start returns the same server for the same

@@ -23,7 +23,7 @@ func integrityRequest(t *testing.T, method, endpoint string, body any) *httptest
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := httptest.NewRequest(method, endpoint, bytes.NewReader(data))
+	request := localRequest(method, endpoint, bytes.NewReader(data))
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
 	Handler(Settings{}).ServeHTTP(response, request)

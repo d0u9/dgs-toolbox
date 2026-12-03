@@ -61,7 +61,7 @@ func setup(t *testing.T, init bool) (root, scans string) {
 
 func do(h http.Handler, method, target, body string) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(method, target, strings.NewReader(body)))
+	h.ServeHTTP(rec, localRequest(method, target, strings.NewReader(body)))
 	return rec
 }
 

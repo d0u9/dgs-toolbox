@@ -142,7 +142,9 @@ func TestChangesOnlyFromThePage(t *testing.T) {
 		contentType, origin string
 		want                int
 	}{
-		{"text/plain", "", http.StatusUnsupportedMediaType},
+		// A browser sends Origin with a cross-site post of any body, so the
+		// body's type no longer decides; a client that is not a browser may post.
+		{"text/plain", "https://elsewhere.example", http.StatusForbidden},
 		{"application/json", "https://elsewhere.example", http.StatusForbidden},
 		{"application/json", server.URL, http.StatusOK},
 		{"application/json; charset=utf-8", "", http.StatusOK},
@@ -204,7 +206,7 @@ func TestRevealOnlyForThisMachine(t *testing.T) {
 	}})
 	path := filepath.Join(testdataDir(t), "planned-no-time.gpx")
 	post := func(remote, body string) int {
-		request := httptest.NewRequest(http.MethodPost, "/api/reveal", strings.NewReader(body))
+		request := localRequest(http.MethodPost, "/api/reveal", strings.NewReader(body))
 		request.RemoteAddr = remote
 		request.Header.Set("Content-Type", "application/json")
 		recorder := httptest.NewRecorder()

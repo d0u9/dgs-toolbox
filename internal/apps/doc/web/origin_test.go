@@ -18,7 +18,7 @@ func TestCrossOriginMutationsAreRefused(t *testing.T) {
 				source := filepath.Join(root, "original.txt")
 				must(t, os.WriteFile(source, []byte("original"), 0600))
 				body, _ := json.Marshal(map[string]any{"parent": root, "path": source, "name": "unexpected", "layout": "in-place", "outlines": 1})
-				r := httptest.NewRequest("POST", "http://127.0.0.1:8767"+endpoint, strings.NewReader(string(body)))
+				r := localRequest("POST", "http://127.0.0.1:8767"+endpoint, strings.NewReader(string(body)))
 				r.Header.Set("Origin", "https://untrusted.example")
 				r.Header.Set("Content-Type", contentType)
 				w := httptest.NewRecorder()
@@ -39,7 +39,7 @@ func TestCrossOriginMutationsAreRefused(t *testing.T) {
 func TestSameOriginFolderCreationWorks(t *testing.T) {
 	root := t.TempDir()
 	body, _ := json.Marshal(map[string]string{"parent": root, "name": "new-folder"})
-	r := httptest.NewRequest("POST", "http://127.0.0.1:8767/ui/files/folder", strings.NewReader(string(body)))
+	r := localRequest("POST", "http://127.0.0.1:8767/ui/files/folder", strings.NewReader(string(body)))
 	r.Header.Set("Origin", "http://127.0.0.1:8767")
 	r.Header.Set("Sec-Fetch-Site", "same-origin")
 	r.Header.Set("Content-Type", "application/json")

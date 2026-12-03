@@ -1237,7 +1237,8 @@ find.
 
 The server has no authentication. Listening on `0.0.0.0` exposes the page to
 everyone on the network — including folder names and GPX files anywhere the
-account running `dgs` can read.
+account running `dgs` can read — but only to read: a request that changes
+something is refused unless it comes from this machine.
 
 ## Segment addition regression checks
 

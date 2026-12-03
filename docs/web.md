@@ -382,8 +382,16 @@ files, and `places`, the list down the dialog's side. A page that saves mounts
 them with `Writable`, which adds the three a save needs: `taken`, whether a
 name is already there and what of; `folder`, one new folder; and `rename`. A
 page that only opens leaves `Writable` off, and then nothing the dialog can
-reach changes anything on disk. The computation behind all of them is
+reach changes anything on disk. `folder` and `rename` change only what is
+inside the page's root, links followed; the dialog still browses and
+previews the whole disk. The computation behind all of them is
 `internal/filebrowse`, so a TUI file view lists a folder with the same code.
+
+Every page's handler is wrapped in `webui.Guard`. It answers only a Host that
+is an address or `localhost`, so a site that makes its own name resolve to
+this machine (DNS rebinding) reaches nothing; it refuses a cross-site change
+with `http.CrossOriginProtection`; and a page served to the network takes
+changes only from this machine.
 
 Every page loads `/ui/ime.js` first. While an input method composes a word
 — pinyin, kana, a dead key — it keeps every input and key event from the

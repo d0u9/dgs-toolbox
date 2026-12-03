@@ -30,7 +30,7 @@ func TestHandler_ServesTheGraphAndThePage(t *testing.T) {
 	h := Handler(func() (Graph, error) { return testGraph(), nil })
 
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/graph", nil))
+	h.ServeHTTP(rec, localRequest(http.MethodGet, "/api/graph", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}
@@ -44,7 +44,7 @@ func TestHandler_ServesTheGraphAndThePage(t *testing.T) {
 
 	for _, path := range []string{"/", "/app.js", "/app.css", "/vendor/d3.min.js", "/vendor/elk.bundled.js"} {
 		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		h.ServeHTTP(rec, localRequest(http.MethodGet, path, nil))
 		if rec.Code != http.StatusOK {
 			t.Fatalf("GET %s = %d, want the embedded bundle to hold it", path, rec.Code)
 		}
@@ -61,7 +61,7 @@ func TestHandler_LoadIsCalledPerRequest(t *testing.T) {
 		return testGraph(), nil
 	})
 	for i := 0; i < 3; i++ {
-		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/graph", nil))
+		h.ServeHTTP(httptest.NewRecorder(), localRequest(http.MethodGet, "/api/graph", nil))
 	}
 	if calls != 3 {
 		t.Fatalf("load called %d times, want one per request", calls)
@@ -75,7 +75,7 @@ func TestHandler_LoadFailureIsJSON(t *testing.T) {
 	h := Handler(func() (Graph, error) { return Graph{}, errors.New("nodes/bad.yaml: not YAML") })
 
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/graph", nil))
+	h.ServeHTTP(rec, localRequest(http.MethodGet, "/api/graph", nil))
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want 500", rec.Code)
 	}

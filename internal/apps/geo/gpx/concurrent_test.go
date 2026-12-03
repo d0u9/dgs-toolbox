@@ -28,7 +28,7 @@ func TestConcurrentEditsAndSavesKeepEveryWaypoint(t *testing.T) {
 			t.Error(err)
 			return
 		}
-		req := httptest.NewRequest(method, endpoint, bytes.NewReader(data))
+		req := localRequest(method, endpoint, bytes.NewReader(data))
 		req.Header.Set("Content-Type", "application/json")
 		response := httptest.NewRecorder()
 		<-start

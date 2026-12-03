@@ -2,12 +2,9 @@ package gpx
 
 import (
 	"embed"
-	"errors"
 	"io/fs"
-	"mime"
 	"net"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -99,7 +96,9 @@ func Handler(settings Settings) http.Handler {
 	webui.Mount(mux)
 	webfile.Mount(mux, webfile.Options{Root: settings.Root, Writable: true})
 	mux.Handle("GET /", http.FileServerFS(static))
-	return sameOrigin(consistentEdits(compactStyles(mux, static)))
+	// A page served to the network shows tracks there; only this machine
+	// edits them.
+	return webui.Guard(consistentEdits(compactStyles(mux, static)), true)
 }
 
 // The process's drafts and pending edits are shared by every page. Each
@@ -120,30 +119,6 @@ func consistentEdits(next http.Handler) http.Handler {
 		} else {
 			editMu.Lock()
 			defer editMu.Unlock()
-		}
-		next.ServeHTTP(w, r)
-	})
-}
-
-// sameOrigin refuses a request that changes something unless the page itself
-// sent it. Another site open in the same browser can post to this server — it
-// listens on a known local port — but only a text/plain or form body, and with
-// its own Origin: requiring JSON forces a preflight the server never grants.
-func sameOrigin(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet && r.Method != http.MethodHead {
-			mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
-			// A photo is sent as image/webp, which forces the same preflight.
-			if mediaType != "application/json" && (mediaType != "image/webp" || r.URL.Path != "/api/photo") {
-				writeError(w, http.StatusUnsupportedMediaType, errors.New("send JSON"))
-				return
-			}
-			if origin := r.Header.Get("Origin"); origin != "" {
-				if u, err := url.Parse(origin); err != nil || u.Host != r.Host {
-					writeError(w, http.StatusForbidden, errors.New("requests from another site are refused"))
-					return
-				}
-			}
 		}
 		next.ServeHTTP(w, r)
 	})

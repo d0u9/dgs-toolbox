@@ -42,8 +42,8 @@ type Options struct {
 //	GET  /ui/files/places
 //	GET  /ui/files/preview?path=
 //	GET  /ui/files/taken?path=&name=      (Writable)
-//	POST /ui/files/folder  {parent,name}  (Writable)
-//	POST /ui/files/rename  {path,name}    (Writable)
+//	POST /ui/files/folder  {parent,name}  (Writable, inside Root)
+//	POST /ui/files/rename  {path,name}    (Writable, inside Root)
 //
 // Repeating ext narrows the listing to those suffixes; leaving it off lists
 // every file, as the dialog's "All files" filter does.
@@ -157,6 +157,10 @@ func Mount(mux *http.ServeMux, options Options) {
 		if body.Parent == "" {
 			body.Parent = options.Root
 		}
+		if !inRoot(options.Root, body.Parent) {
+			writeError(w, http.StatusForbidden, errOutsideRoot)
+			return
+		}
 		path, err := filebrowse.CreateFolder(body.Parent, body.Name)
 		if err != nil {
 			writeError(w, statusFor(err), err)
@@ -169,6 +173,10 @@ func Mount(mux *http.ServeMux, options Options) {
 		if !readJSON(w, r, &body) {
 			return
 		}
+		if !inRoot(options.Root, body.Path) {
+			writeError(w, http.StatusForbidden, errOutsideRoot)
+			return
+		}
 		path, err := filebrowse.Rename(body.Path, body.Name)
 		if err != nil {
 			writeError(w, statusFor(err), err)
@@ -176,6 +184,28 @@ func Mount(mux *http.ServeMux, options Options) {
 		}
 		writeJSON(w, map[string]any{"path": path})
 	})
+}
+
+var errOutsideRoot = errors.New("changes are made only inside this page's folder")
+
+// inRoot reports whether path, links followed, is root or inside it. The
+// dialog browses the whole disk, but changes only what its page works on.
+func inRoot(root, path string) bool {
+	resolve := func(p string) (string, bool) {
+		abs, err := filepath.Abs(p)
+		if err != nil {
+			return "", false
+		}
+		real, err := filepath.EvalSymlinks(abs)
+		return real, err == nil
+	}
+	r, okRoot := resolve(root)
+	p, okPath := resolve(path)
+	if !okRoot || !okPath {
+		return false
+	}
+	rel, err := filepath.Rel(r, p)
+	return err == nil && filepath.IsLocal(rel)
 }
 
 // readJSON decodes a request body, and says whether the handler may go on.
