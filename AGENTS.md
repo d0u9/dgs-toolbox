@@ -124,5 +124,4 @@ embedded asset or special case for a named program.**
   [tui-imports.txt](internal/architecture/tui-imports.txt) and
   [long-functions.txt](internal/architecture/long-functions.txt).
   Remove entries as their violations are fixed.
-- Action registration is over the function-length limit.
 - Atomic file replacement and creation have multiple owners.
