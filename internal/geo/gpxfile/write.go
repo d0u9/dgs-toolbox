@@ -15,6 +15,7 @@ import (
 
 	"dgs-toolbox/internal/atomicfile"
 	"dgs-toolbox/internal/geo"
+	"dgs-toolbox/internal/verifiedcopy"
 )
 
 // ErrExists is returned by Create when the file is already there.
@@ -122,19 +123,17 @@ func CreateNamed(path string, named File, waypoints []Waypoint, routes []Route, 
 		return err
 	}
 	b.WriteString("</gpx>\n")
-	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
-	if errors.Is(err, os.ErrExist) {
+	if _, err := os.Lstat(path); err == nil {
 		return fmt.Errorf("%s: %w", path, ErrExists)
 	}
-	if err != nil {
+	options := atomicfile.Options{Pattern: "." + filepath.Base(path) + ".*.tmp", Mode: 0o644, ModeAt: atomicfile.AtCreate}
+	return atomicfile.WithStaged(filepath.Dir(path), b.Bytes(), options, func(staged string) error {
+		err := verifiedcopy.Publish(staged, path, verifiedcopy.RequireExclusive)
+		if errors.Is(err, os.ErrExist) {
+			return fmt.Errorf("%s: %w", path, ErrExists)
+		}
 		return err
-	}
-	if _, err := file.Write(b.Bytes()); err != nil {
-		file.Close()
-		os.Remove(path)
-		return err
-	}
-	return file.Close()
+	})
 }
 
 func writeWaypoint(b *bytes.Buffer, wpt Waypoint) {

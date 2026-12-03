@@ -5,12 +5,19 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
 
 	"dgs-toolbox/internal/atomicfile"
 )
+
+type PublishPolicy uint8
+
+// RequireExclusive limits publication to native exclusive rename or hard link,
+// even inside a root that opted into check-then-rename.
+const RequireExclusive PublishPolicy = 1
 
 // Publish gives the verified temporary file its final name without ever
 // replacing a file already there.
@@ -22,11 +29,11 @@ import (
 // supports neither (an SMB mount on macOS) is refused, unless the user opted
 // that root in with AllowCheckRename: check-then-rename can overwrite a file
 // another program writes to the same name in between.
-func Publish(temporary, final string) error {
-	return publish(temporary, final, atomicfile.RenameExclusive, atomicfile.LinkExclusive)
+func Publish(temporary, final string, policy ...PublishPolicy) error {
+	return publish(temporary, final, atomicfile.RenameExclusive, atomicfile.LinkExclusive, policy...)
 }
 
-func publish(temporary, final string, rename, link func(string, string) error) error {
+func publish(temporary, final string, rename, link func(string, string) error, policy ...PublishPolicy) error {
 	err := rename(temporary, final)
 	if err == nil || errors.Is(err, os.ErrExist) || !unsupported(err) {
 		return err
@@ -39,7 +46,7 @@ func publish(temporary, final string, rename, link func(string, string) error) e
 	} else if errors.Is(err, os.ErrExist) || !unsupported(err) {
 		return err
 	}
-	if !checkRenameAllowed(final) {
+	if slices.Contains(policy, RequireExclusive) || !checkRenameAllowed(final) {
 		return fmt.Errorf("safe publication is unsupported: %w", ErrNoExclusiveRename)
 	}
 	if _, err := os.Lstat(final); err == nil {

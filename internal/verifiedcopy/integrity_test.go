@@ -36,6 +36,29 @@ func TestPublishRefusesUnsafeFallback(t *testing.T) {
 	}
 }
 
+func TestRequireExclusiveRefusesOptedInCheckRenameFallback(t *testing.T) {
+	dir := t.TempDir()
+	release, err := AllowCheckRename(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(release)
+	staged, final := filepath.Join(dir, "partial"), filepath.Join(dir, "trip.gpx")
+	if err := os.WriteFile(staged, []byte("synthetic GPX"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	unsupported := func(string, string) error { return syscall.ENOTSUP }
+	if err := publish(staged, final, unsupported, unsupported, RequireExclusive); !errors.Is(err, ErrNoExclusiveRename) {
+		t.Fatalf("strict publication = %v, want ErrNoExclusiveRename", err)
+	}
+	if _, err := os.Lstat(final); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("strict publication exposed final name: %v", err)
+	}
+	if err := publish(staged, final, unsupported, unsupported); err != nil {
+		t.Fatalf("existing opted-in publication policy changed: %v", err)
+	}
+}
+
 func TestNestedDirectorySyncFailurePreventsPublicationAndRetries(t *testing.T) {
 	root := t.TempDir()
 	source, library := filepath.Join(root, "source.JPG"), filepath.Join(root, "library")

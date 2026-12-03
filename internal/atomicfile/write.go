@@ -2,10 +2,13 @@
 package atomicfile
 
 import (
+	"crypto/rand"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 )
 
@@ -17,6 +20,8 @@ const (
 	BeforeWrite ModeTiming = iota + 1
 	AfterWrite
 	AfterClose
+	// AtCreate applies the process umask to the requested mode.
+	AtCreate
 )
 
 type Options struct {
@@ -26,10 +31,39 @@ type Options struct {
 	SyncFile bool
 }
 
+type stagedFile interface {
+	io.WriteCloser
+	Name() string
+	Chmod(fs.FileMode) error
+	Sync() error
+}
+
+// openStageFile also lets tests inject errors on the staged write or close.
+var openStageFile = createTemporary
+
+func createTemporary(dir string, options Options) (stagedFile, error) {
+	if options.ModeAt != AtCreate {
+		return os.CreateTemp(dir, options.Pattern)
+	}
+	if dir == "" {
+		dir = os.TempDir()
+	}
+	pattern := options.Pattern
+	if pattern != "" && filepath.Base(pattern) != pattern {
+		return nil, &os.PathError{Op: "createtemp", Path: pattern, Err: os.ErrInvalid}
+	}
+	random := rand.Text()
+	name := pattern + random
+	if star := strings.LastIndexByte(pattern, '*'); star >= 0 {
+		name = pattern[:star] + random + pattern[star+1:]
+	}
+	return os.OpenFile(filepath.Join(dir, name), os.O_WRONLY|os.O_CREATE|os.O_EXCL, options.Mode)
+}
+
 // Stage writes and closes a new temporary file. On success the caller owns
 // its name. On failure the temporary name is removed if it was created.
 func Stage(dir string, data []byte, options Options) (string, error) {
-	file, err := os.CreateTemp(dir, options.Pattern)
+	file, err := openStageFile(dir, options)
 	if err != nil {
 		return "", err
 	}
@@ -47,7 +81,7 @@ func Stage(dir string, data []byte, options Options) (string, error) {
 	return name, nil
 }
 
-func write(file *os.File, data []byte, options Options) error {
+func write(file stagedFile, data []byte, options Options) error {
 	var err error
 	if options.ModeAt == BeforeWrite {
 		err = file.Chmod(options.Mode)
