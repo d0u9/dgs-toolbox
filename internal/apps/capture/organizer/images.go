@@ -217,8 +217,11 @@ var imageDay = regexp.MustCompile(`^file-(\d{8})`)
 // is the image folder template's, for the day the name carries, or for the
 // first of the year for a name with none: a template naming only the note, as
 // the default does, puts every picture of a note in one folder either way.
-// Only pictures still beside the source note are moved. A destination
-// collision leaves both pictures in place and returns an error.
+// Only pictures still beside the source note are moved. One already at its
+// destination is kept, and the source copy left, rather than overwritten; the
+// entries embed by filename, so a picture in either place still shows. The
+// move refuses an existing destination through the filesystem itself, so a
+// file appearing there in between is never replaced.
 func moveImages(ctx Context, year timeline.Year, from, to string) error {
 	for _, name := range timeline.Pictures(year.Text) {
 		day, err := time.Parse("2006", year.Year)
@@ -249,7 +252,8 @@ func moveImages(ctx Context, year timeline.Year, from, to string) error {
 		if err := os.MkdirAll(filepath.Dir(destinationPath), 0o755); err != nil {
 			return fmt.Errorf("create %s: %w", destination, err)
 		}
-		if err := verifiedcopy.RenameExclusive(sourcePath, destinationPath); err != nil {
+		err = verifiedcopy.Publish(sourcePath, destinationPath, verifiedcopy.RequireExclusive)
+		if err != nil && !errors.Is(err, os.ErrExist) {
 			return fmt.Errorf("move %s to %s: %w", name, destination, err)
 		}
 	}

@@ -2,7 +2,6 @@ package organizer
 
 import (
 	"bytes"
-	"errors"
 	"image"
 	"image/jpeg"
 	"image/png"
@@ -266,8 +265,8 @@ func TestMoveImagesRefusesExistingDestination(t *testing.T) {
 		}
 	}
 	year := timeline.Year{Year: "2025", Text: "- ![[picture.jpg]]"}
-	if err := moveImages(ctx, year, "running.md", "archive/2025.md"); !errors.Is(err, os.ErrExist) {
-		t.Errorf("move error = %v, want destination collision", err)
+	if err := moveImages(ctx, year, "running.md", "archive/2025.md"); err != nil {
+		t.Errorf("move error = %v, want the existing destination kept", err)
 	}
 	for name, want := range pictures {
 		if got, err := os.ReadFile(name); err != nil || string(got) != want {
