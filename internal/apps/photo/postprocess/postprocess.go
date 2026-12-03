@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"dgs-toolbox/internal/apps/photo/photofile"
 	"dgs-toolbox/internal/apps/photo/skipdirs"
 	"dgs-toolbox/internal/verifiedcopy"
 
@@ -575,12 +576,12 @@ func captureDateReader(input io.Reader) (time.Time, error) {
 }
 
 func isJPEG(path string) bool {
-	extension := strings.ToUpper(strings.TrimPrefix(filepath.Ext(path), "."))
+	extension := photofile.ExtensionKey(filepath.Ext(path))
 	return extension == "JPG" || extension == "JPEG"
 }
 
 func isRAW(path string) bool {
-	_, ok := rawExtensions[strings.ToUpper(strings.TrimPrefix(filepath.Ext(path), "."))]
+	_, ok := rawExtensions[photofile.ExtensionKey(filepath.Ext(path))]
 	return ok
 }
 

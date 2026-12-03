@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"dgs-toolbox/internal/apps/photo/importer"
+	"dgs-toolbox/internal/apps/photo/photofile"
 	"dgs-toolbox/internal/apps/photo/postprocess"
 	"dgs-toolbox/internal/config"
 	"dgs-toolbox/internal/tui"
@@ -92,7 +93,7 @@ func importDirectoriesContext(ctx context.Context, out io.Writer, args []string,
 	selected := make(map[string]bool)
 	var order []string
 	for _, extension := range extensions {
-		extension = strings.ToUpper(strings.TrimPrefix(strings.TrimSpace(extension), "."))
+		extension = photofile.ExtensionKey(strings.TrimSpace(extension))
 		if extension == "" || strings.ContainsAny(extension, "/\\") {
 			return errors.New("ext must name a file extension")
 		}
@@ -118,7 +119,7 @@ func importDirectoriesContext(ctx context.Context, out io.Writer, args []string,
 	var files []scannedFile
 	matched := make(map[string]bool)
 	for _, file := range scan.source {
-		extension := strings.ToUpper(strings.TrimPrefix(filepath.Ext(file.path), "."))
+		extension := photofile.ExtensionKey(filepath.Ext(file.path))
 		if len(selected) == 0 || selected[extension] {
 			files = append(files, file)
 			matched[extension] = true

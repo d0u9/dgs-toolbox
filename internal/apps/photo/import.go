@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"dgs-toolbox/internal/apps/photo/importer"
+	"dgs-toolbox/internal/apps/photo/photofile"
 	"dgs-toolbox/internal/apps/photo/postprocess"
 	"dgs-toolbox/internal/apps/photo/skipdirs"
 	"dgs-toolbox/internal/config"
@@ -1376,7 +1377,7 @@ func (m importModel) filteredSource() []scannedFile {
 }
 
 func fileExtension(path string) string {
-	extension := strings.TrimPrefix(strings.ToUpper(filepath.Ext(path)), ".")
+	extension := photofile.ExtensionKey(filepath.Ext(path))
 	if extension == "" {
 		return "NO EXTENSION"
 	}
