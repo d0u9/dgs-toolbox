@@ -538,3 +538,28 @@ func TestPhotoImportProfileAloneListsProfiles(t *testing.T) {
 		t.Fatalf("--profile=nope = %v", err)
 	}
 }
+
+// Completing an action flag reads the configuration as the action would,
+// with the workspace flags given on the same command line applied.
+func TestActionFlagCompletionAppliesWorkspaceFlags(t *testing.T) {
+	t.Setenv(config.EnvPath, t.TempDir())
+	app := dgsapp.App{ID: "example", NoConfigPart: true,
+		Commands: []dgsapp.Command{{ID: "run", Flags: []dgsapp.Flag{{Name: "root", Apply: func(global *config.Config, root string) error {
+			global.Conf.Root = root
+			return nil
+		}}}}},
+		Actions: []dgsapp.Action{{ID: "run", MaxArgs: 1, Flags: []dgsapp.Flag{{Name: "dest",
+			Complete: func(_ string, global config.Config) ([]string, error) { return []string{global.Conf.Root}, nil }}},
+			Run: func(io.Reader, io.Writer, []string, dgsapp.Flags) error { return nil }}},
+	}
+	command := NewRootCommand([]dgsapp.App{app}, func(dgsapp.Launch) error { return nil })
+	var out bytes.Buffer
+	command.SetOut(&out)
+	command.SetArgs([]string{"__complete", "example", "run", "--root", "example-root", "--dest", ""})
+	if err := command.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "example-root\n") {
+		t.Fatalf("completion = %q, want the given root", out.String())
+	}
+}

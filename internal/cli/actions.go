@@ -5,7 +5,6 @@ import (
 	"slices"
 
 	dgsapp "dgs-toolbox/internal/app"
-	"dgs-toolbox/internal/config"
 
 	"github.com/spf13/cobra"
 )
@@ -46,7 +45,7 @@ func newActionCommand(action dgsapp.Action, part string, configPath *string, wor
 		}
 		return action.RunWithConfig(cmd.InOrStdin(), cmd.OutOrStdout(), args, flags, global)
 	}
-	addActionFlagCompletions(sub, action.Flags, configPath, part)
+	addActionFlagCompletions(sub, action.Flags, configPath, part, workspace)
 	return sub
 }
 
@@ -65,13 +64,15 @@ func actionCompletionArgs(action dgsapp.Action) func(*cobra.Command, []string, s
 	}
 }
 
-func addActionFlagCompletions(command *cobra.Command, flags []dgsapp.Flag, configPath *string, part string) {
+// addActionFlagCompletions completes an action's flag values from the
+// configuration as the action would read it, workspace flags applied.
+func addActionFlagCompletions(command *cobra.Command, flags []dgsapp.Flag, configPath *string, part string, workspace registeredFlags) {
 	for _, flag := range flags {
 		if flag.Complete == nil {
 			continue
 		}
-		err := command.RegisterFlagCompletionFunc(flag.Name, func(_ *cobra.Command, _ []string, prefix string) ([]string, cobra.ShellCompDirective) {
-			global, err := config.LoadFor(*configPath, part)
+		err := command.RegisterFlagCompletionFunc(flag.Name, func(cmd *cobra.Command, _ []string, prefix string) ([]string, cobra.ShellCompDirective) {
+			global, err := loadWithFlags(cmd, *configPath, part, workspace)
 			if err != nil {
 				return nil, cobra.ShellCompDirectiveError | cobra.ShellCompDirectiveNoFileComp
 			}
