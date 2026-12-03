@@ -37,6 +37,25 @@ func TestSaveAndLoad(t *testing.T) {
 	}
 }
 
+func TestSaveReplacesSidecarWithPrivatePermissions(t *testing.T) {
+	source := filepath.Join(t.TempDir(), "walk.gpx")
+	file, _, _ := Load(source)
+	file.Clean.Spikes.Enabled = true
+	if err := Save(source, file); err != nil {
+		t.Fatal(err)
+	}
+	path := PathFor(source)
+	if err := os.Chmod(path, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := Save(source, file); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("sidecar info = %v, %v", info, err)
+	}
+}
+
 func TestPartialSidecarKeepsDefaults(t *testing.T) {
 	source := filepath.Join(t.TempDir(), "walk.gpx")
 	if err := os.WriteFile(PathFor(source), []byte(`{"version":1,"clean":{"spikes":{"enabled":true}}}`), 0o644); err != nil {

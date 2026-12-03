@@ -6,9 +6,33 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
 	"testing"
+
+	"dgs-toolbox/internal/geo/sidecar"
 )
+
+func TestHistoryRestoresExactSidecarBytesAndPrivateMode(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "recorded.gpx")
+	if err := os.WriteFile(path, []byte(`<gpx creator="recorder"></gpx>`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	target := sidecar.PathFor(path)
+	if err := os.WriteFile(target, []byte("new state"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	previous := []byte("{ \"version\": 1 }\n")
+	if err := writeDisk(path, diskState{data: previous, exists: true}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(target); err != nil || !bytes.Equal(got, previous) {
+		t.Fatalf("restored bytes = %q, %v", got, err)
+	}
+	if info, err := os.Stat(target); err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("history sidecar info = %v, %v", info, err)
+	}
+}
 
 func TestSaveDraftReleasesHistoryOnlyOnSuccess(t *testing.T) {
 	for _, saved := range []bool{false, true} {

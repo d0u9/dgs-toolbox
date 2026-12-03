@@ -22,6 +22,25 @@ func sampleTracks() []Track {
 	}}
 }
 
+func TestReplaceFileKeepsExistingPermissions(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "trip.gpx")
+	if err := os.WriteFile(path, []byte("first"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if err := replaceFile(path, []byte("second")); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(path); err != nil || string(got) != "second" {
+		t.Fatalf("contents = %q, %v", got, err)
+	}
+	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o640 {
+		t.Fatalf("GPX info = %v, %v", info, err)
+	}
+}
+
 func TestCreateWritesWhatParseReads(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "out.gpx")
 	if err := Create(path, "Trip", sampleTracks()); err != nil {

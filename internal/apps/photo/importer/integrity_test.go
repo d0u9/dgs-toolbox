@@ -7,6 +7,27 @@ import (
 	"testing"
 )
 
+func TestStateWriterReplacesRecognizedStateWithPrivateMode(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ".import-state")
+	state := State{Version: StateVersion, HashAlgorithm: "SHA-256", Operation: Copy}
+	if err := writeState(path, &state); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	state.Operation = Move
+	if err := writeState(path, &state); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := LoadState(path); err != nil || got.Operation != Move {
+		t.Fatalf("updated state = %+v, %v", got, err)
+	}
+	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("state info = %v, %v", info, err)
+	}
+}
+
 func TestStateWriterPreservesUnrecognizedFiles(t *testing.T) {
 	for _, contents := range []string{"synthetic photograph", "invalid", `{"version":99,"hash_algorithm":"SHA-256"}`} {
 		t.Run(contents, func(t *testing.T) {
