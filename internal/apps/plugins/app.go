@@ -12,35 +12,35 @@ import (
 	"text/tabwriter"
 	"time"
 
+	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/buildinfo"
 	"dgs-toolbox/internal/config"
 	"dgs-toolbox/internal/plugins"
 	"dgs-toolbox/internal/plugins/bundled"
 	"dgs-toolbox/internal/plugins/obsidian"
-	"dgs-toolbox/internal/tui"
 )
 
 var (
-	vaultFlag = tui.ActionFlag{Name: "vault", Repeatable: true, Usage: "an Obsidian vault to work on, instead of plugins.obsidian.vaults; may be given more than once"}
-	forceFlag = tui.ActionFlag{Name: "force", Bool: true, Usage: "replace or remove files changed since dgs installed them"}
-	fromFlag  = tui.ActionFlag{Name: "from", Usage: "a folder dgs plugins export wrote: start from its files instead of the ones dgs carries"}
+	vaultFlag = dgsapp.ActionFlag{Name: "vault", Repeatable: true, Usage: "an Obsidian vault to work on, instead of plugins.obsidian.vaults; may be given more than once"}
+	forceFlag = dgsapp.ActionFlag{Name: "force", Bool: true, Usage: "replace or remove files changed since dgs installed them"}
+	fromFlag  = dgsapp.ActionFlag{Name: "from", Usage: "a folder dgs plugins export wrote: start from its files instead of the ones dgs carries"}
 )
 
 // New returns the Plugins app definition. It has no TUI: every part of it is
 // an Action.
-func New() tui.App {
-	return tui.App{
+func New() dgsapp.App {
+	return dgsapp.App{
 		ID:          "plugins",
 		Help:        appHelp,
 		Name:        "Plugins",
 		Description: "Plugins dgs carries for other applications: status, install, update, uninstall, bootstrap, export",
-		Actions: []tui.Action{{
+		Actions: []dgsapp.Action{{
 			ID:          "status",
 			Help:        actionHelp["status"],
 			Usage:       "[<plugin>...]",
 			Description: "Show every plugin dgs carries in every place it goes: installed or not, which version, changed since or not, switched on or not. Changes nothing.",
 			MaxArgs:     64,
-			Flags:       []tui.ActionFlag{vaultFlag},
+			Flags:       []dgsapp.ActionFlag{vaultFlag},
 			RunWithConfig: func(_ io.Reader, out io.Writer, args []string, flags map[string]string, global config.Config) error {
 				return run(out, args, flags, global, "status")
 			},
@@ -50,7 +50,7 @@ func New() tui.App {
 			Usage:       "[<plugin>...]",
 			Description: "Install plugins, every one dgs carries when none is named, in every place they go. Leaves files changed by hand alone unless --force.",
 			MaxArgs:     64,
-			Flags:       []tui.ActionFlag{vaultFlag, forceFlag},
+			Flags:       []dgsapp.ActionFlag{vaultFlag, forceFlag},
 			RunWithConfig: func(_ io.Reader, out io.Writer, args []string, flags map[string]string, global config.Config) error {
 				return run(out, args, flags, global, "install")
 			},
@@ -60,7 +60,7 @@ func New() tui.App {
 			Usage:       "[<plugin>...]",
 			Description: "Replace installed plugins an older dgs wrote with what this one carries. Installs nothing new.",
 			MaxArgs:     64,
-			Flags:       []tui.ActionFlag{vaultFlag, forceFlag},
+			Flags:       []dgsapp.ActionFlag{vaultFlag, forceFlag},
 			RunWithConfig: func(_ io.Reader, out io.Writer, args []string, flags map[string]string, global config.Config) error {
 				return run(out, args, flags, global, "update")
 			},
@@ -71,7 +71,7 @@ func New() tui.App {
 			Description: "Remove the files dgs installed for a plugin. The application's own settings for it stay.",
 			MinArgs:     1,
 			MaxArgs:     64,
-			Flags:       []tui.ActionFlag{vaultFlag, forceFlag},
+			Flags:       []dgsapp.ActionFlag{vaultFlag, forceFlag},
 			RunWithConfig: func(_ io.Reader, out io.Writer, args []string, flags map[string]string, global config.Config) error {
 				return run(out, args, flags, global, "uninstall")
 			},
@@ -79,7 +79,7 @@ func New() tui.App {
 			ID:          "bootstrap",
 			Help:        actionHelp["bootstrap"],
 			Description: "Set up a vault: install everything dgs carries, write the starting files it lacks, and list what is left to do by hand. Overwrites nothing.",
-			Flags:       []tui.ActionFlag{vaultFlag, fromFlag},
+			Flags:       []dgsapp.ActionFlag{vaultFlag, fromFlag},
 			RunWithConfig: func(_ io.Reader, out io.Writer, _ []string, flags map[string]string, global config.Config) error {
 				return bootstrap(out, flags, global)
 			},
@@ -90,7 +90,7 @@ func New() tui.App {
 			Description: "Copy a vault's starting files, as they are now, into a folder, for someone else's bootstrap --from.",
 			MinArgs:     1,
 			MaxArgs:     1,
-			Flags:       []tui.ActionFlag{vaultFlag, forceFlag},
+			Flags:       []dgsapp.ActionFlag{vaultFlag, forceFlag},
 			RunWithConfig: func(_ io.Reader, out io.Writer, args []string, flags map[string]string, global config.Config) error {
 				return export(out, args[0], flags, global)
 			},

@@ -17,11 +17,11 @@ import (
 	"text/tabwriter"
 	"time"
 
+	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/apps/photo/importer"
 	"dgs-toolbox/internal/apps/photo/photofile"
 	"dgs-toolbox/internal/apps/photo/postprocess"
 	"dgs-toolbox/internal/config"
-	"dgs-toolbox/internal/tui"
 	"dgs-toolbox/internal/verifiedcopy"
 )
 
@@ -50,7 +50,7 @@ func importDirectoriesContext(ctx context.Context, out io.Writer, args []string,
 	// A profile names the extensions a camera may write; a card without one
 	// of them is not a misspelling, unlike a typed --ext.
 	var givenNames []string
-	_ = json.Unmarshal([]byte(flags[tui.GivenFlags]), &givenNames)
+	_ = json.Unmarshal([]byte(flags[dgsapp.GivenFlags]), &givenNames)
 	extFromProfile := flags["profile"] != "" && !slices.Contains(givenNames, "ext")
 	args, flags, err := withImportProfile(args, flags, global)
 	if err != nil {
@@ -478,7 +478,7 @@ func withImportProfile(args []string, flags map[string]string, global config.Con
 		return nil, nil, errors.New("a source argument is not given with --profile; the profile names it")
 	}
 	var givenNames []string
-	_ = json.Unmarshal([]byte(flags[tui.GivenFlags]), &givenNames)
+	_ = json.Unmarshal([]byte(flags[dgsapp.GivenFlags]), &givenNames)
 	given := func(flag string) bool { return slices.Contains(givenNames, flag) }
 	merged := maps.Clone(flags)
 	set := func(flag, value string) {

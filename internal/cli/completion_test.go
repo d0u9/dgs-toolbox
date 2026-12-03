@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
+	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/apps"
 	"dgs-toolbox/internal/config"
-	"dgs-toolbox/internal/tui"
 	"filippo.io/age"
 )
 
@@ -48,7 +48,7 @@ func TestCredShellCompletion(t *testing.T) {
 	t.Setenv(config.EnvPath, first)
 	run := func(args ...string) string {
 		t.Helper()
-		cmd := NewRootCommand(apps.All(), func(tui.Launch) error { t.Fatal("completion launched TUI"); return nil })
+		cmd := NewRootCommand(apps.All(), func(dgsapp.Launch) error { t.Fatal("completion launched TUI"); return nil })
 		var out, diagnostics bytes.Buffer
 		cmd.SetOut(&out)
 		cmd.SetErr(&diagnostics)
@@ -106,7 +106,7 @@ func TestCredShellCompletion(t *testing.T) {
 func TestShellCompletionScripts(t *testing.T) {
 	for _, shell := range []string{"bash", "zsh"} {
 		t.Run(shell, func(t *testing.T) {
-			cmd := NewRootCommand(apps.All(), func(tui.Launch) error { t.Fatal("script generation launched TUI"); return nil })
+			cmd := NewRootCommand(apps.All(), func(dgsapp.Launch) error { t.Fatal("script generation launched TUI"); return nil })
 			var out bytes.Buffer
 			cmd.SetOut(&out)
 			cmd.SetArgs([]string{"completion", shell})

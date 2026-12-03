@@ -1,19 +1,21 @@
 package capture
 
 import (
+	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/config"
-	"dgs-toolbox/internal/tui"
+
+	tea "github.com/charmbracelet/bubbletea"
 )
 
 // New returns the direct Capture application. Scan is the initial session;
 // it is modeled as an internal leaf so `dgs capture` needs no subcommand.
-func New() tui.App {
-	return tui.App{
+func New() dgsapp.App {
+	return dgsapp.App{
 		ID:          "capture",
 		Name:        "Capture",
 		Description: "Organize captured data",
 		Direct:      true,
-		Reports: []tui.Report{{
+		Reports: []dgsapp.Report{{
 			Flag:        "recipes",
 			Description: "list the recipes this binary offers and what each one needs",
 			Run:         writeRecipeReport,
@@ -26,15 +28,15 @@ func New() tui.App {
 			Description: "list the actions a recipe may name, and what each one does",
 			Run:         writeActionReport,
 		}},
-		Commands: []tui.Command{{
+		Commands: []dgsapp.Command{{
 			ID:          "scan",
 			Help:        scanHelp,
 			Name:        "Scan",
 			Description: "Open the Capture workspace",
-			New: func() tui.CommandModel {
+			New: func() tea.Model {
 				return newSession()
 			},
-			NewWithConfig: func(global config.Config) tui.CommandModel {
+			NewWithConfig: func(global config.Config) tea.Model {
 				root, indexFile := global.CaptureScanSettings()
 				archiveRoot, rejectRoot := global.CaptureArchiveFolders()
 				return newSessionWithSettings(root, indexFile, archiveRoot, rejectRoot, loadRecipes(global).Set, obsidianSettings(global))

@@ -10,22 +10,24 @@ import (
 	"strings"
 	"testing"
 
+	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/apps"
 	"dgs-toolbox/internal/config"
-	"dgs-toolbox/internal/tui"
+
+	tea "github.com/charmbracelet/bubbletea"
 )
 
 func TestRepeatableActionFlagPreservesEachOccurrence(t *testing.T) {
 	var got map[string]string
-	app := tui.App{ID: "example", Name: "Example", Actions: []tui.Action{{
+	app := dgsapp.App{ID: "example", Name: "Example", Actions: []dgsapp.Action{{
 		ID: "move", Args: 0,
-		Flags: []tui.ActionFlag{{Name: "network", Repeatable: true}},
+		Flags: []dgsapp.ActionFlag{{Name: "network", Repeatable: true}},
 		Run: func(_ io.Reader, _ io.Writer, _ []string, flags map[string]string) error {
 			got = flags
 			return nil
 		},
 	}}}
-	command := NewRootCommand([]tui.App{app}, func(tui.Launch) error { return nil })
+	command := NewRootCommand([]dgsapp.App{app}, func(dgsapp.Launch) error { return nil })
 	command.SetArgs([]string{"example", "move", "--network", "from=network-4,to=network-8,address=10.0.1.8", "--network", "from=tailnet,address=10.0.2.8"})
 	if err := command.Execute(); err != nil {
 		t.Fatal(err)
@@ -55,7 +57,7 @@ func TestPhotoImportWithPathsRunsWithoutTUI(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	command := NewRootCommand(apps.All(), func(tui.Launch) error {
+	command := NewRootCommand(apps.All(), func(dgsapp.Launch) error {
 		t.Fatal("CLI import launched TUI")
 		return nil
 	})
@@ -73,7 +75,7 @@ func TestPhotoImportWithPathsRunsWithoutTUI(t *testing.T) {
 }
 
 func TestPhotoImportFlagsWithoutSourceDoNotOpenTUI(t *testing.T) {
-	command := NewRootCommand(apps.All(), func(tui.Launch) error {
+	command := NewRootCommand(apps.All(), func(dgsapp.Launch) error {
 		t.Fatal("invalid CLI invocation launched TUI")
 		return nil
 	})
@@ -87,26 +89,26 @@ func TestCommandRoutes(t *testing.T) {
 	tests := []struct {
 		name string
 		args []string
-		want tui.Launch
+		want dgsapp.Launch
 	}{
-		{name: "toolbox", want: tui.Launch{}},
-		{name: "demo", args: []string{"demo"}, want: tui.Launch{App: "demo", Command: "demo"}},
-		{name: "capture", args: []string{"capture"}, want: tui.Launch{App: "capture", Command: "scan"}},
-		{name: "photo", args: []string{"photo"}, want: tui.Launch{App: "photo"}},
-		{name: "photo import", args: []string{"photo", "import"}, want: tui.Launch{App: "photo", Command: "import"}},
-		{name: "photo encode", args: []string{"photo", "encode"}, want: tui.Launch{App: "photo", Command: "encode"}},
-		{name: "geo", args: []string{"geo"}, want: tui.Launch{App: "geo"}},
-		{name: "geo gpx", args: []string{"geo", "gpx"}, want: tui.Launch{App: "geo", Command: "gpx"}},
-		{name: "cred", args: []string{"cred"}, want: tui.Launch{App: "cred"}},
-		{name: "cred keys", args: []string{"cred", "keys"}, want: tui.Launch{App: "cred", Command: "keys"}},
-		{name: "cred vault", args: []string{"cred", "vault"}, want: tui.Launch{App: "cred", Command: "vault"}},
-		{name: "geo gpx listen", args: []string{"geo", "gpx", "--host", "0.0.0.0", "--port", "9000"}, want: tui.Launch{App: "geo", Command: "gpx", Flags: map[string]string{"host": "0.0.0.0", "port": "9000"}}},
+		{name: "toolbox", want: dgsapp.Launch{}},
+		{name: "demo", args: []string{"demo"}, want: dgsapp.Launch{App: "demo", Command: "demo"}},
+		{name: "capture", args: []string{"capture"}, want: dgsapp.Launch{App: "capture", Command: "scan"}},
+		{name: "photo", args: []string{"photo"}, want: dgsapp.Launch{App: "photo"}},
+		{name: "photo import", args: []string{"photo", "import"}, want: dgsapp.Launch{App: "photo", Command: "import"}},
+		{name: "photo encode", args: []string{"photo", "encode"}, want: dgsapp.Launch{App: "photo", Command: "encode"}},
+		{name: "geo", args: []string{"geo"}, want: dgsapp.Launch{App: "geo"}},
+		{name: "geo gpx", args: []string{"geo", "gpx"}, want: dgsapp.Launch{App: "geo", Command: "gpx"}},
+		{name: "cred", args: []string{"cred"}, want: dgsapp.Launch{App: "cred"}},
+		{name: "cred keys", args: []string{"cred", "keys"}, want: dgsapp.Launch{App: "cred", Command: "keys"}},
+		{name: "cred vault", args: []string{"cred", "vault"}, want: dgsapp.Launch{App: "cred", Command: "vault"}},
+		{name: "geo gpx listen", args: []string{"geo", "gpx", "--host", "0.0.0.0", "--port", "9000"}, want: dgsapp.Launch{App: "geo", Command: "gpx", Flags: map[string]string{"host": "0.0.0.0", "port": "9000"}}},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			var got tui.Launch
-			command := NewRootCommand(apps.All(), func(launch tui.Launch) error {
+			var got dgsapp.Launch
+			command := NewRootCommand(apps.All(), func(launch dgsapp.Launch) error {
 				got = launch
 				return nil
 			})
@@ -123,7 +125,7 @@ func TestCommandRoutes(t *testing.T) {
 
 func TestVersionFlagDoesNotStartTUI(t *testing.T) {
 	called := false
-	command := NewRootCommand(apps.All(), func(tui.Launch) error {
+	command := NewRootCommand(apps.All(), func(dgsapp.Launch) error {
 		called = true
 		return nil
 	})
@@ -145,7 +147,7 @@ func TestExportConfigFlagWritesDefaultsWithoutStartingTUI(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "dgs")
 	t.Setenv(config.EnvPath, path)
 	called := false
-	command := NewRootCommand(apps.All(), func(tui.Launch) error {
+	command := NewRootCommand(apps.All(), func(dgsapp.Launch) error {
 		called = true
 		return nil
 	})
@@ -169,8 +171,8 @@ func TestExportConfigFlagWritesDefaultsWithoutStartingTUI(t *testing.T) {
 }
 
 func TestConfigFlagIsPassedToDirectCommandAndOverridesEnvironment(t *testing.T) {
-	var got tui.Launch
-	command := NewRootCommand(apps.All(), func(launch tui.Launch) error {
+	var got dgsapp.Launch
+	command := NewRootCommand(apps.All(), func(launch dgsapp.Launch) error {
 		got = launch
 		return nil
 	})
@@ -188,7 +190,7 @@ func TestConfigFlagIsPassedToDirectCommandAndOverridesEnvironment(t *testing.T) 
 func TestReportFlagWritesToStdoutWithoutStartingTUI(t *testing.T) {
 	t.Setenv(config.EnvPath, filepath.Join(t.TempDir(), "dgs"))
 	called := false
-	command := NewRootCommand(apps.All(), func(tui.Launch) error {
+	command := NewRootCommand(apps.All(), func(dgsapp.Launch) error {
 		called = true
 		return nil
 	})
@@ -215,8 +217,8 @@ func TestReportFlagWritesToStdoutWithoutStartingTUI(t *testing.T) {
 
 // Without the flag the same command still launches its session.
 func TestAppCommandStillLaunchesWhenNoReportIsRequested(t *testing.T) {
-	var got tui.Launch
-	command := NewRootCommand(apps.All(), func(launch tui.Launch) error {
+	var got dgsapp.Launch
+	command := NewRootCommand(apps.All(), func(launch dgsapp.Launch) error {
 		got = launch
 		return nil
 	})
@@ -224,7 +226,7 @@ func TestAppCommandStillLaunchesWhenNoReportIsRequested(t *testing.T) {
 	if err := command.Execute(); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(got, tui.Launch{App: "capture", Command: "scan"}) {
+	if !reflect.DeepEqual(got, dgsapp.Launch{App: "capture", Command: "scan"}) {
 		t.Fatalf("launch = %#v", got)
 	}
 }
@@ -250,7 +252,7 @@ func TestEveryRegisteredCommandHasUsageHelp(t *testing.T) {
 	for _, path := range paths {
 		t.Run(strings.Join(path, "/"), func(t *testing.T) {
 			var output bytes.Buffer
-			command := NewRootCommand(apps.All(), func(tui.Launch) error { t.Fatal("help launched a workspace"); return nil })
+			command := NewRootCommand(apps.All(), func(dgsapp.Launch) error { t.Fatal("help launched a workspace"); return nil })
 			command.SetOut(&output)
 			command.SetErr(&output)
 			command.SetArgs(append(append([]string(nil), path...), "--help"))
@@ -269,16 +271,16 @@ func TestEveryRegisteredCommandHasUsageHelp(t *testing.T) {
 }
 
 func TestActionAndWorkspaceMayNotShareAFlagName(t *testing.T) {
-	app := tui.App{ID: "probe", Name: "Probe",
-		Commands: []tui.Command{{ID: "run", Name: "Run", Flags: []tui.Flag{{Name: "dest"}}, New: func() tui.CommandModel { return nil }}},
-		Actions:  []tui.Action{{ID: "run", Args: 1, Flags: []tui.ActionFlag{{Name: "dest"}}, Run: func(io.Reader, io.Writer, []string, map[string]string) error { return nil }}},
+	app := dgsapp.App{ID: "probe", Name: "Probe",
+		Commands: []dgsapp.Command{{ID: "run", Name: "Run", Flags: []dgsapp.Flag{{Name: "dest"}}, New: func() tea.Model { return nil }}},
+		Actions:  []dgsapp.Action{{ID: "run", Args: 1, Flags: []dgsapp.ActionFlag{{Name: "dest"}}, Run: func(io.Reader, io.Writer, []string, map[string]string) error { return nil }}},
 	}
 	defer func() {
 		if recover() == nil {
 			t.Fatal("a shared flag name was accepted silently")
 		}
 	}()
-	NewRootCommand([]tui.App{app}, func(tui.Launch) error { return nil })
+	NewRootCommand([]dgsapp.App{app}, func(dgsapp.Launch) error { return nil })
 }
 
 func TestSameNameActionAndWorkspaceRouteByArgumentsAndFlags(t *testing.T) {
@@ -293,17 +295,17 @@ func TestSameNameActionAndWorkspaceRouteByArgumentsAndFlags(t *testing.T) {
 		{name: "action flag with its default value", args: []string{"--force=false"}, action: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			var launched tui.Launch
+			var launched dgsapp.Launch
 			var ranAction bool
-			app := tui.App{ID: "example", Name: "Example", NoConfigPart: true,
-				Commands: []tui.Command{{ID: "run", Name: "Run", Flags: []tui.Flag{{Name: "root"}}}},
-				Actions: []tui.Action{{ID: "run", MaxArgs: 1, Flags: []tui.ActionFlag{{Name: "force", Bool: true}},
+			app := dgsapp.App{ID: "example", Name: "Example", NoConfigPart: true,
+				Commands: []dgsapp.Command{{ID: "run", Name: "Run", Flags: []dgsapp.Flag{{Name: "root"}}}},
+				Actions: []dgsapp.Action{{ID: "run", MaxArgs: 1, Flags: []dgsapp.ActionFlag{{Name: "force", Bool: true}},
 					Run: func(io.Reader, io.Writer, []string, map[string]string) error {
 						ranAction = true
 						return nil
 					}}},
 			}
-			command := NewRootCommand([]tui.App{app}, func(launch tui.Launch) error {
+			command := NewRootCommand([]dgsapp.App{app}, func(launch dgsapp.Launch) error {
 				launched = launch
 				return nil
 			})
@@ -321,14 +323,14 @@ func TestSameNameActionAndWorkspaceRouteByArgumentsAndFlags(t *testing.T) {
 func TestActionGroupUsesExplicitConfigurationAndWritesToStdout(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv(config.EnvPath, t.TempDir())
-	app := tui.App{ID: "example", Name: "Example", NoConfigPart: true, Actions: []tui.Action{{
-		ID: "tools", Actions: []tui.Action{{ID: "show",
+	app := dgsapp.App{ID: "example", Name: "Example", NoConfigPart: true, Actions: []dgsapp.Action{{
+		ID: "tools", Actions: []dgsapp.Action{{ID: "show",
 			RunWithConfig: func(_ io.Reader, out io.Writer, _ []string, _ map[string]string, global config.Config) error {
 				_, err := io.WriteString(out, global.Dir())
 				return err
 			}}},
 	}}}
-	command := NewRootCommand([]tui.App{app}, func(tui.Launch) error {
+	command := NewRootCommand([]dgsapp.App{app}, func(dgsapp.Launch) error {
 		t.Fatal("a grouped action launched a workspace")
 		return nil
 	})
@@ -345,7 +347,7 @@ func TestActionGroupUsesExplicitConfigurationAndWritesToStdout(t *testing.T) {
 
 func TestWorkspaceOverrideReachesReportsAndMergedActions(t *testing.T) {
 	t.Setenv(config.EnvPath, t.TempDir())
-	workspace := tui.Command{ID: "run", Flags: []tui.Flag{{
+	workspace := dgsapp.Command{ID: "run", Flags: []dgsapp.Flag{{
 		Name: "root", Apply: func(global *config.Config, root string) error {
 			global.Conf.Root = root
 			return nil
@@ -357,16 +359,16 @@ func TestWorkspaceOverrideReachesReportsAndMergedActions(t *testing.T) {
 	}
 	for _, test := range []struct {
 		name string
-		app  tui.App
+		app  dgsapp.App
 		args []string
 	}{
 		{
 			name: "report", args: []string{"example", "--check", "--root", "example-root"},
-			app: tui.App{ID: "example", Direct: true, Commands: []tui.Command{workspace}, Reports: []tui.Report{{Flag: "check", Run: writeRoot}}},
+			app: dgsapp.App{ID: "example", Direct: true, Commands: []dgsapp.Command{workspace}, Reports: []dgsapp.Report{{Flag: "check", Run: writeRoot}}},
 		},
 		{
 			name: "merged action", args: []string{"example", "run", "input", "--root", "example-root"},
-			app: tui.App{ID: "example", Commands: []tui.Command{workspace}, Actions: []tui.Action{{ID: "run", Args: 1,
+			app: dgsapp.App{ID: "example", Commands: []dgsapp.Command{workspace}, Actions: []dgsapp.Action{{ID: "run", Args: 1,
 				RunWithConfig: func(_ io.Reader, out io.Writer, _ []string, _ map[string]string, global config.Config) error {
 					return writeRoot(out, global)
 				},
@@ -374,7 +376,7 @@ func TestWorkspaceOverrideReachesReportsAndMergedActions(t *testing.T) {
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			command := NewRootCommand([]tui.App{test.app}, func(tui.Launch) error {
+			command := NewRootCommand([]dgsapp.App{test.app}, func(dgsapp.Launch) error {
 				t.Fatal("report or action launched a workspace")
 				return nil
 			})
@@ -405,7 +407,7 @@ func TestPhotoImportPreviewAndCleanupFlagsRunWithoutTUI(t *testing.T) {
 	}
 	run := func(extra ...string) string {
 		t.Helper()
-		command := NewRootCommand(apps.All(), func(tui.Launch) error { t.Fatal("CLI launched TUI"); return nil })
+		command := NewRootCommand(apps.All(), func(dgsapp.Launch) error { t.Fatal("CLI launched TUI"); return nil })
 		var output bytes.Buffer
 		command.SetOut(&output)
 		command.SetArgs(append([]string{"photo", "import", source, "--dest", target}, extra...))
@@ -430,7 +432,7 @@ func TestPhotoImportPreviewAndCleanupFlagsRunWithoutTUI(t *testing.T) {
 }
 
 func TestBoxCommandIsRemoved(t *testing.T) {
-	command := NewRootCommand(apps.All(), func(tui.Launch) error {
+	command := NewRootCommand(apps.All(), func(dgsapp.Launch) error {
 		t.Fatal("removed Box command opened a TUI")
 		return nil
 	})
@@ -444,21 +446,21 @@ func TestBoxCommandIsRemoved(t *testing.T) {
 
 func TestActionReceivesWhichFlagsWereGiven(t *testing.T) {
 	var got map[string]string
-	app := tui.App{ID: "example", Name: "Example", Actions: []tui.Action{{
+	app := dgsapp.App{ID: "example", Name: "Example", Actions: []dgsapp.Action{{
 		ID: "run", Args: 0,
-		Flags: []tui.ActionFlag{{Name: "workers", Default: "1"}, {Name: "dest", Repeatable: true}, {Name: "move", Bool: true}},
+		Flags: []dgsapp.ActionFlag{{Name: "workers", Default: "1"}, {Name: "dest", Repeatable: true}, {Name: "move", Bool: true}},
 		Run: func(_ io.Reader, _ io.Writer, _ []string, flags map[string]string) error {
 			got = flags
 			return nil
 		},
 	}}}
-	command := NewRootCommand([]tui.App{app}, func(tui.Launch) error { return nil })
+	command := NewRootCommand([]dgsapp.App{app}, func(dgsapp.Launch) error { return nil })
 	command.SetArgs([]string{"example", "run", "--dest", "/a", "--workers", "1"})
 	if err := command.Execute(); err != nil {
 		t.Fatal(err)
 	}
 	var given []string
-	if err := json.Unmarshal([]byte(got[tui.GivenFlags]), &given); err != nil {
+	if err := json.Unmarshal([]byte(got[dgsapp.GivenFlags]), &given); err != nil {
 		t.Fatal(err)
 	}
 	// A flag given with its default value is still given; move was not.
@@ -483,7 +485,7 @@ func TestPhotoImportProfileRunsWithoutSourceArgument(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "config", "photo", "config.json"), profile, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	command := NewRootCommand(apps.All(), func(tui.Launch) error {
+	command := NewRootCommand(apps.All(), func(dgsapp.Launch) error {
 		t.Fatal("--profile launched TUI")
 		return nil
 	})
@@ -509,7 +511,7 @@ func TestPhotoImportProfileAloneListsProfiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	run := func(args ...string) (string, error) {
-		command := NewRootCommand(apps.All(), func(tui.Launch) error { t.Fatal("launched TUI"); return nil })
+		command := NewRootCommand(apps.All(), func(dgsapp.Launch) error { t.Fatal("launched TUI"); return nil })
 		var output bytes.Buffer
 		command.SetOut(&output)
 		command.SetErr(&output)

@@ -103,6 +103,7 @@ embedded asset or special case for a named program.**
   computes interaction geometry.
 - `TestImportBoundaries` in `internal/architecture` guards imports of the TUI,
   configuration and app packages and restricts direct imports of `internal/tui`.
+  App declarations in `internal/app` may use configuration types.
 
 ## Documentation and validation
 
@@ -123,7 +124,6 @@ embedded asset or special case for a named program.**
   [tui-imports.txt](internal/architecture/tui-imports.txt) and
   [long-functions.txt](internal/architecture/long-functions.txt).
   Remove entries as their violations are fixed.
-- TUI owns app declarations. Flags have duplicate declarations and
-  string-encoded values, and action registration is over the function-length
-  limit.
+- Flags have duplicate declarations and string-encoded values, and action
+  registration is over the function-length limit.
 - Atomic file replacement and creation have multiple owners.

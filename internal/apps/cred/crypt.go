@@ -12,28 +12,28 @@ import (
 	"strings"
 	"syscall"
 
+	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/config"
 	"dgs-toolbox/internal/cred/identities"
 	"dgs-toolbox/internal/cred/recipients"
 	"dgs-toolbox/internal/cred/seal"
-	"dgs-toolbox/internal/tui"
 	"filippo.io/age"
 )
 
-func cryptAction(kind string) tui.Action {
-	action := tui.Action{
+func cryptAction(kind string) dgsapp.Action {
+	action := dgsapp.Action{
 		ID: map[string]string{"encrypt": "e", "decrypt": "d"}[kind], Aliases: []string{kind}, Usage: "<source> [-o <destination>]", Args: 1,
 		Description: map[string]string{"encrypt": "Encrypt", "decrypt": "Decrypt"}[kind] + " a file outside the vault without replacing files.",
 		Help:        map[string]string{"encrypt": encryptHelp, "decrypt": decryptHelp}[kind],
-		Flags:       []tui.ActionFlag{{Name: "output", Shorthand: "o", Usage: "destination file (default: add/remove .age; must not exist)"}},
+		Flags:       []dgsapp.ActionFlag{{Name: "output", Shorthand: "o", Usage: "destination file (default: add/remove .age; must not exist)"}},
 		RunWithConfig: func(_ io.Reader, out io.Writer, args []string, flags map[string]string, global config.Config) error {
 			return runCrypt(out, global.CredentialsPath(), kind, args[0], flags)
 		},
 	}
 	if kind == "encrypt" {
 		action.Flags = append(action.Flags,
-			tui.ActionFlag{Name: "host", Shorthand: "H", Repeatable: true, Usage: "recipient host; repeat -H for multiple hosts", Complete: completeHosts},
-			tui.ActionFlag{Name: "group", Shorthand: "G", Repeatable: true, Usage: "recipient group (full g- name); repeat -G for multiple groups", Complete: completeGroups})
+			dgsapp.ActionFlag{Name: "host", Shorthand: "H", Repeatable: true, Usage: "recipient host; repeat -H for multiple hosts", Complete: completeHosts},
+			dgsapp.ActionFlag{Name: "group", Shorthand: "G", Repeatable: true, Usage: "recipient group (full g- name); repeat -G for multiple groups", Complete: completeGroups})
 	}
 	return action
 }
@@ -50,7 +50,7 @@ func runCryptContext(ctx context.Context, out io.Writer, configPath, kind, sourc
 	}
 
 	var given []string
-	if raw := flags[tui.GivenFlags]; raw != "" {
+	if raw := flags[dgsapp.GivenFlags]; raw != "" {
 		if err := json.Unmarshal([]byte(raw), &given); err != nil {
 			return fmt.Errorf("invalid flag metadata: %w", err)
 		}

@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
+	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/config"
-	"dgs-toolbox/internal/tui"
 	rcli "github.com/d0u9/rhumb/cli"
 )
 
@@ -41,9 +41,9 @@ func rhumbCommand(path ...string) rcli.Command {
 
 // rhumbFlags offers the flags rhumb's command at path declares, or only
 // those named, each with the conf setting it defaults to, if any.
-func rhumbFlags(path []string, only ...string) []tui.ActionFlag {
+func rhumbFlags(path []string, only ...string) []dgsapp.ActionFlag {
 	c := rhumbCommand(path...)
-	var flags []tui.ActionFlag
+	var flags []dgsapp.ActionFlag
 	for _, o := range c.Options {
 		if len(only) > 0 && !slices.Contains(only, o.Name) {
 			continue
@@ -52,7 +52,7 @@ func rhumbFlags(path []string, only ...string) []tui.ActionFlag {
 		if d := cmp.Or(confDefaults[c.Name+" "+o.Name], confDefaults[o.Name]); d != "" {
 			usage += " (default: " + d + ")"
 		}
-		flags = append(flags, tui.ActionFlag{Name: o.Name, Shorthand: o.Alias, Usage: usage, Bool: o.Kind == rcli.KindBool})
+		flags = append(flags, dgsapp.ActionFlag{Name: o.Name, Shorthand: o.Alias, Usage: usage, Bool: o.Kind == rcli.KindBool})
 	}
 	return flags
 }

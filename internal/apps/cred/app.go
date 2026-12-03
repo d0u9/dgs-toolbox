@@ -4,28 +4,30 @@
 package cred
 
 import (
+	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/config"
-	"dgs-toolbox/internal/tui"
+
+	tea "github.com/charmbracelet/bubbletea"
 )
 
 // New returns the Credentials app definition. It opens a picker rather than a
 // command directly, since the vault commands will join Keys.
-func New() tui.App {
-	return tui.App{
+func New() dgsapp.App {
+	return dgsapp.App{
 		ID:          "cred",
 		Help:        appHelp,
 		Name:        "Credentials",
 		Description: "age identities, recipients and encrypted files",
-		Actions:     []tui.Action{cryptAction("encrypt"), cryptAction("decrypt"), {ID: "key", Description: "List recipient hosts and groups.", Help: "List public recipients without opening a vault.\nExamples:\n  dgs cred key hosts\n  dgs cred key groups", Actions: []tui.Action{listAction("hosts"), listAction("groups")}}},
-		Commands: []tui.Command{{
+		Actions:     []dgsapp.Action{cryptAction("encrypt"), cryptAction("decrypt"), {ID: "key", Description: "List recipient hosts and groups.", Help: "List public recipients without opening a vault.\nExamples:\n  dgs cred key hosts\n  dgs cred key groups", Actions: []dgsapp.Action{listAction("hosts"), listAction("groups")}}},
+		Commands: []dgsapp.Command{{
 			ID:          "keys",
 			Help:        keysHelp,
 			Name:        "Keys",
 			Description: "This machine's identities, and the hosts and groups in the recipient folder.",
-			New: func() tui.CommandModel {
+			New: func() tea.Model {
 				return newKeysModel()
 			},
-			NewWithConfig: func(global config.Config) tui.CommandModel {
+			NewWithConfig: func(global config.Config) tea.Model {
 				m := newKeysModel()
 				m.path = global.CredentialsPath()
 				return m
@@ -35,10 +37,10 @@ func New() tui.App {
 			Help:        vaultHelp,
 			Name:        "Vault",
 			Description: "The age files in a folder, and which this machine can open.",
-			New: func() tui.CommandModel {
+			New: func() tea.Model {
 				return newVaultModel()
 			},
-			NewWithConfig: func(global config.Config) tui.CommandModel {
+			NewWithConfig: func(global config.Config) tea.Model {
 				m := newVaultModel()
 				m.path = global.CredentialsPath()
 				return m

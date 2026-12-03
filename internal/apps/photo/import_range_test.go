@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/config"
-	"dgs-toolbox/internal/tui"
 )
 
 func TestParseDateRangeForms(t *testing.T) {
@@ -72,7 +72,7 @@ func TestCLIRangeImportsOnlyThoseDays(t *testing.T) {
 	if err := os.MkdirAll(library, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	flags := map[string]string{"dest": `["` + library + `"]`, "ext": "[]", "workers": "1", "duplicates": "skip", "incremental": "true", "range": "20261002-", tui.GivenFlags: "[]"}
+	flags := map[string]string{"dest": `["` + library + `"]`, "ext": "[]", "workers": "1", "duplicates": "skip", "incremental": "true", "range": "20261002-", dgsapp.GivenFlags: "[]"}
 	var out bytes.Buffer
 	if err := importDirectoriesContext(context.Background(), &out, []string{source}, flags, config.Default()); err != nil {
 		t.Fatal(err, out.String())

@@ -5,32 +5,34 @@ import (
 	"net"
 	"strconv"
 
+	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/apps/geo/gpx"
 	"dgs-toolbox/internal/config"
-	"dgs-toolbox/internal/tui"
+
+	tea "github.com/charmbracelet/bubbletea"
 )
 
 // New returns the Geo app definition. Map work that a terminal cannot do is
 // served by each command's local web page; the TUI stays the entry point.
-func New() tui.App {
-	return tui.App{
+func New() dgsapp.App {
+	return dgsapp.App{
 		ID:          "geo",
 		Help:        appHelp,
 		Name:        "Geo",
 		Description: "Geographic tools",
-		Commands: []tui.Command{
+		Commands: []dgsapp.Command{
 			{
 				ID:          "gpx",
 				Help:        gpxHelp,
 				Name:        "GPX",
 				Description: "GPX tracks in the terminal and a local map page.",
-				New: func() tui.CommandModel {
+				New: func() tea.Model {
 					return gpx.New(gpx.SettingsFrom(config.Default()))
 				},
-				NewWithConfig: func(global config.Config) tui.CommandModel {
+				NewWithConfig: func(global config.Config) tea.Model {
 					return gpx.New(gpx.SettingsFrom(global))
 				},
-				Flags: []tui.Flag{
+				Flags: []dgsapp.Flag{
 					{
 						Name:  "dir",
 						Usage: "folder the GPX browser opens at (default: home directory)",

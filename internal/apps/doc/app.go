@@ -4,28 +4,30 @@ import (
 	"fmt"
 	"strconv"
 
+	dgsapp "dgs-toolbox/internal/app"
 	docweb "dgs-toolbox/internal/apps/doc/web"
 	"dgs-toolbox/internal/config"
-	"dgs-toolbox/internal/tui"
+
+	tea "github.com/charmbracelet/bubbletea"
 )
 
 // New returns the Doc app definition: `dgs doc`, which starts the local page,
 // `dgs doc init`, `dgs doc verify`, `dgs doc export`, `dgs doc link` and
 // `dgs doc explain`.
-func New() tui.App {
-	return tui.App{
+func New() dgsapp.App {
+	return dgsapp.App{
 		ID:          "doc",
 		Name:        "Doc",
 		Description: "Important documents: identity, licences, records",
 		Direct:      true,
-		Commands:    []tui.Command{command()},
-		Actions: []tui.Action{{
+		Commands:    []dgsapp.Command{command()},
+		Actions: []dgsapp.Action{{
 			ID:            "init",
 			Help:          actionHelp["init"],
 			Usage:         "[<dir>]",
 			Description:   "Make a folder a doc tree, by writing its marker and an example Template.",
 			MaxArgs:       1,
-			Flags:         []tui.ActionFlag{{Name: "layout", Usage: "in-place to record files where they are; omitted uses by-Item"}, {Name: "outlines", Usage: "paths for Doc 1 rules (default); folders for folder skeletons"}},
+			Flags:         []dgsapp.ActionFlag{{Name: "layout", Usage: "in-place to record files where they are; omitted uses by-Item"}, {Name: "outlines", Usage: "paths for Doc 1 rules (default); folders for folder skeletons"}},
 			RunWithConfig: initAction,
 		}, {
 			ID:          "verify",
@@ -33,7 +35,7 @@ func New() tui.App {
 			Usage:       "[<dir>]",
 			Description: "Check every PDF against its sidecar and digest. Changes nothing.",
 			MaxArgs:     1,
-			Flags: []tui.ActionFlag{
+			Flags: []dgsapp.ActionFlag{
 				{Name: "tree", Shorthand: "t", Usage: "the tree in doc.trees to use, when there are several"},
 				{Name: "quiet", Shorthand: "q", Bool: true, Usage: "report only the result, not every file as it is read"},
 			},
@@ -44,7 +46,7 @@ func New() tui.App {
 			Usage:       "[<outline>...]",
 			Description: "Export Outlines into their folders: those given, or every one with a folder. Checks everything first; a conflict writes nothing.",
 			MaxArgs:     64,
-			Flags: []tui.ActionFlag{
+			Flags: []dgsapp.ActionFlag{
 				{Name: "tree", Shorthand: "t", Usage: "the tree in doc.trees to use, when there are several"},
 				{Name: "to", Usage: "a folder for an Outline this time, instead of its own: <outline>=<folder>, comma separated"},
 				{Name: "dry-run", Shorthand: "n", Bool: true, Usage: "plan and check, and write nothing"},
@@ -56,7 +58,7 @@ func New() tui.App {
 			Usage:       "[<dir>]",
 			Description: "Fill each empty link field whose within finds exactly one Item, such as a bill's tenancy by its date. Lists them; writes only with --apply.",
 			MaxArgs:     1,
-			Flags: []tui.ActionFlag{
+			Flags: []dgsapp.ActionFlag{
 				{Name: "tree", Shorthand: "t", Usage: "the tree in doc.trees to use, when there are several"},
 				{Name: "apply", Bool: true, Usage: "write the links listed"},
 			},
@@ -68,7 +70,7 @@ func New() tui.App {
 			Description: "Show how each Outline, or those given, places an Item's PDFs, or why it does not: each condition, branch and key. Changes nothing.",
 			MinArgs:     1,
 			MaxArgs:     64,
-			Flags: []tui.ActionFlag{
+			Flags: []dgsapp.ActionFlag{
 				{Name: "tree", Shorthand: "t", Usage: "the tree in doc.trees to use, when there are several"},
 			},
 			RunWithConfig: explainAction,
@@ -76,18 +78,18 @@ func New() tui.App {
 	}
 }
 
-func command() tui.Command {
-	build := func(global config.Config) tui.CommandModel {
+func command() dgsapp.Command {
+	build := func(global config.Config) tea.Model {
 		return NewModel(docweb.SettingsFrom(global))
 	}
-	return tui.Command{
+	return dgsapp.Command{
 		ID:            "doc",
 		Help:          docHelp,
 		Name:          "Doc",
 		Description:   "Start the local page for the document tree.",
-		New:           func() tui.CommandModel { return build(config.Default()) },
+		New:           func() tea.Model { return build(config.Default()) },
 		NewWithConfig: build,
-		Flags: []tui.Flag{{
+		Flags: []dgsapp.Flag{{
 			Name:  "root",
 			Usage: "the tree to open (default: the trees in doc/config.json, else the working directory)",
 			Apply: func(global *config.Config, value string) error {

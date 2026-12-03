@@ -4,14 +4,16 @@ import (
 	"path/filepath"
 	"slices"
 
+	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/config"
-	"dgs-toolbox/internal/tui"
+
+	tea "github.com/charmbracelet/bubbletea"
 )
 
 // New returns the Conf app definition: the inspect page, the export action
 // and the two reports.
-func New() tui.App {
-	return tui.App{
+func New() dgsapp.App {
+	return dgsapp.App{
 		ID:          "conf",
 		Name:        "Conf",
 		Description: "Configuration generation",
@@ -19,7 +21,7 @@ func New() tui.App {
 		// single entry. Exporting is `dgs conf export` on the command line
 		// and x inside the page; see rhumb docs/export.md.
 		Direct: true,
-		Reports: []tui.Report{{
+		Reports: []dgsapp.Report{{
 			Flag:        "check",
 			Description: "report every problem in the inventory, the manifests and the secrets store, without opening the TUI",
 			Run:         writeCheckReport,
@@ -28,13 +30,13 @@ func New() tui.App {
 			Description: "list every target the generator root holds, grouped by node",
 			Run:         writeTargetReport,
 		}},
-		Actions: []tui.Action{{
+		Actions: []dgsapp.Action{{
 			ID:          "init",
 			Help:        actionHelp["init"],
 			Usage:       "[<dir>]",
 			Description: "Write the scaffold a generator root starts from, overwriting nothing.",
 			MaxArgs:     1,
-			Flags: append([]tui.ActionFlag{
+			Flags: append([]dgsapp.ActionFlag{
 				{Name: "secrets", Usage: "the secrets root to scaffold too (default: conf.secrets)"},
 			}, rhumbFlags([]string{"init"})...),
 			RunWithConfig: initAction,
@@ -44,7 +46,7 @@ func New() tui.App {
 			Usage:       "<selector>...",
 			Description: "Render the targets a selector matches and write them to a folder, a zip or deploy bundles.",
 			MinArgs:     1,
-			Flags: slices.Concat(rhumbFlags([]string{"export"}), []tui.ActionFlag{
+			Flags: slices.Concat(rhumbFlags([]string{"export"}), []dgsapp.ActionFlag{
 				{Name: "bundle", Bool: true, Usage: "build a deploy bundle per instance with a manifest, as rhumb deploy build does"},
 			}, rhumbFlags([]string{"deploy", "build"}, bundleOnly...)),
 			RunWithConfig: exportAction,
@@ -68,7 +70,7 @@ func New() tui.App {
 			ID:          "secret",
 			Help:        actionHelp["secret"],
 			Description: "Generate the credentials the inventory implies, or move a secret path after a rename.",
-			Actions: []tui.Action{{
+			Actions: []dgsapp.Action{{
 				ID:            "sync",
 				Help:          actionHelp["secret sync"],
 				Description:   "Generate the credentials the inventory implies.",
@@ -101,16 +103,16 @@ func New() tui.App {
 			MaxArgs:       1,
 			RunWithConfig: rhumbAction("reservations"),
 		}},
-		Commands: []tui.Command{
+		Commands: []dgsapp.Command{
 			{
 				ID:          "inspect",
 				Help:        inspectHelp,
 				Name:        "Inspect",
 				Description: "Look up a node, an instance, a user or a secret in the inventory.",
-				New: func() tui.CommandModel {
+				New: func() tea.Model {
 					return newInspectModel("", "")
 				},
-				NewWithConfig: func(global config.Config) tui.CommandModel {
+				NewWithConfig: func(global config.Config) tea.Model {
 					m := newInspectModel(global.ConfRoot(), global.ConfSecrets())
 					m.exportDir = global.ConfExportDir()
 					m.bundleBase = configBundleOptions(global)
@@ -121,7 +123,7 @@ func New() tui.App {
 					}
 					return m
 				},
-				Flags: []tui.Flag{
+				Flags: []dgsapp.Flag{
 					{
 						Name:  "root",
 						Usage: "generator root, one subdirectory per service (default: conf.root)",

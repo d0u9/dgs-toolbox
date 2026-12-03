@@ -42,7 +42,7 @@ func TestImportBoundaries(t *testing.T) {
 			if target == tuiPackage && !useAllowance(allowed, from) {
 				t.Errorf("%s is a new importer of %s", from, target)
 			}
-			if protectedPackage(target) && !appLayer(from) {
+			if protectedPackage(target) && !appLayer(from) && !appConfigImport(from, target) {
 				t.Errorf("%s cannot import %s", from, target)
 			}
 		}
@@ -55,7 +55,12 @@ func within(path, root string) bool {
 }
 
 func protectedPackage(path string) bool {
-	return within(path, tuiPackage) || within(path, module+"internal/config") || within(path, module+"internal/apps")
+	return within(path, tuiPackage) || within(path, module+"internal/config") ||
+		within(path, module+"internal/app") || within(path, module+"internal/apps")
+}
+
+func appConfigImport(from, target string) bool {
+	return from == module+"internal/app" && target == module+"internal/config"
 }
 
 func appLayer(path string) bool {

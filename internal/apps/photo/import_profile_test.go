@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/config"
-	"dgs-toolbox/internal/tui"
 	"dgs-toolbox/internal/verifiedcopy"
 )
 
@@ -29,7 +29,7 @@ func TestCLIImportProfileFillsUnsetFlagsAndNeverMoves(t *testing.T) {
 	global.Photo.Import.Profiles = map[string]config.PhotoImportProfile{
 		"card": {Source: source, Dest: []string{library}, Ext: []string{"JPG"}},
 	}
-	flags := map[string]string{"profile": "card", "dest": "[]", "ext": "[]", "workers": "1", "duplicates": "skip", "incremental": "true", "move": "false", tui.GivenFlags: "[]"}
+	flags := map[string]string{"profile": "card", "dest": "[]", "ext": "[]", "workers": "1", "duplicates": "skip", "incremental": "true", "move": "false", dgsapp.GivenFlags: "[]"}
 	var out bytes.Buffer
 	if err := importDirectoriesContext(context.Background(), &out, nil, flags, global); err != nil {
 		t.Fatal(err, out.String())
@@ -46,7 +46,7 @@ func TestCLIImportProfileFillsUnsetFlagsAndNeverMoves(t *testing.T) {
 
 	// A given --dest replaces the profile's list.
 	flags["dest"] = `["` + other + `"]`
-	flags[tui.GivenFlags] = `["profile","dest"]`
+	flags[dgsapp.GivenFlags] = `["profile","dest"]`
 	if err := importDirectoriesContext(context.Background(), &out, nil, flags, global); err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestWithImportProfileFillsOnlyFlagsNotGiven(t *testing.T) {
 	}}
 	defaults := map[string]string{"profile": "card", "dest": "[]", "ext": "[]", "workers": "1", "duplicates": "skip", "incremental": "true", "organize": "false", "move": "false"}
 	flags := maps.Clone(defaults)
-	flags[tui.GivenFlags] = `["profile"]`
+	flags[dgsapp.GivenFlags] = `["profile"]`
 	args, merged, err := withImportProfile(nil, flags, global)
 	if err != nil {
 		t.Fatal(err)
@@ -86,7 +86,7 @@ func TestWithImportProfileFillsOnlyFlagsNotGiven(t *testing.T) {
 		t.Fatal("source not taken from the profile, or the caller's flags changed")
 	}
 	flags["workers"], flags["organize"] = "2", "false"
-	flags[tui.GivenFlags] = `["profile","workers","organize"]`
+	flags[dgsapp.GivenFlags] = `["profile","workers","organize"]`
 	_, merged, _ = withImportProfile(nil, flags, global)
 	if merged["workers"] != "2" || merged["organize"] != "false" {
 		t.Fatalf("given flags overridden: workers %q organize %q", merged["workers"], merged["organize"])
@@ -145,7 +145,7 @@ func TestAllowCheckRenameLocksEveryDestinationUntilReleased(t *testing.T) {
 func TestProfileCarriesAllowCheckRename(t *testing.T) {
 	global := config.Default()
 	global.Photo.Import.Profiles = map[string]config.PhotoImportProfile{"nas": {Source: "/card", Dest: []string{"/nas"}, AllowCheckRename: true}}
-	_, merged, err := withImportProfile(nil, map[string]string{"profile": "nas", "allow-check-rename": "false", tui.GivenFlags: `["profile"]`}, global)
+	_, merged, err := withImportProfile(nil, map[string]string{"profile": "nas", "allow-check-rename": "false", dgsapp.GivenFlags: `["profile"]`}, global)
 	if err != nil || merged["allow-check-rename"] != "true" {
 		t.Fatalf("allow-check-rename = %q, %v", merged["allow-check-rename"], err)
 	}
@@ -160,7 +160,7 @@ func TestProfileExtensionsMissingFromTheCardAreSkipped(t *testing.T) {
 	}
 	global := config.Default()
 	global.Photo.Import.Profiles = map[string]config.PhotoImportProfile{"raw": {Source: source, Dest: []string{library}, Ext: []string{"JPG", "CR2"}}}
-	flags := map[string]string{"profile": "raw", "dest": "[]", "ext": "[]", "workers": "1", "duplicates": "skip", "incremental": "true", tui.GivenFlags: `["profile"]`}
+	flags := map[string]string{"profile": "raw", "dest": "[]", "ext": "[]", "workers": "1", "duplicates": "skip", "incremental": "true", dgsapp.GivenFlags: `["profile"]`}
 	var out bytes.Buffer
 	if err := importDirectoriesContext(context.Background(), &out, nil, flags, global); err != nil {
 		t.Fatal(err, out.String())
@@ -172,7 +172,7 @@ func TestProfileExtensionsMissingFromTheCardAreSkipped(t *testing.T) {
 		t.Fatal("CR2 not imported", err)
 	}
 	// A typed --ext still refuses a misspelling.
-	flags["ext"], flags[tui.GivenFlags] = `["JPG"]`, `["profile","ext"]`
+	flags["ext"], flags[dgsapp.GivenFlags] = `["JPG"]`, `["profile","ext"]`
 	if err := importDirectoriesContext(context.Background(), &out, nil, flags, global); err == nil || !strings.Contains(err.Error(), "has extension JPG") {
 		t.Fatalf("typed ext: %v", err)
 	}
@@ -184,7 +184,7 @@ func TestFailedImportSaysSoInItsLastLine(t *testing.T) {
 	writeTree(t, source, "DCIM/IMG_0001.JPG")
 	// The destination's folder for DCIM is a file: nothing can be published.
 	writeTree(t, library, "DCIM")
-	flags := map[string]string{"dest": `["` + library + `"]`, "ext": "[]", "workers": "1", "duplicates": "skip", "incremental": "true", tui.GivenFlags: "[]"}
+	flags := map[string]string{"dest": `["` + library + `"]`, "ext": "[]", "workers": "1", "duplicates": "skip", "incremental": "true", dgsapp.GivenFlags: "[]"}
 	var out bytes.Buffer
 	err := importDirectoriesContext(context.Background(), &out, []string{source}, flags, config.Default())
 	if err == nil || !strings.HasPrefix(err.Error(), "IMPORT FAILED: none of 1 files") {

@@ -1,21 +1,25 @@
 package demo
 
-import "dgs-toolbox/internal/tui"
+import (
+	dgsapp "dgs-toolbox/internal/app"
+
+	tea "github.com/charmbracelet/bubbletea"
+)
 
 // New returns the root-level interactive component gallery.
-func New() tui.App {
-	return tui.App{
+func New() dgsapp.App {
+	return dgsapp.App{
 		ID:           "demo",
 		Help:         demoHelp,
 		Name:         "Component Demo",
 		Description:  "Interactive gallery of reusable TUI components",
 		Direct:       true,
 		NoConfigPart: true,
-		Commands: []tui.Command{{
+		Commands: []dgsapp.Command{{
 			ID:          "demo",
 			Name:        "Component Demo",
 			Description: "Explore reusable TUI components",
-			New: func() tui.CommandModel {
+			New: func() tea.Model {
 				return newModel()
 			},
 		}},

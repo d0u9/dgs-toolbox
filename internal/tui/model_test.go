@@ -1,6 +1,7 @@
 package tui
 
 import (
+	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/tui/stepper"
 	"slices"
 	"strings"
@@ -62,27 +63,27 @@ func (m stubCommand) CapturesShellKey(key string) bool {
 	return (m.captureQ && key == "q") || (m.captureCtrlC && key == "ctrl+c")
 }
 
-func newStub(label string) func() CommandModel {
-	return func() CommandModel { return stubCommand{label: label} }
+func newStub(label string) func() tea.Model {
+	return func() tea.Model { return stubCommand{label: label} }
 }
 
-var testApps = []App{
-	{ID: "photo", Name: "Photo", Commands: []Command{
+var testApps = []dgsapp.App{
+	{ID: "photo", Name: "Photo", Commands: []dgsapp.Command{
 		{ID: "import", Name: "Import", New: newStub("PHOTO IMPORT")},
 		{ID: "encode", Name: "Encode", New: newStub("PHOTO ENCODE")},
 	}},
-	{ID: "gpx", Name: "GPX", Commands: []Command{
+	{ID: "gpx", Name: "GPX", Commands: []dgsapp.Command{
 		{ID: "import", Name: "Import", New: newStub("GPX IMPORT")},
 		{ID: "inspect", Name: "Inspect", New: newStub("GPX INSPECT")},
 	}},
 }
 
 func TestDirectCommandUsesSingleBreadcrumbSegment(t *testing.T) {
-	apps := []App{{
+	apps := []dgsapp.App{{
 		ID: "demo", Name: "Component Demo", Direct: true,
-		Commands: []Command{{ID: "demo", Name: "Component Demo", New: newStub("DEMO")}},
+		Commands: []dgsapp.Command{{ID: "demo", Name: "Component Demo", New: newStub("DEMO")}},
 	}}
-	m := NewModel(apps, Launch{App: "demo", Command: "demo"})
+	m := NewModel(apps, dgsapp.Launch{App: "demo", Command: "demo"})
 	if got := m.breadcrumbTrail(); !slices.Equal(got, []string{"demo", "dgs"}) {
 		t.Fatalf("breadcrumb trail = %q, want the command then the shell", got)
 	}
@@ -107,12 +108,12 @@ func (m tabbedStub) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func TestCommandCanContributeTopBarTabs(t *testing.T) {
-	apps := []App{{ID: "capture", Name: "Capture", Direct: true, Commands: []Command{{
-		ID: "scan", Name: "Scan", New: func() CommandModel {
+	apps := []dgsapp.App{{ID: "capture", Name: "Capture", Direct: true, Commands: []dgsapp.Command{{
+		ID: "scan", Name: "Scan", New: func() tea.Model {
 			return tabbedStub{stubCommand{label: "SCAN"}}
 		},
 	}}}}
-	m := NewModel(apps, Launch{App: "capture", Command: "scan"})
+	m := NewModel(apps, dgsapp.Launch{App: "capture", Command: "scan"})
 	bar := ansi.Strip(m.topBar(100))
 	if !strings.HasPrefix(bar, "  SCAN   ") {
 		t.Fatalf("top bar does not show the active Scan tab at its minimum width: %q", bar)
@@ -123,17 +124,17 @@ func TestCommandCanContributeTopBarTabs(t *testing.T) {
 }
 
 func TestCommandCanContributeBreadcrumbState(t *testing.T) {
-	apps := []App{{ID: "photo", Name: "Photo", Commands: []Command{{
-		ID: "import", Name: "Import", New: func() CommandModel { return contextualStub{stubCommand{label: "IMPORT"}} },
+	apps := []dgsapp.App{{ID: "photo", Name: "Photo", Commands: []dgsapp.Command{{
+		ID: "import", Name: "Import", New: func() tea.Model { return contextualStub{stubCommand{label: "IMPORT"}} },
 	}}}}
-	m := NewModel(apps, Launch{App: "photo", Command: "import"})
+	m := NewModel(apps, dgsapp.Launch{App: "photo", Command: "import"})
 	if got := m.breadcrumbTrail(); !slices.Equal(got, []string{"scan", "import", "photo", "dgs"}) {
 		t.Fatalf("breadcrumb trail = %q, want it deepest first", got)
 	}
 }
 
 func TestGlobalPickerStartsLeafAndReturns(t *testing.T) {
-	m := NewModel(testApps, Launch{})
+	m := NewModel(testApps, dgsapp.Launch{})
 	if m.active != nil || len(m.choices()) != 4 {
 		t.Fatalf("global picker state = active %T, %d choices", m.active, len(m.choices()))
 	}
@@ -157,7 +158,7 @@ func TestGlobalPickerStartsLeafAndReturns(t *testing.T) {
 }
 
 func TestCommandPickerSupportsVimVerticalNavigation(t *testing.T) {
-	m := NewModel(testApps, Launch{})
+	m := NewModel(testApps, dgsapp.Launch{})
 	m = update(t, m, "j")
 	if m.selected != 1 {
 		t.Fatalf("j selected index %d, want 1", m.selected)
@@ -170,13 +171,13 @@ func TestCommandPickerSupportsVimVerticalNavigation(t *testing.T) {
 
 func TestSelectingCommandCreatesFreshModel(t *testing.T) {
 	created := 0
-	apps := []App{{ID: "photo", Name: "Photo", Commands: []Command{{
-		ID: "import", Name: "Import", New: func() CommandModel {
+	apps := []dgsapp.App{{ID: "photo", Name: "Photo", Commands: []dgsapp.Command{{
+		ID: "import", Name: "Import", New: func() tea.Model {
 			created++
 			return stubCommand{label: "PHOTO IMPORT"}
 		},
 	}}}}
-	m := NewModel(apps, Launch{App: "photo"})
+	m := NewModel(apps, dgsapp.Launch{App: "photo"})
 	m = update(t, m, "enter")
 	m = leaveActive(t, m)
 	m = update(t, m, "enter")
@@ -186,7 +187,7 @@ func TestSelectingCommandCreatesFreshModel(t *testing.T) {
 }
 
 func TestDomainPickerIsScoped(t *testing.T) {
-	m := NewModel(testApps, Launch{App: "gpx"})
+	m := NewModel(testApps, dgsapp.Launch{App: "gpx"})
 	choices := m.choices()
 	if len(choices) != 2 {
 		t.Fatalf("domain picker choices = %d, want 2", len(choices))
@@ -202,7 +203,7 @@ func TestDomainPickerIsScoped(t *testing.T) {
 }
 
 func TestDirectCommandEscapeReturnsToParentPickerThenConfirmsExit(t *testing.T) {
-	m := NewModel(testApps, Launch{App: "photo", Command: "import"})
+	m := NewModel(testApps, dgsapp.Launch{App: "photo", Command: "import"})
 	if m.active == nil || !strings.Contains(m.View(), "PHOTO IMPORT") {
 		t.Fatalf("direct command did not start:\n%s", m.View())
 	}
@@ -229,7 +230,7 @@ func TestDirectCommandEscapeReturnsToParentPickerThenConfirmsExit(t *testing.T) 
 }
 
 func TestQuitConfirmationCanBeCancelledWithoutDiscardingCommand(t *testing.T) {
-	m := NewModel(testApps, Launch{App: "gpx", Command: "inspect"})
+	m := NewModel(testApps, dgsapp.Launch{App: "gpx", Command: "inspect"})
 	m = update(t, m, "q")
 	if !m.confirmQuit || m.active == nil {
 		t.Fatal("q should request confirmation and preserve the active command")
@@ -241,7 +242,7 @@ func TestQuitConfirmationCanBeCancelledWithoutDiscardingCommand(t *testing.T) {
 }
 
 func TestCommandQuitRequestUsesSharedConfirmation(t *testing.T) {
-	m := NewModel(testApps, Launch{App: "gpx", Command: "inspect"})
+	m := NewModel(testApps, dgsapp.Launch{App: "gpx", Command: "inspect"})
 	updated, cmd := m.Update(RequestQuitMsg{})
 	m = updated.(Model)
 	if cmd != nil || !m.confirmQuit || !m.quitDialog.CancelChosen() {
@@ -253,12 +254,12 @@ func TestCommandQuitRequestUsesSharedConfirmation(t *testing.T) {
 }
 
 func TestActiveTextEditorCanCaptureQFromShell(t *testing.T) {
-	apps := []App{{ID: "photo", Name: "Photo", Commands: []Command{{
-		ID: "import", Name: "Import", New: func() CommandModel {
+	apps := []dgsapp.App{{ID: "photo", Name: "Photo", Commands: []dgsapp.Command{{
+		ID: "import", Name: "Import", New: func() tea.Model {
 			return stubCommand{label: "PHOTO IMPORT", captureQ: true}
 		},
 	}}}}
-	m := NewModel(apps, Launch{App: "photo", Command: "import"})
+	m := NewModel(apps, dgsapp.Launch{App: "photo", Command: "import"})
 	m = update(t, m, "q")
 	active := m.active.(stubCommand)
 	if m.confirmQuit || !active.capturedQ {
@@ -267,12 +268,12 @@ func TestActiveTextEditorCanCaptureQFromShell(t *testing.T) {
 }
 
 func TestActiveWorkCanCaptureCtrlCFromShell(t *testing.T) {
-	apps := []App{{ID: "photo", Name: "Photo", Commands: []Command{{
-		ID: "import", Name: "Import", New: func() CommandModel {
+	apps := []dgsapp.App{{ID: "photo", Name: "Photo", Commands: []dgsapp.Command{{
+		ID: "import", Name: "Import", New: func() tea.Model {
 			return stubCommand{label: "PHOTO IMPORT", captureCtrlC: true}
 		},
 	}}}}
-	m := NewModel(apps, Launch{App: "photo", Command: "import"})
+	m := NewModel(apps, dgsapp.Launch{App: "photo", Command: "import"})
 	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
 	m = updated.(Model)
 	active := m.active.(stubCommand)
@@ -282,7 +283,7 @@ func TestActiveWorkCanCaptureCtrlCFromShell(t *testing.T) {
 }
 
 func TestCtrlZSuspends(t *testing.T) {
-	m := NewModel(testApps, Launch{})
+	m := NewModel(testApps, dgsapp.Launch{})
 	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlZ})
 	if cmd == nil {
 		t.Fatal("ctrl+z should suspend")
@@ -293,7 +294,7 @@ func TestCtrlZSuspends(t *testing.T) {
 }
 
 func TestHelpIsContextual(t *testing.T) {
-	m := NewModel(testApps, Launch{})
+	m := NewModel(testApps, dgsapp.Launch{})
 	m = update(t, m, "?")
 	if !strings.Contains(m.View(), "PICKER HELP") {
 		t.Fatalf("picker help missing:\n%s", m.View())
@@ -308,7 +309,7 @@ func TestHelpIsContextual(t *testing.T) {
 }
 
 func TestViewFillsTerminalAndBarsStayOneRow(t *testing.T) {
-	m := NewModel(testApps, Launch{})
+	m := NewModel(testApps, dgsapp.Launch{})
 	m.now = time.Date(2026, time.September, 7, 9, 7, 5, 0, time.Local)
 	updated, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	m = updated.(Model)
@@ -331,7 +332,7 @@ func TestViewFillsTerminalAndBarsStayOneRow(t *testing.T) {
 }
 
 func TestTopBarPlacesTabLeftAndBreadcrumbBeforeClockRight(t *testing.T) {
-	m := NewModel(testApps, Launch{App: "photo", Command: "import"})
+	m := NewModel(testApps, dgsapp.Launch{App: "photo", Command: "import"})
 	m.now = time.Date(2026, time.September, 9, 9, 7, 5, 0, time.Local)
 	bar := ansi.Strip(m.topBar(100))
 	if !strings.HasPrefix(bar, " PHOTO IMPORT ") {
@@ -345,7 +346,7 @@ func TestTopBarPlacesTabLeftAndBreadcrumbBeforeClockRight(t *testing.T) {
 }
 
 func TestTopBarShowsLiveSystemRates(t *testing.T) {
-	m := NewModel(testApps, Launch{App: "photo", Command: "import"})
+	m := NewModel(testApps, dgsapp.Launch{App: "photo", Command: "import"})
 	m.now = time.Date(2026, time.September, 9, 9, 7, 5, 0, time.Local)
 	m.metrics = shellMetrics{ready: true, cpuPercent: 17, networkUp: 2 * 1024 * 1024, networkDown: 3 * 1024, diskRead: 4 * 1024 * 1024, diskWrite: 5 * 1024}
 	bar := ansi.Strip(m.topBar(180))
@@ -357,7 +358,7 @@ func TestTopBarShowsLiveSystemRates(t *testing.T) {
 }
 
 func TestTopBarMetricCellsKeepStableWidth(t *testing.T) {
-	m := NewModel(testApps, Launch{App: "photo", Command: "import"})
+	m := NewModel(testApps, dgsapp.Launch{App: "photo", Command: "import"})
 	m.metrics = shellMetrics{ready: true, cpuPercent: 1, networkUp: 1, networkDown: 1, diskRead: 1, diskWrite: 1}
 	first := ansi.Strip(m.topBarMetadata(180))
 	m.metrics = shellMetrics{ready: true, cpuPercent: 100, networkUp: 999 * 1024 * 1024, networkDown: 88 * 1024, diskRead: 7 * 1024 * 1024 * 1024, diskWrite: 66 * 1024 * 1024}
@@ -368,7 +369,7 @@ func TestTopBarMetricCellsKeepStableWidth(t *testing.T) {
 }
 
 func TestTopBarVisibilityCanDisableIndividualGlobalCells(t *testing.T) {
-	m := NewModelWithConfig(testApps, Launch{App: "photo", Command: "import"}, dgsconfig.TopBarVisibility{
+	m := NewModelWithConfig(testApps, dgsapp.Launch{App: "photo", Command: "import"}, dgsconfig.TopBarVisibility{
 		Disk: true, Network: false, CPU: true, Time: false,
 	})
 	m.metrics = shellMetrics{ready: true, cpuPercent: 12, diskRead: 1024, diskWrite: 2048}
@@ -392,7 +393,7 @@ func TestMetricsCalculateRatesFromCounterDeltas(t *testing.T) {
 }
 
 func TestBarsNeverWrapInNarrowTerminal(t *testing.T) {
-	m := NewModel(testApps, Launch{App: "photo", Command: "encode"})
+	m := NewModel(testApps, dgsapp.Launch{App: "photo", Command: "encode"})
 	for _, bar := range []string{m.topBar(18), m.statusBar(18)} {
 		if got := lipgloss.Width(bar); got != 18 {
 			t.Fatalf("bar width = %d, want 18: %q", got, bar)
@@ -479,10 +480,10 @@ func (m twoTabStub) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func TestShortTabsKeepAMinimumWidth(t *testing.T) {
-	apps := []App{{ID: "capture", Name: "Capture", Direct: true, Commands: []Command{{
-		ID: "scan", Name: "Scan", New: func() CommandModel { return twoTabStub{stubCommand: stubCommand{label: "SCAN"}} },
+	apps := []dgsapp.App{{ID: "capture", Name: "Capture", Direct: true, Commands: []dgsapp.Command{{
+		ID: "scan", Name: "Scan", New: func() tea.Model { return twoTabStub{stubCommand: stubCommand{label: "SCAN"}} },
 	}}}}
-	m := NewModel(apps, Launch{App: "capture", Command: "scan"})
+	m := NewModel(apps, dgsapp.Launch{App: "capture", Command: "scan"})
 	bar := ansi.Strip(m.topBar(100))
 	if !strings.HasPrefix(bar, "  SCAN      ROUTE  ") {
 		t.Fatalf("tabs are not padded to the minimum width and separated: %q", bar)
@@ -496,10 +497,10 @@ func TestShortTabsKeepAMinimumWidth(t *testing.T) {
 }
 
 func TestClickingATabTellsTheCommandWhichTabWasSelected(t *testing.T) {
-	apps := []App{{ID: "capture", Name: "Capture", Direct: true, Commands: []Command{{
-		ID: "scan", Name: "Scan", New: func() CommandModel { return twoTabStub{stubCommand: stubCommand{label: "SCAN"}} },
+	apps := []dgsapp.App{{ID: "capture", Name: "Capture", Direct: true, Commands: []dgsapp.Command{{
+		ID: "scan", Name: "Scan", New: func() tea.Model { return twoTabStub{stubCommand: stubCommand{label: "SCAN"}} },
 	}}}}
-	m := NewModel(apps, Launch{App: "capture", Command: "scan"})
+	m := NewModel(apps, dgsapp.Launch{App: "capture", Command: "scan"})
 	updated, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 24})
 	m = updated.(Model)
 
@@ -527,7 +528,7 @@ func TestClickingATabTellsTheCommandWhichTabWasSelected(t *testing.T) {
 // column inside one: the dialog names the command, and staying leaves the
 // session exactly as it was.
 func TestLeavingACommandIsConfirmed(t *testing.T) {
-	m := NewModel(testApps, Launch{App: "photo", Command: "import"})
+	m := NewModel(testApps, dgsapp.Launch{App: "photo", Command: "import"})
 	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEsc})
 	m = updated.(Model)
 	if cmd != nil || m.active == nil {

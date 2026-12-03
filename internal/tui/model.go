@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	dgsapp "dgs-toolbox/internal/app"
 	dgsconfig "dgs-toolbox/internal/config"
 	"dgs-toolbox/internal/tui/confirm"
 
@@ -19,7 +20,7 @@ type choice struct {
 // Model is the single shell model. It owns the picker and exactly one active
 // leaf command; replacing or leaving a command discards its model.
 type Model struct {
-	apps          []App
+	apps          []dgsapp.App
 	pickerApp     int
 	selected      int
 	pickerHelp    bool
@@ -46,11 +47,11 @@ type Model struct {
 type tickMsg time.Time
 
 // NewModel creates either a scoped picker or a directly active leaf command.
-func NewModel(apps []App, launch Launch) Model {
+func NewModel(apps []dgsapp.App, launch dgsapp.Launch) Model {
 	return NewModelWithGlobalConfig(apps, launch, dgsconfig.Default())
 }
 
-func NewModelWithConfig(apps []App, launch Launch, topBar dgsconfig.TopBarVisibility) Model {
+func NewModelWithConfig(apps []dgsapp.App, launch dgsapp.Launch, topBar dgsconfig.TopBarVisibility) Model {
 	global := dgsconfig.Default()
 	global.Shell.TopBar.Disk = boolPointer(topBar.Disk)
 	global.Shell.TopBar.Network = boolPointer(topBar.Network)
@@ -61,7 +62,7 @@ func NewModelWithConfig(apps []App, launch Launch, topBar dgsconfig.TopBarVisibi
 
 func boolPointer(value bool) *bool { return &value }
 
-func NewModelWithGlobalConfig(apps []App, launch Launch, global dgsconfig.Config) Model {
+func NewModelWithGlobalConfig(apps []dgsapp.App, launch dgsapp.Launch, global dgsconfig.Config) Model {
 	m := Model{
 		apps:             apps,
 		pickerApp:        -1,
@@ -309,11 +310,18 @@ func (m Model) activate(selected choice) Model {
 		m.launchErr = err.Error()
 		return m
 	}
+	var model tea.Model
 	if command.NewWithConfig != nil {
-		m.active = command.NewWithConfig(m.globalConfig)
+		model = command.NewWithConfig(m.globalConfig)
 	} else {
-		m.active = command.New()
+		model = command.New()
 	}
+	active, ok := model.(CommandModel)
+	if !ok {
+		m.launchErr = fmt.Sprintf("command %q returned incompatible model %T", command.ID, model)
+		return m
+	}
+	m.active = active
 	m.activeApp = selected.appIndex
 	m.activeCommand = selected.commandIndex
 	m.pickerHelp = false
@@ -375,7 +383,7 @@ func (m Model) choiceLabel(selected choice) string {
 	return app.Name + " / " + command.Name
 }
 
-func findApp(apps []App, id string) int {
+func findApp(apps []dgsapp.App, id string) int {
 	for i := range apps {
 		if apps[i].ID == id {
 			return i
@@ -384,7 +392,7 @@ func findApp(apps []App, id string) int {
 	return -1
 }
 
-func findCommand(app App, id string) int {
+func findCommand(app dgsapp.App, id string) int {
 	for i := range app.Commands {
 		if app.Commands[i].ID == id {
 			return i

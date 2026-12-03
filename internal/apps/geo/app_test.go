@@ -3,12 +3,12 @@ package geo
 import (
 	"testing"
 
+	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/config"
-	"dgs-toolbox/internal/tui"
 )
 
 func TestGPXFlagsRejectBadValues(t *testing.T) {
-	var flags []tui.Flag
+	var flags []dgsapp.Flag
 	for _, flag := range New().Commands[0].Flags {
 		if flag.Name != "dir" {
 			flags = append(flags, flag)

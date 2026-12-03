@@ -1,29 +1,31 @@
 package photo
 
 import (
+	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/apps/photo/postprocess"
 	"dgs-toolbox/internal/config"
-	"dgs-toolbox/internal/tui"
+
+	tea "github.com/charmbracelet/bubbletea"
 )
 
 // New returns the Photo app definition. It contains no Bubble Tea program of
 // its own, so the same app can be embedded in the toolbox or launched alone.
-func New() tui.App {
-	return tui.App{
+func New() dgsapp.App {
+	return dgsapp.App{
 		ID:          "photo",
 		Help:        appHelp,
 		Name:        "Photo",
 		Description: "Photo tools",
-		Commands: []tui.Command{
+		Commands: []dgsapp.Command{
 			{
 				ID:          "import",
 				Help:        importHelp,
 				Name:        "Import",
 				Description: "Import photos with independently verified publication.",
-				New: func() tui.CommandModel {
+				New: func() tea.Model {
 					return newImportModel()
 				},
-				NewWithConfig: func(global config.Config) tui.CommandModel {
+				NewWithConfig: func(global config.Config) tea.Model {
 					source, destinations := global.PhotoImportPaths()
 					return newImportModelWithSettings(global.PhotoImportStateFile(), source, destinations...).(importModel).withProfiles(global)
 				},
@@ -33,17 +35,17 @@ func New() tui.App {
 				Name:        "Encode",
 				Description: "Encode photos as JPEG with verified publication.",
 				Help:        encodeHelp,
-				New: func() tui.CommandModel {
+				New: func() tea.Model {
 					return newEncodeModel(config.Default().Photo.Encode)
 				},
-				NewWithConfig: func(global config.Config) tui.CommandModel { return newEncodeModel(global.Photo.Encode) },
+				NewWithConfig: func(global config.Config) tea.Model { return newEncodeModel(global.Photo.Encode) },
 			},
 		},
-		Actions: []tui.Action{
+		Actions: []dgsapp.Action{
 			{
 				ID: "import", Help: importHelp, Usage: "[<source>]", MaxArgs: 1, // no source with --profile
 				Description: "Import originals into independently verified destinations.",
-				Flags: []tui.ActionFlag{
+				Flags: []dgsapp.ActionFlag{
 					{Name: "profile", Bare: listProfiles, Usage: "run a profile from photo/config.json: its source, destinations and settings; alone, list them"},
 					{Name: "dest", Repeatable: true, Usage: "destination directory; repeat for each copy"},
 					{Name: "move", Bool: true, Usage: "delete each source only after every destination verifies it"},
@@ -65,7 +67,7 @@ func New() tui.App {
 				Usage:       "<folder>",
 				Description: "Move photos in a folder into capture-date folders (YYYYMMDD by default).",
 				Args:        1,
-				Flags: []tui.ActionFlag{
+				Flags: []dgsapp.ActionFlag{
 					{Name: "yes", Shorthand: "y", Bool: true, Usage: "move into date folders that already exist without asking"},
 					{Name: "dry-run", Shorthand: "n", Bool: true, Usage: "show where each photo would go without moving anything"},
 					{Name: "recursive", Shorthand: "r", Bool: true, Usage: "also organize photos in subfolders (hidden folders are skipped)"},

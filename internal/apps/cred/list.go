@@ -6,13 +6,13 @@ import (
 	"strings"
 	"text/tabwriter"
 
+	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/config"
 	"dgs-toolbox/internal/cred/recipients"
-	"dgs-toolbox/internal/tui"
 )
 
-func listAction(kind string) tui.Action {
-	return tui.Action{
+func listAction(kind string) dgsapp.Action {
+	return dgsapp.Action{
 		ID:          kind,
 		Description: "List recipient " + kind + " without opening the TUI.",
 		Help:        "Read hosts/groups from recipients in cred/config.json. No vault or private keys are opened.\nExamples:\n  dgs cred key " + kind + "\n  dgs --config /path/to/config-directory cred key " + kind,

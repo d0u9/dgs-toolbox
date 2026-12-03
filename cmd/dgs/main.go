@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 
+	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/apps"
 	"dgs-toolbox/internal/cli"
 	"dgs-toolbox/internal/tui"
@@ -11,7 +12,7 @@ import (
 
 func main() {
 	registry := apps.All()
-	run := func(launch tui.Launch) error {
+	run := func(launch dgsapp.Launch) error {
 		return tui.Run(registry, launch)
 	}
 	if err := cli.NewRootCommand(registry, run).Execute(); err != nil {

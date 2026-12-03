@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"slices"
 
+	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/buildinfo"
 	"dgs-toolbox/internal/config"
-	"dgs-toolbox/internal/tui"
 
 	"github.com/spf13/cobra"
 )
@@ -15,7 +15,7 @@ import (
 // NewRootCommand builds the dgs command hierarchy from the same app registry
 // rendered by the TUI. The runner is injected so routing can be tested without
 // opening a terminal.
-func NewRootCommand(apps []tui.App, run tui.Runner) *cobra.Command {
+func NewRootCommand(apps []dgsapp.App, run dgsapp.Runner) *cobra.Command {
 	var exportConfig bool
 	var configPath string
 	root := &cobra.Command{
@@ -46,7 +46,7 @@ func NewRootCommand(apps []tui.App, run tui.Runner) *cobra.Command {
 				}
 				return err
 			}
-			return run(tui.Launch{ConfigPath: configPath})
+			return run(dgsapp.Launch{ConfigPath: configPath})
 		},
 	}
 	root.Flags().BoolVar(&exportConfig, "export-config", false, "write a default config.json for every command into a directory")
@@ -58,7 +58,7 @@ func NewRootCommand(apps []tui.App, run tui.Runner) *cobra.Command {
 	return root
 }
 
-func newAppCommand(app tui.App, run tui.Runner, configPath *string) *cobra.Command {
+func newAppCommand(app dgsapp.App, run dgsapp.Runner, configPath *string) *cobra.Command {
 	if app.Direct && len(app.Commands) == 1 {
 		leaf := app.Commands[0]
 		command := &cobra.Command{
@@ -76,7 +76,7 @@ func newAppCommand(app tui.App, run tui.Runner, configPath *string) *cobra.Comma
 			if report, ok := chosen(); ok {
 				return runReport(cmd, report, *configPath, app.ID, leaf.Flags)
 			}
-			return run(tui.Launch{App: app.ID, Command: leaf.ID, ConfigPath: *configPath, Flags: given(cmd)})
+			return run(dgsapp.Launch{App: app.ID, Command: leaf.ID, ConfigPath: *configPath, Flags: given(cmd)})
 		}
 		addActions(command, app.ID, app.Actions, configPath, nil)
 		return command
@@ -96,7 +96,7 @@ func newAppCommand(app tui.App, run tui.Runner, configPath *string) *cobra.Comma
 			// Nothing to open: an app of Actions alone lists them.
 			return cmd.Help()
 		}
-		return run(tui.Launch{App: app.ID, ConfigPath: *configPath})
+		return run(dgsapp.Launch{App: app.ID, ConfigPath: *configPath})
 	}
 
 	for _, leaf := range app.Commands {
@@ -109,7 +109,7 @@ func newAppCommand(app tui.App, run tui.Runner, configPath *string) *cobra.Comma
 		}
 		given := addFlags(sub, leaf.Flags)
 		sub.RunE = func(cmd *cobra.Command, _ []string) error {
-			return run(tui.Launch{App: app.ID, Command: leaf.ID, ConfigPath: *configPath, Flags: given(cmd)})
+			return run(dgsapp.Launch{App: app.ID, Command: leaf.ID, ConfigPath: *configPath, Flags: given(cmd)})
 		}
 		command.AddCommand(sub)
 	}
@@ -118,7 +118,7 @@ func newAppCommand(app tui.App, run tui.Runner, configPath *string) *cobra.Comma
 }
 
 // addActions registers an app's shell-only subcommands.
-func addActions(command *cobra.Command, part string, actions []tui.Action, configPath *string, workspaces []tui.Command) {
+func addActions(command *cobra.Command, part string, actions []dgsapp.Action, configPath *string, workspaces []dgsapp.Command) {
 	for _, action := range actions {
 		action := action
 		if len(action.Actions) > 0 {
@@ -142,7 +142,7 @@ func addActions(command *cobra.Command, part string, actions []tui.Action, confi
 					}
 				}
 				encodedGiven, _ := json.Marshal(givenNames)
-				flags[tui.GivenFlags] = string(encodedGiven)
+				flags[dgsapp.GivenFlags] = string(encodedGiven)
 				for _, flag := range action.Flags {
 					if flag.Repeatable {
 						values, err := cmd.Flags().GetStringArray(flag.Name)
@@ -261,7 +261,7 @@ func addActions(command *cobra.Command, part string, actions []tui.Action, confi
 // Args; at least MinArgs when it accepts a variable number, since a selector
 // is one or more terms; or between the two when it also has a ceiling, since
 // a directory that defaults to a configured one is none or one.
-func actionArgs(action tui.Action) cobra.PositionalArgs {
+func actionArgs(action dgsapp.Action) cobra.PositionalArgs {
 	switch {
 	case action.MaxArgs > 0:
 		return cobra.RangeArgs(action.MinArgs, action.MaxArgs)
@@ -273,7 +273,7 @@ func actionArgs(action tui.Action) cobra.PositionalArgs {
 
 // addFlags registers a command's flags and returns the ones given on the
 // command line, so flags left out keep the configured values.
-func addFlags(command *cobra.Command, flags []tui.Flag) func(*cobra.Command) map[string]string {
+func addFlags(command *cobra.Command, flags []dgsapp.Flag) func(*cobra.Command) map[string]string {
 	for _, flag := range flags {
 		command.Flags().String(flag.Name, "", flag.Usage)
 	}
@@ -298,8 +298,8 @@ func workspaceValue(command *cobra.Command, name string) (string, bool) {
 	return command.Flags().Lookup(name).Value.String(), true
 }
 
-func workspaceFlags(workspaces []tui.Command, id string) []tui.Flag {
-	if index := slices.IndexFunc(workspaces, func(workspace tui.Command) bool { return workspace.ID == id }); index >= 0 {
+func workspaceFlags(workspaces []dgsapp.Command, id string) []dgsapp.Flag {
+	if index := slices.IndexFunc(workspaces, func(workspace dgsapp.Command) bool { return workspace.ID == id }); index >= 0 {
 		return workspaces[index].Flags
 	}
 	return nil
@@ -307,23 +307,23 @@ func workspaceFlags(workspaces []tui.Command, id string) []tui.Flag {
 
 // addReports turns an app's reports into flags on its command and returns the
 // one the caller asked for. A report answers on stdout and never opens the TUI.
-func addReports(command *cobra.Command, reports []tui.Report) func() (tui.Report, bool) {
+func addReports(command *cobra.Command, reports []dgsapp.Report) func() (dgsapp.Report, bool) {
 	selected := make([]bool, len(reports))
 	for index, report := range reports {
 		command.Flags().BoolVar(&selected[index], report.Flag, false, report.Description)
 	}
-	return func() (tui.Report, bool) {
+	return func() (dgsapp.Report, bool) {
 		for index, chosen := range selected {
 			if chosen {
 				return reports[index], true
 			}
 		}
-		return tui.Report{}, false
+		return dgsapp.Report{}, false
 	}
 }
 
 // runReport loads the configuration the report reads and writes it to stdout.
-func runReport(command *cobra.Command, report tui.Report, configPath, app string, flags []tui.Flag) error {
+func runReport(command *cobra.Command, report dgsapp.Report, configPath, app string, flags []dgsapp.Flag) error {
 	global, err := loadWithFlags(command, configPath, app, flags)
 	if err != nil {
 		return err
@@ -331,7 +331,7 @@ func runReport(command *cobra.Command, report tui.Report, configPath, app string
 	return report.Run(command.OutOrStdout(), global)
 }
 
-func loadWithFlags(command *cobra.Command, path, part string, flags []tui.Flag) (config.Config, error) {
+func loadWithFlags(command *cobra.Command, path, part string, flags []dgsapp.Flag) (config.Config, error) {
 	global, err := config.LoadFor(path, part)
 	if err != nil {
 		return global, err
