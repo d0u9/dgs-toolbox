@@ -17,6 +17,20 @@ import (
 	"dgs-toolbox/internal/doc/tree"
 )
 
+func TestServeReusesProcessURL(t *testing.T) {
+	settings := Settings{Addr: "127.0.0.1:0", Root: t.TempDir(), CacheDir: t.TempDir()}
+	first, err := Serve(settings)
+	must(t, err)
+	if !strings.HasPrefix(first, "http://127.0.0.1:") || !strings.HasSuffix(first, "/") {
+		t.Fatalf("Serve URL = %q, want a loopback URL with a trailing slash", first)
+	}
+	second, err := Serve(Settings{Addr: "invalid address"})
+	must(t, err)
+	if second != first {
+		t.Fatalf("second Serve URL = %q, want initial URL %q", second, first)
+	}
+}
+
 func must(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {

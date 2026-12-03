@@ -3,6 +3,7 @@ package webgraph
 import (
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -106,5 +107,28 @@ func TestServer_StartsOnce(t *testing.T) {
 	}
 	if !strings.HasPrefix(first, "http://127.0.0.1:") {
 		t.Fatalf("URL = %q, want loopback", first)
+	}
+}
+
+func TestServer_InstancesStartIndependently(t *testing.T) {
+	var first, second Server
+	load := func() (Graph, error) { return testGraph(), nil }
+	firstURL, err := first.Start("127.0.0.1:0", load)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondURL, err := second.Start("127.0.0.1:0", load)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if firstURL == secondURL {
+		t.Fatalf("distinct instances share URL %q", firstURL)
+	}
+}
+
+func TestPageURLPresentsWildcardAsLoopback(t *testing.T) {
+	addr := &net.TCPAddr{IP: net.IPv6zero, Port: 1234}
+	if url := pageURL(addr); url != "http://127.0.0.1:1234" {
+		t.Fatalf("wildcard address URL = %q", url)
 	}
 }

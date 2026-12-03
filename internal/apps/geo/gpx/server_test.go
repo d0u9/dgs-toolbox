@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -26,6 +28,29 @@ import (
 	"dgs-toolbox/internal/geo/osrm"
 	"dgs-toolbox/internal/geo/sidecar"
 )
+
+func TestServeKeepsInitialTilesError(t *testing.T) {
+	badTiles := errors.New("invalid test tiles")
+	first, err := Serve(Settings{Addr: "invalid address", tilesErr: badTiles})
+	if first != "" || err == nil || err.Error() != badTiles.Error() {
+		t.Fatalf("first Serve = %q, %v; want the tiles error", first, err)
+	}
+	second, secondErr := Serve(Settings{Addr: "127.0.0.1:0"})
+	if second != "" || !errors.Is(secondErr, err) {
+		t.Fatalf("second Serve = %q, %v; want the initial tiles error", second, secondErr)
+	}
+}
+
+func TestPageURL(t *testing.T) {
+	explicit := &net.TCPAddr{IP: net.ParseIP("192.0.2.10"), Port: 1234}
+	if actual := pageURL(explicit); actual != "http://192.0.2.10:1234/" {
+		t.Fatalf("explicit address URL = %q", actual)
+	}
+	wildcard := &net.TCPAddr{IP: net.IPv4zero, Port: 1234}
+	if actual, want := pageURL(wildcard), "http://"+net.JoinHostPort(lanIP().String(), "1234")+"/"; actual != want {
+		t.Fatalf("wildcard address URL = %q, want %q", actual, want)
+	}
+}
 
 func testdataDir(t *testing.T) string {
 	t.Helper()
