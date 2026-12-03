@@ -106,12 +106,22 @@ func writeTargetReport(out io.Writer, g config.Config) error {
 // bundleOnly are the flags export offers from deploy build, for --bundle.
 var bundleOnly = []string{"download", "services", "install-root", "label-prefix", "tool"}
 
+// bundleFlags are bundleOnly as export offers them: each says it needs
+// --bundle.
+func bundleFlags() []dgsapp.Flag {
+	flags := rhumbFlags([]string{"deploy", "build"}, bundleOnly...)
+	for i := range flags {
+		flags[i].Usage = "with --bundle, " + flags[i].Usage
+	}
+	return flags
+}
+
 func exportAction(in io.Reader, out io.Writer, args []string, flags dgsapp.Flags, g config.Config) error {
 	if flags.Bool("bundle") {
 		return exportBundles(in, out, args, flags, g)
 	}
 	for _, name := range bundleOnly {
-		if flags.String(name) != "" {
+		if flags.Given(name) {
 			return fmt.Errorf("--%s chooses how a bundle is built; it needs --bundle", name)
 		}
 	}

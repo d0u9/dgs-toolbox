@@ -48,7 +48,7 @@ func New() dgsapp.App {
 			MinArgs:     1,
 			Flags: slices.Concat(rhumbFlags([]string{"export"}), []dgsapp.Flag{
 				{Name: "bundle", Kind: dgsapp.KindBool, Usage: "build a deploy bundle per instance with a manifest, as rhumb deploy build does"},
-			}, rhumbFlags([]string{"deploy", "build"}, bundleOnly...)),
+			}, bundleFlags()),
 			RunWithConfig: exportAction,
 		}, {
 			ID:            "bundle",
