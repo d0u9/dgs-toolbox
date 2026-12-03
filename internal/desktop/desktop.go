@@ -13,6 +13,19 @@ func Open(target string) error {
 	return start(openCommand(runtime.GOOS, target))
 }
 
+// QuickLook previews a file in macOS Quick Look, or opens it in its default
+// application where there is no Quick Look.
+func QuickLook(path string) error {
+	return start(quickLookCommand(runtime.GOOS, path))
+}
+
+func quickLookCommand(goos, path string) []string {
+	if goos == "darwin" {
+		return []string{"qlmanage", "-p", path}
+	}
+	return openCommand(goos, path)
+}
+
 // Reveal shows path in the file manager: selected inside its folder where the
 // file manager supports that (macOS, Windows), otherwise its folder opened.
 func Reveal(path string) error {

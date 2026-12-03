@@ -2,14 +2,13 @@ package photo
 
 import (
 	"context"
+	"dgs-toolbox/internal/desktop"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"sort"
 	"strings"
@@ -1444,16 +1443,10 @@ func (m importModel) runMenuAction(id string) (tea.Model, tea.Cmd) {
 
 func openFileCmd(path string, quickLook bool) tea.Cmd {
 	return func() tea.Msg {
-		var command *exec.Cmd
-		switch {
-		case runtime.GOOS == "darwin" && quickLook:
-			command = exec.Command("qlmanage", "-p", path)
-		case runtime.GOOS == "darwin":
-			command = exec.Command("open", path)
-		default:
-			command = exec.Command("xdg-open", path)
+		if quickLook {
+			return desktop.QuickLook(path)
 		}
-		return command.Start()
+		return desktop.Open(path)
 	}
 }
 

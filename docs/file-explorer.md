@@ -113,7 +113,7 @@ R              Refresh the filesystem tree
 
 `a` opens a name input at the bottom. When a directory is focused, create inside it; when a file is focused, create beside it. `r` opens the same input with the current name. Accept only a single valid path segment.
 
-`d` opens a bottom confirmation naming the target. Only `y` deletes it; `n` or `Esc` cancels. Show confirmation controls in this area once—do not repeat them in the Explorer footer or global status bar.
+`d` opens a bottom confirmation naming the target. Only `y` moves it to the trash, where it can be taken back; `n` or `Esc` cancels. A rename never replaces an existing name; it is refused instead. Show confirmation controls in this area once—do not repeat them in the Explorer footer or global status bar.
 
 The Explorer root cannot be renamed or deleted. `R` discards cached entries and reloads the root.
 

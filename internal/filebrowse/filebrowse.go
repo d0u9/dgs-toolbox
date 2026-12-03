@@ -7,6 +7,7 @@
 package filebrowse
 
 import (
+	"dgs-toolbox/internal/atomicfile"
 	"errors"
 	"io/fs"
 	"os"
@@ -16,8 +17,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"dgs-toolbox/internal/verifiedcopy"
 )
 
 // Entry is one row of a listing: a folder, or a file that passed the filter.
@@ -260,11 +259,8 @@ func Rename(path, name string) (string, error) {
 	if target == full {
 		return full, nil
 	}
-	if _, err := os.Lstat(target); err == nil {
-		return "", ErrExists
-	}
-	err = verifiedcopy.Publish(full, target)
-	if errors.Is(err, verifiedcopy.ErrNoExclusiveRename) {
+	err = atomicfile.MoveExclusive(full, target)
+	if errors.Is(err, atomicfile.ErrNoExclusiveRename) {
 		err = checkThenRename(full, target)
 	}
 	if errors.Is(err, os.ErrExist) {

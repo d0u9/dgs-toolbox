@@ -1,6 +1,8 @@
 package fileexplorer
 
 import (
+	"dgs-toolbox/internal/desktop"
+	"dgs-toolbox/internal/filebrowse"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -41,9 +43,11 @@ func runOperation(id int64, kind operationKind, source, destination string) tea.
 		case createDirectory:
 			err = os.Mkdir(destination, 0o755)
 		case renameEntry:
-			err = os.Rename(source, destination)
+			// Never over an existing name; see filebrowse.Rename.
+			_, err = filebrowse.Rename(source, filepath.Base(destination))
 		case deleteEntry:
-			err = os.RemoveAll(source)
+			// Into the trash, where a mistaken delete can be taken back.
+			_, err = desktop.Trash(source)
 		}
 		return operationMsg{id: id, kind: kind, source: source, destination: destination, err: err}
 	}

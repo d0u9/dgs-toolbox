@@ -1,10 +1,10 @@
 package capture
 
 import (
+	"dgs-toolbox/internal/desktop"
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -1174,9 +1174,7 @@ func quickLook(path string) tea.Cmd {
 	if path == "" || runtime.GOOS != "darwin" {
 		return nil
 	}
-	return func() tea.Msg {
-		return exec.Command("qlmanage", "-p", path).Start()
-	}
+	return func() tea.Msg { return desktop.QuickLook(path) }
 }
 
 func (m *model) toggleSelectedCapture() {

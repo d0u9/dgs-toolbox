@@ -1,11 +1,10 @@
 package fileexplorer
 
 import (
+	"dgs-toolbox/internal/desktop"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strings"
 	"sync/atomic"
@@ -312,15 +311,7 @@ func (t Model) updateMouse(msg tea.MouseMsg) (Model, string, tea.Cmd) {
 }
 
 func previewFile(path string) tea.Cmd {
-	return func() tea.Msg {
-		var command *exec.Cmd
-		if runtime.GOOS == "darwin" {
-			command = exec.Command("qlmanage", "-p", path)
-		} else {
-			command = exec.Command("xdg-open", path)
-		}
-		return command.Start()
-	}
+	return func() tea.Msg { return desktop.QuickLook(path) }
 }
 
 func (t Model) makeSelectedRoot() (Model, string, tea.Cmd) {
