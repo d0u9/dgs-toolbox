@@ -237,3 +237,15 @@ func TestTrackFiltersOffKeepTheSidecar(t *testing.T) {
 		t.Fatal("filters all off read as something")
 	}
 }
+
+// A field this build does not know is refused: Save would drop it.
+func TestLoadRefusesUnknownFields(t *testing.T) {
+	dir := t.TempDir()
+	source := filepath.Join(dir, "trip.gpx")
+	if err := os.WriteFile(PathFor(source), []byte(`{"version":1,"later":true}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := Load(source); err == nil {
+		t.Fatal("loaded a sidecar with an unknown field")
+	}
+}

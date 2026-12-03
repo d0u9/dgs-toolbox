@@ -401,7 +401,7 @@ func (s server) sourceList(w http.ResponseWriter, r *http.Request) {
 
 func within(parent, path string) bool {
 	rel, err := filepath.Rel(parent, path)
-	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+	return err == nil && filepath.IsLocal(rel)
 }
 
 // sourceFile serves a PDF under an opened folder for preview.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -66,13 +67,10 @@ func Cached(ctx context.Context, sources []string, dir string) (string, error) {
 		h.Write(data)
 	}
 	key := h.Sum(nil)
-	var err error
+	// The caller's cache directory, doc.cache_dir: where an app's cache
+	// lives is configuration's to say, not this package's.
 	if dir == "" {
-		dir, err = os.UserCacheDir()
-		if err != nil {
-			return "", err
-		}
-		dir = filepath.Join(dir, "dgs", "doc")
+		return "", errors.New("imagepdf: no cache directory")
 	}
 	dir = filepath.Join(dir, "imagepdf")
 	path := filepath.Join(dir, hex.EncodeToString(key)+".pdf")

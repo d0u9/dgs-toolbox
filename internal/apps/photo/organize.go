@@ -129,7 +129,7 @@ func alreadyPlaced(outcome postprocess.Outcome) bool {
 }
 
 func relative(root, path string) string {
-	if rel, err := filepath.Rel(root, path); err == nil && !strings.HasPrefix(rel, "..") {
+	if rel, err := filepath.Rel(root, path); err == nil && filepath.IsLocal(rel) {
 		return rel
 	}
 	return path

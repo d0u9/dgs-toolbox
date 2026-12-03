@@ -386,7 +386,7 @@ func (m vaultModel) confirmConfig() confirm.Config {
 	// The dialog gives each a line, so name the source by its name and the
 	// destination within the vault; the full source path was on every step.
 	destination := tilde(m.destination())
-	if rel, err := filepath.Rel(m.root, m.destination()); err == nil && !strings.HasPrefix(rel, "..") {
+	if rel, err := filepath.Rel(m.root, m.destination()); err == nil && filepath.IsLocal(rel) {
 		destination = filepath.ToSlash(rel)
 	}
 	title, message, label := "ADD TO VAULT", fmt.Sprintf("Encrypt the %s %s to %s?", kind, filepath.Base(m.add.source), destination), "Encrypt"

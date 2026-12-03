@@ -225,7 +225,7 @@ func Plan(source, destination string, o Options) ([]Job, error) {
 }
 func insideDir(root, path string) bool {
 	rel, err := filepath.Rel(root, path)
-	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+	return err == nil && filepath.IsLocal(rel)
 }
 
 func joinProblems(first, second string) string {

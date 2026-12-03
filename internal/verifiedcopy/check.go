@@ -33,7 +33,7 @@ func FileInfo(root, path string) (os.FileInfo, error) {
 			return nil, err
 		}
 		rel, err := filepath.Rel(root, path)
-		if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		if err != nil || rel == "." || !filepath.IsLocal(rel) {
 			return nil, errors.New("file is outside selected root")
 		}
 		current := root

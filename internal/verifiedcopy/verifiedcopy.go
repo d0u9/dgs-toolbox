@@ -269,7 +269,7 @@ func ensureDirectory(root, directory string, expected os.FileInfo) error {
 	if err != nil {
 		return err
 	}
-	if relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) || filepath.IsAbs(relative) {
+	if !filepath.IsLocal(relative) {
 		return fmt.Errorf("%s is outside %s", directory, root)
 	}
 	if expected == nil {

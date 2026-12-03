@@ -45,7 +45,7 @@ func canonicalPath(path string) (string, error) {
 
 func inside(root, path string) bool {
 	rel, err := filepath.Rel(root, path)
-	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+	return err == nil && filepath.IsLocal(rel)
 }
 
 // within reports whether path, or any existing directory above it, is the same

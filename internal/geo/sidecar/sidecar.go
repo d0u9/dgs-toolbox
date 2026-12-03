@@ -7,6 +7,7 @@
 package sidecar
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -303,7 +304,11 @@ func Load(source string) (File, bool, error) {
 	if err != nil {
 		return file, false, err
 	}
-	if err := json.Unmarshal(data, &file); err != nil {
+	// A field this build does not know would be dropped by the next Save, so
+	// a sidecar holding one is refused rather than loaded.
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&file); err != nil {
 		return File{Version: Version, Clean: clean.Defaults()}, false, fmt.Errorf("%s: %w", PathFor(source), err)
 	}
 	if file.Version > Version {

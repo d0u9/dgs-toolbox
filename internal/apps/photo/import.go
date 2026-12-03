@@ -1619,7 +1619,7 @@ func unorganized(sourceRoot, destinationRoot string, result importer.FileResult)
 		return false
 	}
 	destination, err := filepath.Rel(destinationRoot, result.Destination)
-	if err != nil || destination == ".." || strings.HasPrefix(destination, ".."+string(filepath.Separator)) {
+	if err != nil || !filepath.IsLocal(destination) {
 		return false
 	}
 	return filepath.Dir(source) == filepath.Dir(destination)

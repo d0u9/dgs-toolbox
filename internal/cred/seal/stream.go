@@ -7,7 +7,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"dgs-toolbox/internal/cred/publish"
 	"filippo.io/age"
@@ -53,7 +52,7 @@ func Encrypt(ctx context.Context, source, destination string, keys []Recipient, 
 		if err != nil {
 			return Result{}, err
 		}
-		if rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		if filepath.IsLocal(rel) {
 			return Result{}, fmt.Errorf("output must be outside the source directory")
 		}
 	}

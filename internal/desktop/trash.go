@@ -70,8 +70,15 @@ func trash(goos, home, dataHome, path string, now time.Time) (string, error) {
 			if err != nil {
 				return "", err
 			}
-			fmt.Fprintf(handle, "[Trash Info]\nPath=%s\nDeletionDate=%s\n", (&url.URL{Path: path}).EscapedPath(), now.Format("2006-01-02T15:04:05"))
-			handle.Close()
+			_, err = fmt.Fprintf(handle, "[Trash Info]\nPath=%s\nDeletionDate=%s\n", (&url.URL{Path: path}).EscapedPath(), now.Format("2006-01-02T15:04:05"))
+			if closeErr := handle.Close(); err == nil {
+				err = closeErr
+			}
+			if err != nil {
+				// Without its record the item could not be put back.
+				os.Remove(record)
+				return "", err
+			}
 			if err := move(path, destination); err != nil {
 				os.Remove(record)
 				return "", err
