@@ -45,8 +45,22 @@ func (o Options) Published(dir string) error {
 	if o.Durability != Truth {
 		return nil
 	}
-	return SyncDirectory(dir)
+	if err := SyncDirectory(dir); err != nil {
+		return publicationError{err}
+	}
+	return nil
 }
+
+// WasPublished reports a write that reached its final name before its
+// directory flush returned an error.
+func WasPublished(err error) bool {
+	var published publicationError
+	return errors.As(err, &published)
+}
+
+type publicationError struct{ error }
+
+func (e publicationError) Unwrap() error { return e.error }
 
 type stagedFile interface {
 	io.WriteCloser

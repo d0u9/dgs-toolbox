@@ -3,6 +3,8 @@ package webui
 import (
 	"net"
 	"net/http"
+	"net/netip"
+	"slices"
 	"strings"
 )
 
@@ -22,7 +24,7 @@ func Guard(next http.Handler, remoteReadOnly bool) http.Handler {
 			http.Error(w, "this page answers only at an address or localhost", http.StatusMisdirectedRequest)
 			return
 		}
-		if remoteReadOnly && changes(r) && !fromThisMachine(r) {
+		if remoteReadOnly && changes(r) && !LocalClient(r) {
 			http.Error(w, "changes are made on the machine serving this page", http.StatusForbidden)
 			return
 		}
@@ -43,8 +45,24 @@ func changes(r *http.Request) bool {
 	return r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions
 }
 
-func fromThisMachine(r *http.Request) bool {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	ip := net.ParseIP(host)
-	return err == nil && ip != nil && ip.IsLoopback()
+// LocalClient checks the socket peer against this machine's addresses.
+func LocalClient(r *http.Request) bool {
+	peer, err := netip.ParseAddrPort(r.RemoteAddr)
+	if err != nil {
+		return false
+	}
+	ip := peer.Addr().Unmap().WithZone("")
+	if ip.IsLoopback() {
+		return true
+	}
+	addresses, err := net.InterfaceAddrs()
+	return err == nil && hasInterfaceAddress(ip, addresses)
+}
+
+func hasInterfaceAddress(ip netip.Addr, addresses []net.Addr) bool {
+	return slices.ContainsFunc(addresses, func(address net.Addr) bool {
+		host, _, _ := strings.Cut(address.String(), "/")
+		local, err := netip.ParseAddr(host)
+		return err == nil && local.Unmap().WithZone("") == ip
+	})
 }

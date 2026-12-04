@@ -2,6 +2,7 @@ package atomicfile
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -9,11 +10,15 @@ import (
 )
 
 // Create writes data to path, which must not exist, without a reader ever
-// seeing it half written: staged beside it, then given its name with a hard
-// link, which refuses a name that appeared meanwhile. An existing path is
+// seeing it half written: stage it beside the destination, then publish with
+// Move, including its fallback on filesystems without exclusive publication. An existing path is
 // fs.ErrExist. A Truth file is read back and compared before it is named.
 // Missing parent directories are created with dirMode; zero requires them.
 func Create(path string, data []byte, dirMode fs.FileMode, options Options) error {
+	return create(path, data, dirMode, options, Move)
+}
+
+func create(path string, data []byte, dirMode fs.FileMode, options Options, publish func(string, string) error) error {
 	if _, err := os.Lstat(path); err == nil {
 		return fmt.Errorf("%s: %w", path, fs.ErrExist)
 	}
@@ -35,7 +40,7 @@ func Create(path string, data []byte, dirMode fs.FileMode, options Options) erro
 				return fmt.Errorf("%s read back differently from what was written", path)
 			}
 		}
-		if err := LinkExclusive(staged, path); err != nil {
+		if err := publish(staged, path); err != nil && !errors.Is(err, ErrSourceLeft) {
 			return err
 		}
 		return options.Published(dir)

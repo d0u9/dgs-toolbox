@@ -10,7 +10,6 @@ package webfile
 import (
 	"encoding/json"
 	"errors"
-	"io"
 	"io/fs"
 	"net/http"
 	"os"
@@ -34,6 +33,8 @@ type Options struct {
 	// folder and rename. A page that only opens files leaves it off, and
 	// nothing the dialog can reach changes anything on disk.
 	Writable bool
+	// RemotePreviewWithinRoot confines previews from other machines to Root.
+	RemotePreviewWithinRoot bool
 }
 
 // Mount registers the dialog's endpoints on a page's own mux:
@@ -60,7 +61,7 @@ func Mount(mux *http.ServeMux, options Options) {
 		}
 		path, err := filebrowse.ResolvePath(path, base)
 		if err != nil {
-			writeError(w, statusFor(err), err)
+			webui.WriteError(w, statusFor(err), err)
 			return
 		}
 		listing, err := filebrowse.List(path, filebrowse.Options{
@@ -68,10 +69,10 @@ func Mount(mux *http.ServeMux, options Options) {
 			Hidden:     truthy(query.Get("hidden")),
 		})
 		if err != nil {
-			writeError(w, statusFor(err), err)
+			webui.WriteError(w, statusFor(err), err)
 			return
 		}
-		writeJSON(w, struct {
+		webui.WriteJSON(w, http.StatusOK, struct {
 			filebrowse.Listing
 			Writable bool `json:"writable"`
 		}{listing, options.Writable})
@@ -83,45 +84,19 @@ func Mount(mux *http.ServeMux, options Options) {
 		}
 		matches, completion, err := filebrowse.Complete(r.URL.Query().Get("path"), base)
 		if err != nil {
-			writeError(w, statusFor(err), err)
+			webui.WriteError(w, statusFor(err), err)
 			return
 		}
-		writeJSON(w, map[string]any{"matches": matches, "completion": completion})
+		webui.WriteJSON(w, http.StatusOK, map[string]any{"matches": matches, "completion": completion})
 	})
 	mux.HandleFunc("GET "+Prefix+"places", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, map[string]any{"places": filebrowse.Places(options.Root)})
+		webui.WriteJSON(w, http.StatusOK, map[string]any{"places": filebrowse.Places(options.Root)})
 	})
 	// preview answers a file's content for the dialog to show beside the
 	// listing: a PDF or an image whole, the start of a text file. Any other
 	// kind is refused, so the endpoint is never a way to fetch a file the
 	// dialog could not show.
-	mux.HandleFunc("GET "+Prefix+"preview", func(w http.ResponseWriter, r *http.Request) {
-		path := r.URL.Query().Get("path")
-		kind := filebrowse.PreviewKind(path)
-		if kind == "" {
-			writeError(w, http.StatusUnsupportedMediaType, errors.New("no preview for this kind of file"))
-			return
-		}
-		file, err := os.Open(path)
-		if err != nil {
-			writeError(w, statusFor(err), err)
-			return
-		}
-		defer file.Close()
-		info, err := file.Stat()
-		if err != nil || !info.Mode().IsRegular() {
-			writeError(w, http.StatusBadRequest, errors.New("not a file"))
-			return
-		}
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Cache-Control", "no-store")
-		if kind == filebrowse.PreviewText {
-			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-			_, _ = io.Copy(w, io.LimitReader(file, filebrowse.PreviewTextLimit))
-			return
-		}
-		http.ServeContent(w, r, info.Name(), info.ModTime(), file)
-	})
+	mux.HandleFunc("GET "+Prefix+"preview", options.preview)
 	if !options.Writable {
 		return
 	}
@@ -137,7 +112,7 @@ func Mount(mux *http.ServeMux, options Options) {
 		name := query.Get("name")
 		taken, err := filebrowse.Taken(dir, name)
 		if err != nil {
-			writeError(w, statusFor(err), err)
+			webui.WriteError(w, statusFor(err), err)
 			return
 		}
 		kind := ""
@@ -147,7 +122,7 @@ func Mount(mux *http.ServeMux, options Options) {
 				kind = "dir"
 			}
 		}
-		writeJSON(w, map[string]any{"taken": taken, "kind": kind})
+		webui.WriteJSON(w, http.StatusOK, map[string]any{"taken": taken, "kind": kind})
 	})
 	mux.HandleFunc("POST "+Prefix+"folder", func(w http.ResponseWriter, r *http.Request) {
 		var body struct{ Parent, Name string }
@@ -158,15 +133,15 @@ func Mount(mux *http.ServeMux, options Options) {
 			body.Parent = options.Root
 		}
 		if !inRoot(options.Root, body.Parent) {
-			writeError(w, http.StatusForbidden, errOutsideRoot)
+			webui.WriteError(w, http.StatusForbidden, errOutsideRoot)
 			return
 		}
 		path, err := filebrowse.CreateFolder(body.Parent, body.Name)
 		if err != nil {
-			writeError(w, statusFor(err), err)
+			webui.WriteError(w, statusFor(err), err)
 			return
 		}
-		writeJSON(w, map[string]any{"path": path})
+		webui.WriteJSON(w, http.StatusOK, map[string]any{"path": path})
 	})
 	mux.HandleFunc("POST "+Prefix+"rename", func(w http.ResponseWriter, r *http.Request) {
 		var body struct{ Path, Name string }
@@ -174,15 +149,15 @@ func Mount(mux *http.ServeMux, options Options) {
 			return
 		}
 		if !inRoot(options.Root, body.Path) {
-			writeError(w, http.StatusForbidden, errOutsideRoot)
+			webui.WriteError(w, http.StatusForbidden, errOutsideRoot)
 			return
 		}
 		path, err := filebrowse.Rename(body.Path, body.Name)
 		if err != nil {
-			writeError(w, statusFor(err), err)
+			webui.WriteError(w, statusFor(err), err)
 			return
 		}
-		writeJSON(w, map[string]any{"path": path})
+		webui.WriteJSON(w, http.StatusOK, map[string]any{"path": path})
 	})
 }
 
@@ -211,7 +186,7 @@ func inRoot(root, path string) bool {
 // readJSON decodes a request body, and says whether the handler may go on.
 func readJSON(w http.ResponseWriter, r *http.Request, into any) bool {
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(into); err != nil {
-		writeError(w, http.StatusBadRequest, err)
+		webui.WriteError(w, http.StatusBadRequest, err)
 		return false
 	}
 	return true
@@ -242,15 +217,4 @@ func statusFor(err error) int {
 	default:
 		return http.StatusInternalServerError
 	}
-}
-
-func writeJSON(w http.ResponseWriter, body any) {
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(body)
-}
-
-func writeError(w http.ResponseWriter, status int, err error) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
 }

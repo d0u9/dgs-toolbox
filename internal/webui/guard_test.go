@@ -1,10 +1,24 @@
 package webui
 
 import (
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"testing"
 )
+
+func TestLocalInterfaceMatchesAnAddressRatherThanItsSubnet(t *testing.T) {
+	_, subnet, err := net.ParseCIDR("192.0.2.0/24")
+	if err != nil {
+		t.Fatal(err)
+	}
+	subnet.IP = net.ParseIP("192.0.2.10")
+	addresses := []net.Addr{subnet}
+	if !hasInterfaceAddress(netip.MustParseAddr("192.0.2.10"), addresses) || hasInterfaceAddress(netip.MustParseAddr("192.0.2.20"), addresses) {
+		t.Fatal("local interface check did not distinguish its own address from a peer in the same subnet")
+	}
+}
 
 func TestGuard(t *testing.T) {
 	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {})
