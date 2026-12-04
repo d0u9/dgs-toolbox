@@ -16,26 +16,26 @@ func TestFailedSaveLeavesOriginalAndRetryAddsOnce(t *testing.T) {
 	if err := os.WriteFile(path, []byte(original), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := addTracks(path, "synthetic.gpx", []gpxfile.Track{{Name: "Added"}}); err != nil {
+	if err := testSession(t).addTracks(path, "synthetic.gpx", []gpxfile.Track{{Name: "Added"}}); err != nil {
 		t.Fatal(err)
 	}
-	defer pending.drop(path)
-	held, _ := pending.get(path)
+	defer testSession(t).pending.drop(path)
+	held, _ := testSession(t).pending.get(path)
 	held.Order = map[string][]string{"t": {"t1", "t0", "t2"}}
-	pending.set(path, held)
-	if err := flush(path); err == nil {
+	testSession(t).pending.set(path, held)
+	if err := testSession(t).flush(path); err == nil {
 		t.Fatal("reordering across a comment should fail")
 	}
 	after, err := os.ReadFile(path)
 	if err != nil || !bytes.Equal(after, []byte(original)) {
 		t.Fatal("failed Save changed the original GPX")
 	}
-	if !pending.has(path) {
+	if !testSession(t).pending.has(path) {
 		t.Fatal("failed Save lost pending changes")
 	}
 	held.Order = nil
-	pending.set(path, held)
-	if err := flush(path); err != nil {
+	testSession(t).pending.set(path, held)
+	if err := testSession(t).flush(path); err != nil {
 		t.Fatal(err)
 	}
 	parsed, err := gpxfile.Open(path)
@@ -46,7 +46,7 @@ func TestFailedSaveLeavesOriginalAndRetryAddsOnce(t *testing.T) {
 	if err != nil || !strings.Contains(string(after), "<!-- preserve -->") {
 		t.Fatal("Save lost unknown XML")
 	}
-	if pending.has(path) {
+	if testSession(t).pending.has(path) {
 		t.Fatal("successful Save remains pending")
 	}
 }

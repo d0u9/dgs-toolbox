@@ -2,6 +2,7 @@ package gpx
 
 import (
 	"crypto/sha256"
+	"dgs-toolbox/internal/webui"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -107,21 +108,20 @@ func writeDisk(path string, d diskState) error {
 type fileHistory struct{ undo, redo []snapshot }
 
 type historyStore struct {
-	mu    sync.Mutex
-	files map[string]*fileHistory
+	session *session
+	mu      sync.Mutex
+	files   map[string]*fileHistory
 }
-
-var history = &historyStore{files: map[string]*fileHistory{}}
 
 // heldState is what saveSidecar would replace for path; the stores hand out
 // copies, so later edits do not reach it.
-func heldState(path string) snapshot {
+func (state *session) heldState(path string) snapshot {
 	var file sidecar.File
 	var ok bool
 	if isDraft(path) {
-		file, ok = drafts.get(path)
+		file, ok = state.drafts.get(path)
 	} else {
-		file, ok = pending.get(path)
+		file, ok = state.pending.get(path)
 	}
 	if !ok {
 		return snapshot{}
@@ -130,15 +130,7 @@ func heldState(path string) snapshot {
 }
 
 func cloneSidecar(file sidecar.File) sidecar.File {
-	data, err := json.Marshal(file)
-	if err != nil {
-		return file
-	}
-	var copied sidecar.File
-	if json.Unmarshal(data, &copied) != nil {
-		return file
-	}
-	return copied
+	return file.Clone()
 }
 
 // restoreState puts a snapshot back as the held state of path. What it holds
@@ -148,25 +140,25 @@ func cloneSidecar(file sidecar.File) sidecar.File {
 // link; a step that put a saved file back also trashes, as a save does, what
 // nothing links. A photo that cannot be moved is reported as errPhotoCleanup;
 // the step itself is done.
-func restoreState(path string, state snapshot) error {
+func (workspace *session) restoreState(path string, state snapshot) error {
 	if isDraft(path) {
-		return drafts.set(path, state.file)
+		return workspace.drafts.set(path, state.file)
 	}
 	if state.held {
-		pending.set(path, state.file)
+		workspace.pending.set(path, state.file)
 	} else {
-		pending.drop(path)
+		workspace.pending.drop(path)
 	}
 	if savedPath(path) != path {
 		return nil
 	}
-	if err := untrashLinked(path); err != nil {
+	if err := workspace.untrashLinked(path); err != nil {
 		return fmt.Errorf("%w: %v", errPhotoCleanup, err)
 	}
 	if state.disk == nil {
 		return nil
 	}
-	if err := trashUnlinked(path); err != nil {
+	if err := workspace.trashUnlinked(path); err != nil {
 		return fmt.Errorf("%w: %v", errPhotoCleanup, err)
 	}
 	return nil
@@ -246,7 +238,7 @@ func (s *historyStore) step(path string, back bool) (bool, error) {
 		return false, nil
 	}
 	state := (*from)[len(*from)-1]
-	current := heldState(path)
+	current := s.session.heldState(path)
 	if state.disk != nil {
 		// The file must be as the step left it; what is there now goes on the
 		// other stack, to be put back in turn.
@@ -271,7 +263,7 @@ func (s *historyStore) step(path string, back bool) (bool, error) {
 	*from = (*from)[:len(*from)-1]
 	*to = append(*to, current)
 	s.mu.Unlock()
-	return true, restoreState(path, state)
+	return true, s.session.restoreState(path, state)
 }
 
 // stepEdit answers the page's Cmd+Z (back) and Shift+Cmd+Z for one file.
@@ -280,21 +272,21 @@ func (a api) stepEdit(w http.ResponseWriter, r *http.Request, back bool) {
 		Path string `json:"path"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, errors.New("invalid JSON"))
+		webui.WriteError(w, http.StatusBadRequest, errors.New("invalid JSON"))
 		return
 	}
-	moved, err := history.step(body.Path, back)
+	moved, err := a.history.step(body.Path, back)
 	if moved && errors.Is(err, errPhotoCleanup) {
-		writeJSON(w, map[string]any{"ok": true, "moved": true, "warning": err.Error()})
+		webui.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "moved": true, "warning": err.Error()})
 		return
 	}
 	if errors.Is(err, errChangedOnDisk) {
-		writeError(w, http.StatusConflict, err)
+		webui.WriteError(w, http.StatusConflict, err)
 		return
 	}
 	if err != nil {
-		writeError(w, statusFor(err), err)
+		webui.WriteError(w, statusFor(err), err)
 		return
 	}
-	writeJSON(w, map[string]any{"ok": true, "moved": moved})
+	webui.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "moved": moved})
 }

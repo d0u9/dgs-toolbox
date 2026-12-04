@@ -92,10 +92,7 @@ func entryInput(ctx Context) entrytemplate.Input {
 }
 
 // placeOf is the Capture's place in the entry template's terms.
-func placeOf(ctx Context) entrytemplate.Place {
-	place := ctx.place()
-	return entrytemplate.Place{Country: place.Country, Region: place.Region, City: place.City, Locality: place.Locality}
-}
+func placeOf(ctx Context) entrytemplate.Place { return ctx.place() }
 
 // address names the Capture's place, coarsest first.
 func address(ctx Context) string { return entrytemplate.Address(placeOf(ctx)) }

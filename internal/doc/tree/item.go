@@ -237,7 +237,7 @@ func (st *Store) WriteItem(item Item) error {
 	if err != nil {
 		return err
 	}
-	return WriteFileAtomic(st.Sidecar(item.ID), data)
+	return st.reportChange(WriteFileAtomic(st.Sidecar(item.ID), data), item.ID)
 }
 
 const crockford = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"

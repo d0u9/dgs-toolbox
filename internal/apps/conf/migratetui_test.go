@@ -1,6 +1,7 @@
 package conf
 
 import (
+	"dgs-toolbox/internal/apps/conf/migrationplan"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -284,7 +285,7 @@ func TestMigrationPlanCreateOpenEditAndRejectStaleInventory(t *testing.T) {
 	if m.planName != "move-home" || m.planDigest == nil {
 		t.Fatalf("plan was not saved: %s", m.notice)
 	}
-	path, _ := migrationPlanPath(m.planDir, "move-home")
+	path, _ := migrationplan.Path(m.planDir, "move-home")
 	data, err := os.ReadFile(path)
 	if err != nil || !strings.Contains(string(data), "to: srv08") {
 		t.Fatalf("saved plan = %s, %v", data, err)
@@ -319,7 +320,7 @@ func TestMigrationPlanCreateOpenEditAndRejectStaleInventory(t *testing.T) {
 }
 
 func TestMigrationPlanRejectsUnsafeNameAndVersion(t *testing.T) {
-	if _, err := migrationPlanPath(t.TempDir(), "../escape"); err == nil {
+	if _, err := migrationplan.Path(t.TempDir(), "../escape"); err == nil {
 		t.Fatal("unsafe name accepted")
 	}
 	root, secrets := buildExportableRoot(t)
@@ -331,7 +332,7 @@ func TestMigrationPlanRejectsUnsafeNameAndVersion(t *testing.T) {
 	if err := applyMigrationPlan(m, p); err == nil {
 		t.Fatal("unknown version accepted")
 	}
-	p.Version = migrationPlanVersion
+	p.Version = migrationplan.Version
 	p.Scenario = ""
 	if err := applyMigrationPlan(m, p); err == nil {
 		t.Fatal("missing scenario accepted")

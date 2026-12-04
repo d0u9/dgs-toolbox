@@ -1,7 +1,7 @@
 package cred
 
 import (
-	"dgs-toolbox/internal/tui/text"
+	"dgs-toolbox/internal/text"
 	"fmt"
 	"path"
 	"path/filepath"
@@ -12,7 +12,7 @@ import (
 	"dgs-toolbox/internal/tui/confirm"
 	"dgs-toolbox/internal/tui/pageactions"
 
-	"github.com/charmbracelet/bubbles/textinput"
+	"dgs-toolbox/internal/tui/textedit"
 	tea "github.com/charmbracelet/bubbletea"
 )
 
@@ -22,7 +22,7 @@ type commentFlow struct {
 	file       vault.File
 	path       string
 	record     record.Record
-	input      textinput.Model
+	input      textedit.Model
 	dialog     confirm.Model
 	confirming bool
 	err        string
@@ -41,12 +41,12 @@ func (m *vaultModel) startComment() tea.Cmd {
 		m.notice = "! This file has no usable recipient record to hold a comment."
 		return nil
 	}
-	input := textinput.New()
+	input := textedit.New()
 	input.Prompt = ""
 	input.SetValue(rec.Comment)
 	input.Focus()
 	m.comment = &commentFlow{file: file, path: full, record: rec, input: input}
-	return textinput.Blink
+	return textedit.Blink
 }
 
 func (m vaultModel) updateComment(msg tea.Msg) (tea.Model, tea.Cmd) {

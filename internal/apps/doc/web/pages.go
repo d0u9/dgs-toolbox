@@ -1,6 +1,7 @@
 package web
 
 import (
+	"dgs-toolbox/internal/webui"
 	"errors"
 	"net/http"
 	"os"
@@ -182,12 +183,12 @@ func (p *pictures) count(path, digest string) (int, error) {
 func (s server) pages(w http.ResponseWriter, r *http.Request) {
 	path, err := s.pdfPath(r.Context(), r.URL.Query())
 	if err != nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
 		return
 	}
 	digest, err := tree.FileDigest(path)
 	if err != nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
 		return
 	}
 	// The first page is drawn now: it is wanted next anyway, and a first page
@@ -197,10 +198,10 @@ func (s server) pages(w http.ResponseWriter, r *http.Request) {
 		_, err = s.pictures.look(path, digest, 1, sizePage)
 	}
 	if err != nil {
-		writeJSON(w, http.StatusOK, map[string]any{"count": 0, "digest": digest})
+		webui.WriteJSON(w, http.StatusOK, map[string]any{"count": 0, "digest": digest})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"count": count, "digest": digest})
+	webui.WriteJSON(w, http.StatusOK, map[string]any{"count": count, "digest": digest})
 }
 
 // page is one page's picture. 204 says the page has none, and the viewer

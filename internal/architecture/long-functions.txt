@@ -8,7 +8,6 @@ internal/apps/conf/bundlecli.go exportBundles
 internal/apps/conf/graph.go buildGraph
 internal/apps/conf/inspect.go InspectModel.Update
 internal/apps/conf/inspect.go renderServiceDetail
-internal/apps/conf/inspect.go renderUserDetail
 internal/apps/conf/inspect.go textInstanceDetail
 internal/apps/conf/migratetui.go migrationTable.update
 internal/apps/conf/secrets.go buildSecrets
@@ -23,15 +22,11 @@ internal/apps/cred/vault_test.go TestAddFlow
 internal/apps/doc/linkcli.go linkAction
 internal/apps/doc/web/inplace_test.go TestInPlaceImportAPIRecordsCopiesAndOffersReuse
 internal/apps/geo/gpx/api.go parts
-internal/apps/geo/gpx/api.go trackResponse
 internal/apps/geo/gpx/behavior_contract_test.go TestRenameAddSegmentsSaveAndReloadContract
 internal/apps/geo/gpx/compose.go api.saveAs
 internal/apps/geo/gpx/names.go api.renamePart
 internal/apps/geo/gpx/parts.go api.copyPart
-internal/apps/geo/gpx/parts.go api.deletePart
 internal/apps/geo/gpx/parts.go api.joinParts
-internal/apps/geo/gpx/parts.go api.orderParts
-internal/apps/geo/gpx/parts.go writeParts
 internal/apps/geo/gpx/segments.go api.writeSegments
 internal/apps/geo/gpx/segments_merge_test.go TestSegmentAdditionSeparateAndMergedPersistence
 internal/apps/geo/gpx/server_test.go TestARecordingIsNeverWritten

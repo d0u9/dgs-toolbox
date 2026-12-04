@@ -1,27 +1,7 @@
 // Thin wrappers over the server API. Every track value is computed by the
 // server; the page only draws what it receives.
 
-async function getJSON(url) {
-  const response = await fetch(url);
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.error || `${response.status} ${response.statusText}`);
-  return body;
-}
-
-async function postJSON(url, body) {
-  return sendJSON("POST", url, body);
-}
-
-async function sendJSON(method, url, body) {
-  return send(method, url, "application/json", JSON.stringify(body));
-}
-
-async function send(method, url, type, body) {
-  const response = await fetch(url, { method, headers: { "Content-Type": type }, body });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result.error || `${response.status} ${response.statusText}`);
-  return result;
-}
+import { getJSON, postJSON, sendJSON, send } from "/ui/api.js";
 
 export const api = {
   config: () => getJSON("api/config"),

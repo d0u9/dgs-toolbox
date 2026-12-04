@@ -1,3 +1,4 @@
+import { readJSON } from "/ui/api.js";
 // Import: open a folder from anywhere, see its PDFs as the tree of folders
 // they are in, and take them in one at a time. The folder is only read.
 import { $, keep, scrollBack, api, el, size, loadState, post, templateOf, label, fieldInputs, currentFields, fieldsOf, tagUses, frame, say, showText, showPreview, showSource, clearPreview } from "/common.js";
@@ -386,8 +387,7 @@ async function open(folder) {
   say($("list-message"), "Reading…");
   let response, answer;
   try {
-    response = await fetch(api("/api/source?metadata=1&dir=" + encodeURIComponent(folder)), { signal: reading.signal });
-    answer = await response.json();
+    ({ response, body: answer } = await readJSON(api("/api/source?metadata=1&dir=" + encodeURIComponent(folder)), { signal: reading.signal }));
   } catch (error) {
     if (reading.signal.aborted) return;
     throw error;
@@ -408,9 +408,8 @@ async function open(folder) {
   remember(dir);
   render();
   say($("list-message"), "Checking which files are already imported…");
-  const checked = fetch(api("/api/source?dir=" + encodeURIComponent(folder)), { signal: reading.signal })
-    .then(async (response) => {
-      const result = await response.json();
+  const checked = readJSON(api("/api/source?dir=" + encodeURIComponent(folder)), { signal: reading.signal })
+    .then(({ response, body: result }) => {
       if (request !== sourceRequest) return;
       if (!response.ok) throw new Error(result.error || response.statusText);
       const imported = new Map();
@@ -490,10 +489,11 @@ $("import").onsubmit = async (event) => {
       body.pdf_name = $("pdf-name-field").hidden ? "" : $("pdf-name").value.trim();
       let saved;
       if (state.capabilities.import_folder) {
-        const response = await fetch(api("/api/import"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-        saved = await response.json();
-        if (!response.ok) {
-          if (!saved.reuse) throw new Error(saved.error || response.statusText);
+        try {
+          saved = await post("/api/import", body);
+        } catch (error) {
+          saved = error.body;
+          if (!saved?.reuse) throw error;
           if (!confirm("Same content is already stored at " + saved.reuse.path + ".\n\nCreate a new Item referencing this file? No file will be copied.")) {
             say($("import-message"), "Reuse cancelled. Nothing was imported."); return;
           }
@@ -583,8 +583,7 @@ async function drawReplaces() {
   if (!visible) return;
   // The server answers which Items the Template's replaces allows.
   try {
-    const response = await fetch(api("/api/supersession-candidates?" + new URLSearchParams({ ...fieldsOf($("fields")), type: selectedTemplate })));
-    const candidates = await response.json();
+    const { response, body: candidates } = await readJSON(api("/api/supersession-candidates?" + new URLSearchParams({ ...fieldsOf($("fields")), type: selectedTemplate })));
     if (request !== replacesRequest) return;
     if (!response.ok) throw new Error(candidates.error);
     $("replaces").append(...candidates.map((i) => el("option", { value: i.id }, label(state, i))));

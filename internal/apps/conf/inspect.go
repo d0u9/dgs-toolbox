@@ -12,12 +12,12 @@ import (
 	"sort"
 	"strings"
 
+	"dgs-toolbox/internal/text"
 	"dgs-toolbox/internal/tui"
 	"dgs-toolbox/internal/tui/clipboard"
 	"dgs-toolbox/internal/tui/fieldset"
 	"dgs-toolbox/internal/tui/overlay"
 	"dgs-toolbox/internal/tui/scrolllist"
-	"dgs-toolbox/internal/tui/text"
 	"github.com/d0u9/rhumb/confgen"
 	"github.com/d0u9/rhumb/deploy"
 	"github.com/d0u9/rhumb/derive"
@@ -118,10 +118,10 @@ func newInspectModel(rootPath, secretsDir string) InspectModel {
 	}
 	m.l = l
 	m.nodes = buildTree(target.List(l.Resolved, l.Derived), slices.Collect(l.Derived.ExportInstances()))
-	fillNodeGroups(l.Inv, m.nodes)
+	fillNodeGroups(l.Resolved, m.nodes)
 	m.nodeGroups = groupTree(m.nodes, l.Inv.IsUser, nil)
 
-	for key := range l.Inv.Users {
+	for key := range l.Inv.UserNames() {
 		m.users = append(m.users, key)
 	}
 	sort.Strings(m.users)
@@ -284,17 +284,12 @@ func buildServiceGroups(l InspectData) []*serviceGroup {
 		}
 	}
 
-	for _, n := range l.Inv.Nodes {
-		if n.Broken != "" {
-			continue
-		}
-		for inst := range l.Resolved.Programs(n) {
-			g := group(inst.Service)
-			g.instances = append(g.instances, serviceInstance{
-				id: inst.ID, node: n.ID,
-				ports: portsOf(l, inst.ID, inst.Ports), clients: clientFiles(l, inst.ID),
-			})
-		}
+	for node, inst := range l.Derived.ServicePrograms("") {
+		g := group(inst.Service)
+		g.instances = append(g.instances, serviceInstance{
+			id: inst.ID, node: node.ID,
+			ports: portsOf(l, inst.ID, inst.Ports), clients: l.Derived.ClientFileCount(inst.ID),
+		})
 	}
 
 	for _, g := range out {
@@ -638,12 +633,10 @@ func instancesOf(nodes []*nodeGroup) []string {
 
 // fillNodeGroups copies each node's group and owner off the inventory, which
 // the tree itself does not read.
-func fillNodeGroups(inv *inventory.Root, nodes []*nodeGroup) {
-	for _, n := range nodes {
-		for _, in := range inv.Nodes {
-			if in.ID == n.key && in.Broken == "" {
-				n.group, n.owner = in.Group, in.Owner
-			}
+func fillNodeGroups(graph *resolve.Graph, nodes []*nodeGroup) {
+	for _, node := range nodes {
+		if authored, ok := graph.Node(node.key, resolve.SkipBroken); ok {
+			node.group, node.owner = authored.Group, authored.Owner
 		}
 	}
 }
@@ -1144,20 +1137,8 @@ func renderDetail(l InspectData, kind, id string) (string, error) {
 }
 
 func renderNodeDetail(l InspectData, id string) (string, error) {
-	var n *inventory.Node
-	for i := range l.Inv.Nodes {
-		// A broken node has no ID — target.List and buildTree index it by
-		// its file path instead, the same fallback as target.go's
-		// valueOr(n.ID, n.Path).
-		key := l.Inv.Nodes[i].ID
-		if key == "" {
-			key = l.Inv.Nodes[i].Path
-		}
-		if key == id {
-			n = &l.Inv.Nodes[i]
-		}
-	}
-	if n == nil {
+	n, ok := l.Inv.NodeBySourceKey(id)
+	if !ok {
 		return "", fmt.Errorf("node %q not found", id)
 	}
 	var b strings.Builder
@@ -1173,14 +1154,15 @@ func renderNodeDetail(l InspectData, id string) (string, error) {
 	line(&b, field("networks", pairsInline(n.Networks)))
 	if n.Host != "" {
 		line(&b, field("host", n.Host), field("source", inventory.HostSource(n.Host)))
-		if h, ok := l.Inv.Hosts[n.Host]; ok {
+		if h, ok := l.Inv.Host(n.Host); ok {
 			section(&b, "host network inventory", hostInventoryLines(h))
 		} else {
 			line(&b, "host reference is missing")
 		}
 	}
 	if n.Owner != "" {
-		credential := l.Inv.Users[n.Owner].Credentials[n.CredentialOr()]
+		owner, _ := l.Inv.User(n.Owner)
+		credential := owner.Credentials[n.CredentialOr()]
 		line(&b, field("credential", n.CredentialOr()), field("note", credential.Note))
 	}
 	// Everything that runs here, authored and derived alike. An authored
@@ -1188,13 +1170,11 @@ func renderNodeDetail(l InspectData, id string) (string, error) {
 	// instance of its own, so it is listed once, from the derivation that
 	// gives it its service and role.
 	var rows [][]string
-	for inst := range l.Resolved.Programs(*n) {
+	for inst := range l.Resolved.Programs(n) {
 		rows = append(rows, []string{inst.ID, inst.Service})
 	}
-	for ci := range l.Derived.ExportInstances() {
-		if ci.Node == id {
-			rows = append(rows, []string{ci.ID, ci.Export + "  (derived)"})
-		}
+	for ci := range l.Derived.ExportsOn(id) {
+		rows = append(rows, []string{ci.ID, ci.Export + "  (derived)"})
 	}
 	sort.Slice(rows, func(i, j int) bool { return rows[i][0] < rows[j][0] })
 	section(&b, text.Plural(len(rows), "instance"), columns(rows))
@@ -1290,14 +1270,9 @@ func textInstanceDetail(l InspectData, id, service, node, user string, inst inve
 
 	origins := l.Resolved.OriginRoutes(id)
 	var routes []string
-	for name := range l.Inv.Routes {
-		if slices.Contains(origins, name) {
-			continue
-		}
-		for _, hop := range l.Resolved.Hops(name) {
-			if hop.Instance != "" && hop.Instance == id {
-				routes = append(routes, name)
-			}
+	for name := range l.Resolved.RoutesThrough(func(hop resolve.Hop) bool { return hop.Instance == id }) {
+		if !slices.Contains(origins, name) {
+			routes = append(routes, name)
 		}
 	}
 	slices.Sort(routes)
@@ -1365,7 +1340,7 @@ func sortedAnyKeys(m map[string]any) []string {
 }
 
 func renderUserDetail(l InspectData, id string) (string, error) {
-	u, ok := l.Inv.Users[id]
+	u, ok := l.Inv.User(id)
 	if !ok {
 		return "", fmt.Errorf("user %q not found", id)
 	}
@@ -1379,24 +1354,7 @@ func renderUserDetail(l InspectData, id string) (string, error) {
 	if name := u.UsernameOr(id); name != id {
 		username = name
 	}
-	var owned []string
-	named := map[string]bool{}
-	for _, n := range l.Inv.Nodes {
-		if n.Owner == id {
-			owned = append(owned, n.ID)
-			named[n.CredentialOr()] = true
-		}
-	}
-	sort.Strings(owned)
-	// A credential none of their devices names is one they carry themselves,
-	// on whatever machine is at hand. Someone with no device file is that
-	// case for every credential they keep.
-	var carried []string
-	for _, credential := range u.CredentialNames() {
-		if !named[credential] {
-			carried = append(carried, credential)
-		}
-	}
+	owned, carried := l.Inv.UserDevices(id)
 	kind := text.Plural(len(owned), "device")
 	if u.Devices == inventory.DevicesNone {
 		kind = "none declared, no node file"
@@ -1414,7 +1372,7 @@ func renderUserDetail(l InspectData, id string) (string, error) {
 	// here: the entry hop is where this person's traffic goes in.
 	var accessRows [][]string
 	for _, name := range u.Access {
-		r, ok := l.Inv.Routes[name]
+		r, ok := l.Inv.Route(name)
 		if !ok || len(r.Hops) == 0 {
 			accessRows = append(accessRows, []string{name, "(no such route)"})
 			continue
@@ -1498,12 +1456,8 @@ func noClientReason(l InspectData, route string) string {
 // profiles, so a caller looping over ProfileNames gets the one unnamed
 // identity and behaves as it would for a device with none.
 func nodeByID(inv *inventory.Root, id string) inventory.Node {
-	for _, n := range inv.Nodes {
-		if n.ID == id {
-			return n
-		}
-	}
-	return inventory.Node{}
+	node, _ := inv.NodeByID(id)
+	return node
 }
 
 // renderServiceDetail is the service view: what the manifest declares, role
@@ -1579,7 +1533,7 @@ func renderServiceDetail(l InspectData, id string) (string, error) {
 	// A service both runs somewhere and produces files for the people
 	// granted a route into it. The two are separate counts, and a server
 	// with no route into it yet has the first without the second.
-	if rendered := filesOf(l, id); rendered > 0 {
+	if rendered := l.Derived.ServiceClientFileCount(id); rendered > 0 {
 		line(&b, "  "+text.Plural(rendered, "file")+" written out for people")
 	}
 	var instances []serviceInstance
@@ -1605,44 +1559,6 @@ func renderServiceDetail(l InspectData, id string) (string, error) {
 	return b.String(), nil
 }
 
-// filesOf counts the files written out for people from routes entering this
-// service — one per export instance whose route enters one of its instances.
-func filesOf(l InspectData, service string) int {
-	n := 0
-	for _, inst := range instancesOfService(l, service) {
-		n += clientFiles(l, inst)
-	}
-	return n
-}
-
-// clientFiles is how many client files enter at instance: one per export
-// instance and route.
-func clientFiles(l InspectData, instance string) int {
-	n := 0
-	for e := range l.Derived.EdgesInto(instance) {
-		if l.Derived.EdgeSource(e).Kind == derive.SourceRouteUser {
-			n++
-		}
-	}
-	return n
-}
-
-// instancesOfService is every authored instance of one service.
-func instancesOfService(l InspectData, service string) []string {
-	var out []string
-	for _, n := range l.Inv.Nodes {
-		if n.Broken != "" {
-			continue
-		}
-		for inst := range l.Resolved.Programs(n) {
-			if inst.Service == service {
-				out = append(out, inst.ID)
-			}
-		}
-	}
-	return out
-}
-
 // renderPortDetail is one named port of one instance, addressed as
 // "<instance>/<port>". A port is the unit an account table belongs to, so
 // this is where "who can reach this, and with which credential" is
@@ -1665,15 +1581,13 @@ func renderPortDetail(l InspectData, id string) (string, error) {
 	}
 
 	var routes, origins []string
-	for name := range l.Inv.Routes {
-		for _, hop := range l.Resolved.Hops(name) {
-			if hop.Instance != "" && hop.Instance == instance && hop.Port == port {
-				if _, ok := l.Resolved.Origin(name); ok {
-					origins = append(origins, name)
-				} else {
-					routes = append(routes, name)
-				}
-			}
+	for name := range l.Resolved.RoutesThrough(func(hop resolve.Hop) bool {
+		return hop.Instance == instance && hop.Port == port
+	}) {
+		if _, ok := l.Resolved.Origin(name); ok {
+			origins = append(origins, name)
+		} else {
+			routes = append(routes, name)
 		}
 	}
 	slices.Sort(routes)

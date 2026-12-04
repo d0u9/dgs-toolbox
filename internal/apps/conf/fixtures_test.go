@@ -2,6 +2,7 @@ package conf
 
 import (
 	"bytes"
+	confsettings "dgs-toolbox/internal/apps/conf/settings"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -20,8 +21,8 @@ import (
 
 func configFor(root, secretsDir string) config.Config {
 	var c config.Config
-	c.Conf.Root = root
-	c.Conf.Secrets = secretsDir
+	confsettings.Part.Update(&c, func(part *confsettings.Conf) { part.Root = root })
+	confsettings.Part.Update(&c, func(part *confsettings.Conf) { part.Secrets = secretsDir })
 	return c
 }
 

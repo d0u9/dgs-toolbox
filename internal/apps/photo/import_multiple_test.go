@@ -2,6 +2,7 @@ package photo
 
 import (
 	"dgs-toolbox/internal/apps/photo/importer"
+	photosettings "dgs-toolbox/internal/apps/photo/settings"
 	"dgs-toolbox/internal/config"
 	"encoding/json"
 	tea "github.com/charmbracelet/bubbletea"
@@ -391,7 +392,8 @@ func TestMultipleProgressPreservesInterleavedTargets(t *testing.T) {
 	}
 }
 func TestPhotoConfigInitializesAllDestinations(t *testing.T) {
-	configured := config.Config{Photo: config.Photo{Import: config.PhotoImport{Source: "/card", Dest: []string{"/library-a", "/library-b"}}}}
+	var configured config.Config
+	photosettings.Part.Set(&configured, photosettings.Photo{Import: photosettings.PhotoImport{Source: "/card", Dest: []string{"/library-a", "/library-b"}}})
 	m := New().Commands[0].NewWithConfig(configured).(importModel)
 	roots := m.destinationRoots()
 	if len(roots) != 2 || roots[0] != "/library-a" || roots[1] != "/library-b" {
@@ -401,7 +403,7 @@ func TestPhotoConfigInitializesAllDestinations(t *testing.T) {
 		t.Fatal("second configured destination missing from form")
 	}
 	m.extraDestinations[0] = "/changed"
-	if configured.Photo.Import.Dest[1] != "/library-b" {
+	if photosettings.Part.Get(configured).Import.Dest[1] != "/library-b" {
 		t.Fatal("session mutated configuration")
 	}
 	empty := New().Commands[0].NewWithConfig(config.Config{}).(importModel)

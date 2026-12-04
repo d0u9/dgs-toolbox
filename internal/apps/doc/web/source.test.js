@@ -2,6 +2,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+const apiScript = fs.readFileSync(`${__dirname}/../../../webui/assets/api.js`, 'utf8').replace(/^export /gm, '');
+function browserContext(globals) {
+  const context = vm.createContext(globals);
+  vm.runInContext(apiScript, context);
+  return context;
+}
+
 
 test('a country field with options is picked from them alone', () => {
   const source = fs.readFileSync(`${__dirname}/web/common.js`, 'utf8');
@@ -9,7 +16,7 @@ test('a country field with options is picked from them alone', () => {
   const end = source.indexOf('\n}\n', start) + 3;
   const tags = [];
   let offered;
-  const context = vm.createContext({
+  const context = browserContext({
     el: (tag, props, ...children) => {
       tags.push(tag);
       const node = { tag, ...props, children,
@@ -54,7 +61,7 @@ test('OCR hover highlights without scrolling; explicit focus reveals only in PDF
   const source = fs.readFileSync(`${__dirname}/web/common.js`, 'utf8');
   const start = source.indexOf('export function showSource(');
   const end = source.indexOf('\n}\n', start) + 2;
-  const context = vm.createContext({ $: () => pages });
+  const context = browserContext({ $: () => pages });
   vm.runInContext(source.slice(start, end).replace('export ', ''), context);
   for (let i = 0; i < 10; i++) context.showSource({ page: i % 2, line: 0 }, false);
   assert.equal(highlighted, true);
@@ -81,7 +88,7 @@ test('last file import replaces progress with success for Items and revisions', 
     };
     $('into').value = revision ? 'item-a' : '';
     const tags = { commit() {}, get: () => [] };
-    const context = vm.createContext({
+    const context = browserContext({
       $, tags, revisionTags: tags, noPDF: false, pages: [], dir: 'synthetic', selected: 'alice.pdf',
       outputFolder: '', selectedTemplate: 'passport', state: { capabilities: {} },
       files: [{ path: 'alice.pdf', item: 'item-a' }],
@@ -108,7 +115,7 @@ test('multiple text fields restore individual comma-separated bubbles', async ()
   const start = source.indexOf('export function inputFor(');
   const end = source.indexOf('\n}\n', start) + 3;
   let options, restored;
-  const context = vm.createContext({
+  const context = browserContext({
     el: (tag, props, ...children) => ({ tag, ...props, children }),
     fieldHead: () => [], api: path => path, URLSearchParams,
     fetch: async () => ({ ok: true, json: async () => ['alice', 'bob'] }),
@@ -130,7 +137,7 @@ test('read-ahead scans once and stops after three unimported files', () => {
     get path() { inspected++; return `scan-${index}`; },
     get item() { inspected++; return index < 5000 ? 'ITEM-1' : ''; },
   }));
-  const context = vm.createContext({ files, AHEAD: 3, dir: 'synthetic', post: (endpoint, body) => { sent = body; return Promise.resolve(); } });
+  const context = browserContext({ files, AHEAD: 3, dir: 'synthetic', post: (endpoint, body) => { sent = body; return Promise.resolve(); } });
   vm.runInContext(source.slice(start, end), context);
   context.readAhead('scan-0');
   assert.deepEqual(Array.from(sent.paths), ['scan-5000', 'scan-5001', 'scan-5002']);
@@ -146,7 +153,7 @@ test('import updates pages and duplicate content without rescanning sources', ()
   {path:'a.png',digest:'image-a'}, {path:'b.png',digest:'image-b'},
   {path:'copy.png',digest:'image-a'}, {path:'other.pdf',digest:'other'},
  ];
- const context = vm.createContext({files, sourceRequest:0, sourceReading:null, say:()=>{}, $:()=>({})});
+ const context = browserContext({files, sourceRequest:0, sourceReading:null, say:()=>{}, $:()=>({})});
  vm.runInContext(source.slice(start,end),context);
  context.markImported({id:'ITEM-1',revisions:[{digest:'pdf',source_digests:['image-a','image-b']}]},['a.png','b.png']);
  assert.deepEqual(files.map(file=>file.item),['ITEM-1','ITEM-1','ITEM-1',undefined]);
@@ -158,7 +165,7 @@ test('Browse arrows select visible items without page scrolling or stealing edit
  const items = [{id:'a'}, {id:'b'}, {id:'c'}];
  let opened, prevented = false;
  const pane = {focus() {}, querySelectorAll:()=>[], scrollTop:0};
- const context = vm.createContext({document:{body:{classList:{contains:()=>false}}}, selected:{id:'a'},
+ const context = browserContext({document:{body:{classList:{contains:()=>false}}}, selected:{id:'a'},
   shownItems:()=>items, open:item=>{opened=item.id;context.selected={id:item.id};}, $:()=>pane});
  vm.runInContext(source.slice(start,end),context);
  const event = key=>({key,target:{closest:()=>null},preventDefault(){prevented=true;}});
@@ -173,7 +180,7 @@ test('time fields use 24-hour clock parts and retain seconds and time zone', () 
  const source = fs.readFileSync(`${__dirname}/web/common.js`, 'utf8');
  const start=source.indexOf('export function inputFor('),end=source.indexOf('\n}\n',start)+3;
  const events=[];
- const context=vm.createContext({el:(tag,props,...children)=>({tag,...props,children,dispatchEvent:e=>events.push(e.type),focus(){this.focused=true;},select(){this.selected=true;}}),fieldHead:()=>[],Event,Intl,queueMicrotask:()=>{}});
+ const context=browserContext({el:(tag,props,...children)=>({tag,...props,children,dispatchEvent:e=>events.push(e.type),focus(){this.focused=true;},select(){this.selected=true;}}),fieldHead:()=>[],Event,Intl,queueMicrotask:()=>{}});
  vm.runInContext(source.slice(start,end).replace('export ',''),context);
  const row=context.inputFor({key:'departure_time',type:'time',options:['Asia/Shanghai','Australia/Sydney']},'23:59:07 Asia/Shanghai','',{});
  const hidden=row.children[0], [clock,zone]=row.children[1].children;
@@ -215,7 +222,7 @@ test('time fields use 24-hour clock parts and retain seconds and time zone', () 
 test('ambiguous time-zone city names retain their full paths', () => {
  const source=fs.readFileSync(`${__dirname}/web/common.js`,'utf8');
  const start=source.indexOf('export function inputFor('),end=source.indexOf('\n}\n',start)+3;
- const context=vm.createContext({el:(tag,props,...children)=>({tag,...props,children}),fieldHead:()=>[],Intl,queueMicrotask:()=>{}});
+ const context=browserContext({el:(tag,props,...children)=>({tag,...props,children}),fieldHead:()=>[],Intl,queueMicrotask:()=>{}});
  vm.runInContext(source.slice(start,end).replace('export ',''),context);
  const row=context.inputFor({key:'time',type:'time',options:['America/Panama','Etc/GMT','Africa/Abidjan','Test/Abidjan']},'12:00 America/Panama','',{});
  const zone=row.children[1].children[1];
@@ -228,7 +235,7 @@ test('Import exposes source listing before duplicate detection completes', async
  const start=source.indexOf('let sourceRequest ='),end=source.indexOf('\n$("open").onclick',start);
  let finish, rendered=0;
  const slow=new Promise(resolve=>{finish=resolve;});
- const context=vm.createContext({sourceReading:null,sourceRequest:0,sourceChecking:false,AbortController,api:path=>path,
+ const context=browserContext({sourceReading:null,sourceRequest:0,sourceChecking:false,AbortController,api:path=>path,
   say:()=>{},$:()=>({}),dir:'synthetic',files:[],state:{items:[]},selected:'',closed:new Set(),clearPreview:()=>{},remember:()=>{},render:()=>{rendered++;},
   fetch:async url=>url.includes('metadata=1')?{ok:true,json:async()=>({dir:'synthetic',files:[{path:'a.pdf'}]})}:slow});
  vm.runInContext(source.slice(start,end),context);
@@ -247,7 +254,7 @@ test('Hide imported keeps unchecked files hidden until detection finishes', asyn
  let finish,ready=false;
  const slow=new Promise(resolve=>{finish=resolve;});
  const visible=[];
- const context=vm.createContext({AbortController,api:path=>path,sourceChecking:false,selected:'',sourceReading:null,
+ const context=browserContext({AbortController,api:path=>path,sourceChecking:false,selected:'',sourceReading:null,
   say:()=>{},$:id=>({checked:id==='hide-kept'}),dir:'synthetic',files:[],state:{items:[]},closed:new Set(),clearPreview:()=>{},remember:()=>{},
   render:()=>{visible.push(vm.runInContext(`(()=>{${shown}return shown.length;})()`,context));},
   fetch:async url=>url.includes('metadata=1')?{ok:true,json:async()=>({dir:'synthetic',files:[{path:'a.pdf'},{path:'b.pdf'}]})}:slow});
@@ -264,7 +271,7 @@ test('time zone follows country defaults until explicitly chosen', () => {
  const source=fs.readFileSync(`${__dirname}/web/common.js`,'utf8');
  const start=source.indexOf('export function inputFor('),end=source.indexOf('\n}\n',start)+3;
  const pending=[];
- const context=vm.createContext({el:(tag,props,...children)=>({tag,...props,children,dispatchEvent(){},append(node){this.children.push(node);},get options(){return this.children;}}),fieldHead:()=>[],Intl,Event,queueMicrotask:fn=>pending.push(fn)});
+ const context=browserContext({el:(tag,props,...children)=>({tag,...props,children,dispatchEvent(){},append(node){this.children.push(node);},get options(){return this.children;}}),fieldHead:()=>[],Intl,Event,queueMicrotask:fn=>pending.push(fn)});
  vm.runInContext(source.slice(start,end).replace('export ',''),context);
  const field={key:'session',type:'time',options:['Asia/Shanghai','Australia/Perth']};
  const row=context.inputFor(field,'','',{},undefined,undefined,'aus');
@@ -294,19 +301,19 @@ test('Template filter selects only matches and Enter confirms the highlighted ro
  const source=fs.readFileSync(`${__dirname}/web/import.js`,'utf8');
  const start=source.indexOf('  const words = $("template-filter")'),end=source.indexOf('  $("template").replaceChildren',start);
  const filter={hidden:false,value:'ticket'};
- const context=vm.createContext({$:()=>filter,state:{templates:[{type:'id_card'},{type:'event_ticket'},{type:'transport_ticket'}]},selectedTemplate:'id_card'});
+ const context=browserContext({$:()=>filter,state:{templates:[{type:'id_card'},{type:'event_ticket'},{type:'transport_ticket'}]},selectedTemplate:'id_card'});
  vm.runInContext(source.slice(start,end)+'\nglobalThis.matches = shown;',context);
  assert.deepEqual(Array.from(context.matches,t=>t.type),['event_ticket','transport_ticket']);
  assert.equal(context.selectedTemplate,'event_ticket');
  filter.value='nothing-matches';
- const empty=vm.createContext({$:()=>filter,state:context.state,selectedTemplate:'id_card'});
+ const empty=browserContext({$:()=>filter,state:context.state,selectedTemplate:'id_card'});
  vm.runInContext(source.slice(start,end)+'\nglobalThis.matches = shown;',empty);
  assert.equal(empty.matches.length,0);
  assert.equal(empty.selectedTemplate,'');
  let handler,picked;
  let active=0;
  const buttons=['event_ticket','transport_ticket'].map((type,index)=>({classList:{contains:()=>index===active},click:()=>{picked=type;},querySelector:()=>({textContent:type})}));
- const keyboard=vm.createContext({$:()=>({addEventListener:(event,fn)=>{handler=fn;}}),templateChoices:()=>buttons,typeOf:button=>button.querySelector().textContent,choose:type=>{active=buttons.findIndex(button=>button.querySelector().textContent===type);}});
+ const keyboard=browserContext({$:()=>({addEventListener:(event,fn)=>{handler=fn;}}),templateChoices:()=>buttons,typeOf:button=>button.querySelector().textContent,choose:type=>{active=buttons.findIndex(button=>button.querySelector().textContent===type);}});
  const keyStart=source.indexOf('$("template-filter").addEventListener("keydown"'),keyEnd=source.indexOf('\n$("template").addEventListener("keydown"',keyStart);
  vm.runInContext(source.slice(keyStart,keyEnd),keyboard);
  handler({key:'Enter',preventDefault(){}});
@@ -324,7 +331,7 @@ test('No matching Template disables import and blocks submission; clearing the f
   return nodes.get(id);
  };
  const templates=Array.from({length:7},(_,i)=>({type:`type_${i}`,fields:[]}));
- const context=vm.createContext({$,state:{templates,items:[],root:''},selectedTemplate:'type_0',FILTER_FROM:6,
+ const context=browserContext({$,state:{templates,items:[],root:''},selectedTemplate:'type_0',FILTER_FROM:6,
   templateOf:(state,type)=>state.templates.find(t=>t.type===type),suggestedType:'',dir:'',selected:'',noPDF:false,metadataItem:'',
   el:(tag,props,...children)=>({tag,...props,children,setAttribute(){}}),fieldInputs:()=>[],
   filterInto(){},suggest(){},drawReplaces(){},drawShared(){},
@@ -343,7 +350,7 @@ test('No matching Template disables import and blocks submission; clearing the f
  $('template-filter').value='';
  context.drawFields();
  assert.equal(context.selectedTemplate,'type_0');
- assert.equal($('template').children.length,7);
+ assert.equal($('template').children.filter(child => child.tag === 'button').length, 7);
  assert.equal($('import-button').disabled,false);
 });
 
@@ -351,7 +358,7 @@ test('Hide imported excludes the selected file after the final import', () => {
  const source=fs.readFileSync(`${__dirname}/web/import.js`,'utf8');
  const start=source.indexOf('  const shown = $("hide-kept")'),end=source.indexOf('  $("tree").replaceChildren',start);
  const toggle={checked:true};
- const context=vm.createContext({$:()=>toggle,sourceChecking:false,selected:'last.pdf',files:[{path:'last.pdf',item:'item-a'}]});
+ const context=browserContext({$:()=>toggle,sourceChecking:false,selected:'last.pdf',files:[{path:'last.pdf',item:'item-a'}]});
  const evaluate=()=>vm.runInContext('(function(){'+source.slice(start,end)+'return shown;})()',context);
  assert.equal(evaluate().length,0);
  context.files.push({path:'next.pdf'});
@@ -372,7 +379,7 @@ test('File check uses shared columns and confirms only the chosen candidate', as
   const problem = { item: 'item-a', digest: 'digest-a', Path: 'old/document.pdf', Detail: 'Confirm its new path', candidates: ['new/document.pdf', 'other/document.pdf'] };
   const calls = [];
   let options, drawn, reject = false;
-  const context = vm.createContext({
+  const context = browserContext({
     $, state: { items: [{ id: 'item-a' }] }, label: () => 'Synthetic document',
     el: (tag, props, ...children) => ({ tag, ...props, children, append(...more) { this.children.push(...more); } }),
     listTable: (host, config) => { options = config; return { draw(rows) { drawn = rows; } }; },

@@ -1,13 +1,13 @@
 package gpx
 
 import (
+	geosettings "dgs-toolbox/internal/apps/geo/settings"
 	"embed"
 	"io/fs"
 	"net"
 	"net/http"
 	"strconv"
 	"strings"
-	"sync"
 
 	"dgs-toolbox/internal/config"
 	"dgs-toolbox/internal/webfile"
@@ -21,7 +21,7 @@ var webFiles embed.FS
 type Settings struct {
 	Addr  string
 	Root  string
-	Tiles []config.GeoGPXTile
+	Tiles []geosettings.GeoGPXTile
 	// Reveal shows a path in the file manager; nil uses desktop.Reveal.
 	Reveal func(path string) error
 	// Router fills a stretch along the road; nil uses the public OSRM services.
@@ -31,34 +31,32 @@ type Settings struct {
 	AmapKey string
 	Amap    Router
 	// DEM is the elevation tiles contour lines are drawn from.
-	DEM config.GeoGPXDEM
+	DEM geosettings.GeoGPXDEM
 	// tilesErr is why the configured base maps could not be read.
 	tilesErr error
-	// focus receives the page's focused track; nil uses the process's board.
-	focus *focusBoard
 }
 
 // SettingsFrom reads the server settings out of the configuration. A tiles
 // file that cannot be read keeps the server from starting, saying why.
 func SettingsFrom(global config.Config) Settings {
-	tiles, err := global.GeoGPXTiles()
-	return Settings{Addr: global.GeoGPXAddr(), Root: global.GeoGPXRoot(), Tiles: tiles, AmapKey: global.Geo.GPX.AmapKey, DEM: global.GeoGPXDEMSource(), tilesErr: err}
+	tiles, err := geosettings.Of(global).GeoGPXTiles()
+	return Settings{Addr: geosettings.Of(global).GeoGPXAddr(), Root: geosettings.Of(global).GeoGPXRoot(), Tiles: tiles, AmapKey: geosettings.Part.Get(global).GPX.AmapKey, DEM: geosettings.Of(global).GeoGPXDEMSource(), tilesErr: err}
 }
 
 // Handler serves the GPX web page and its API.
 func Handler(settings Settings) http.Handler {
+	return handler(settings, newSession(nil))
+}
+
+func handler(settings Settings, state *session) http.Handler {
 	static, err := fs.Sub(webFiles, "web")
 	if err != nil {
 		panic(err)
 	}
-	board := settings.focus
-	if board == nil {
-		board = focused
-	}
-	api := api{settings: settings, board: board}
+	api := api{settings: settings, session: state}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, map[string]bool{"ok": true})
+		webui.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	})
 	mux.HandleFunc("GET /api/config", api.config)
 	mux.HandleFunc("GET /api/track", api.track)
@@ -94,42 +92,41 @@ func Handler(settings Settings) http.Handler {
 	mux.HandleFunc("POST /api/route/leg", api.routeLeg)
 	mux.HandleFunc("POST /api/route/save", api.saveRoute)
 	webui.Mount(mux)
-	webfile.Mount(mux, webfile.Options{Root: settings.Root, Writable: true})
+	webfile.Mount(mux, webfile.Options{Root: settings.Root, Writable: true, RemotePreviewWithinRoot: true})
 	mux.Handle("GET /", http.FileServerFS(static))
 	// A page served to the network shows tracks there; only this machine
 	// edits them.
-	return webui.Guard(consistentEdits(compactStyles(mux, static)), true)
+	return webui.Guard(state.consistentEdits(compactStyles(mux, static)), true)
 }
 
-// The process's drafts and pending edits are shared by every page. Each
-// read/modify/write operation, including Save and Rename, must finish before
-// another edit can start. Readers see a complete state rather than maps or
-// files being changed. Route computation does not touch these stores.
-var editMu sync.RWMutex
-
-func consistentEdits(next http.Handler) http.Handler {
+// API reads and writes share one session lock. Route computation does not
+// touch the stores and can proceed independently.
+func (state *session) consistentEdits(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/api/route/leg" || r.URL.Path == "/api/fill/route" || r.URL.Path == "/api/reveal" {
 			next.ServeHTTP(w, r)
 			return
 		}
 		if r.Method == http.MethodGet || r.Method == http.MethodHead || r.URL.Path == "/api/focus" {
-			editMu.RLock()
-			defer editMu.RUnlock()
+			state.editMu.RLock()
+			defer state.editMu.RUnlock()
 		} else {
-			editMu.Lock()
-			defer editMu.Unlock()
+			state.editMu.Lock()
+			defer state.editMu.Unlock()
 		}
 		next.ServeHTTP(w, r)
 	})
 }
 
-var pageServer webui.Server
+var pageServer = struct {
+	webui.Server
+	session *session
+}{session: newSession(nil)}
 
 // Serve starts the web server once per process and returns its URL. Reopening
 // the command reuses the running server; it stops when the toolbox exits.
 func Serve(settings Settings) (string, error) {
-	return pageServer.Start(settings.Addr, pageURL, func() http.Handler { return Handler(settings) }, settings.tilesErr)
+	return pageServer.Start(settings.Addr, pageURL, func() http.Handler { return handler(settings, pageServer.session) }, settings.tilesErr)
 }
 
 // pageURL is the address to open the page at. A server listening on every

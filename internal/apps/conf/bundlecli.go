@@ -6,7 +6,9 @@
 package conf
 
 import (
-	"dgs-toolbox/internal/tui/text"
+	confsettings "dgs-toolbox/internal/apps/conf/settings"
+	"dgs-toolbox/internal/cliprompt"
+	"dgs-toolbox/internal/text"
 	"fmt"
 	"io"
 	"os"
@@ -36,7 +38,7 @@ func bundleOptions(flags dgsapp.Flags, g config.Config) (deploy.Options, error) 
 // configBundleOptions are the deploy options the conf settings give: every
 // way to a bundle starts from them.
 func configBundleOptions(g config.Config) deploy.Options {
-	return deploy.Options{Services: g.ConfServices(), InstallRoot: g.ConfInstallRoot(), LabelPrefix: g.ConfLabelPrefix(), Tool: g.ConfTool()}
+	return deploy.Options{Services: confsettings.Of(g).ConfServices(), InstallRoot: confsettings.Of(g).ConfInstallRoot(), LabelPrefix: confsettings.Of(g).ConfLabelPrefix(), Tool: confsettings.Of(g).ConfTool()}
 }
 
 // exportBundles runs `dgs conf export <selector>... --bundle`.
@@ -106,20 +108,14 @@ func exportBundles(in io.Reader, out io.Writer, args []string, flags dgsapp.Flag
 			return fmt.Errorf("%s already %s; pass --overwrite to rebuild %s",
 				text.Plural(len(existing), "bundle"), exists(len(existing)), them(len(existing)))
 		}
-		ok, err := rcli.Confirm(in, out, fmt.Sprintf("%s already %s. Rebuild %s and build the rest? [y/N] ",
+		ok := cliprompt.Confirm(in, out, fmt.Sprintf("%s already %s. Rebuild %s and build the rest? [y/N] ",
 			text.Plural(len(existing), "bundle"), exists(len(existing)), them(len(existing))))
-		if err != nil {
-			return err
-		}
 		if !ok {
 			fmt.Fprintln(out, "nothing written")
 			return nil
 		}
 	} else if !flags.Bool("yes") {
-		ok, err := rcli.Confirm(in, out, "Build them? [y/N] ")
-		if err != nil {
-			return err
-		}
+		ok := cliprompt.Confirm(in, out, "Build them? [y/N] ")
 		if !ok {
 			fmt.Fprintln(out, "nothing written")
 			return nil

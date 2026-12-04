@@ -1,7 +1,7 @@
 package cred
 
 import (
-	"dgs-toolbox/internal/tui/text"
+	"dgs-toolbox/internal/text"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -11,7 +11,7 @@ import (
 	"dgs-toolbox/internal/tui/confirm"
 	"dgs-toolbox/internal/tui/pageactions"
 
-	"github.com/charmbracelet/bubbles/textinput"
+	"dgs-toolbox/internal/tui/textedit"
 	tea "github.com/charmbracelet/bubbletea"
 )
 
@@ -38,7 +38,7 @@ const gitChangesShown = 8
 type gitFlow struct {
 	stage  gitStage
 	snap   gitrepo.Snapshot
-	input  textinput.Model
+	input  textedit.Model
 	dialog confirm.Model
 	err    string
 }
@@ -101,7 +101,7 @@ func (m vaultModel) finishGitStatus(msg gitStatusMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	flow.stage = gitMessage
-	flow.input = textinput.New()
+	flow.input = textedit.New()
 	flow.input.Prompt = ""
 	flow.input.SetValue(defaultCommitMessage(msg.snap))
 	flow.input.CursorEnd()
@@ -111,7 +111,7 @@ func (m vaultModel) finishGitStatus(msg gitStatusMsg) (tea.Model, tea.Cmd) {
 		// message to ask for.
 		return m.confirmGit()
 	}
-	return m, textinput.Blink
+	return m, textedit.Blink
 }
 
 // defaultCommitMessage says what the commit holds, which is what a vault

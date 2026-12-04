@@ -3,6 +3,7 @@ package doc
 import (
 	"context"
 	dgsapp "dgs-toolbox/internal/app"
+	docsettings "dgs-toolbox/internal/apps/doc/settings"
 	"dgs-toolbox/internal/doc/tree"
 	"fmt"
 	"io"
@@ -19,7 +20,7 @@ func verifyAction(_ io.Reader, out io.Writer, args []string, flags dgsapp.Flags,
 	if len(args) > 0 {
 		root = args[0]
 	} else {
-		chosen, err := global.DocTreeNamed(flags.String("tree"))
+		chosen, err := docsettings.Of(global).DocTreeNamed(flags.String("tree"))
 		if err != nil {
 			return err
 		}

@@ -12,11 +12,11 @@ import (
 // addActions registers an app's shell-only subcommands. An action's
 // configuration takes the flags of the workspace it shares a name with, or
 // else shared, a direct app's workspace flags.
-func addActions(command *cobra.Command, part string, actions []dgsapp.Action, configPath *string, workspaces map[string]registeredFlags, shared registeredFlags) {
+func addActions(command *cobra.Command, part string, actions []dgsapp.Action, cfg commandConfig, workspaces map[string]registeredFlags, shared registeredFlags) {
 	for _, action := range actions {
 		if len(action.Actions) > 0 {
 			group := &cobra.Command{Use: action.ID, Short: action.Description, Long: action.Help}
-			addActions(group, part, action.Actions, configPath, nil, shared)
+			addActions(group, part, action.Actions, cfg, nil, shared)
 			command.AddCommand(group)
 			continue
 		}
@@ -24,13 +24,13 @@ func addActions(command *cobra.Command, part string, actions []dgsapp.Action, co
 		if !ok {
 			workspace = shared
 		}
-		sub := newActionCommand(action, part, configPath, workspace)
+		sub := newActionCommand(action, part, cfg, workspace)
 		mergeActionWithWorkspace(command, sub, action, part)
 		command.AddCommand(sub)
 	}
 }
 
-func newActionCommand(action dgsapp.Action, part string, configPath *string, workspace registeredFlags) *cobra.Command {
+func newActionCommand(action dgsapp.Action, part string, cfg commandConfig, workspace registeredFlags) *cobra.Command {
 	sub := &cobra.Command{
 		Use:               action.ID + " " + action.Usage,
 		Aliases:           action.Aliases,
@@ -45,13 +45,13 @@ func newActionCommand(action dgsapp.Action, part string, configPath *string, wor
 		if action.RunWithConfig == nil {
 			return action.Run(cmd.InOrStdin(), cmd.OutOrStdout(), args, flags)
 		}
-		global, err := loadWithFlags(cmd, *configPath, part, workspace)
+		global, err := cfg.loadWithFlags(cmd, part, workspace)
 		if err != nil {
 			return err
 		}
 		return action.RunWithConfig(cmd.InOrStdin(), cmd.OutOrStdout(), args, flags, global)
 	}
-	addActionFlagCompletions(sub, action.Flags, configPath, part, workspace)
+	addActionFlagCompletions(sub, action.Flags, cfg, part, workspace)
 	return sub
 }
 
@@ -72,13 +72,13 @@ func actionCompletionArgs(action dgsapp.Action) func(*cobra.Command, []string, s
 
 // addActionFlagCompletions completes an action's flag values from the
 // configuration as the action would read it, workspace flags applied.
-func addActionFlagCompletions(command *cobra.Command, flags []dgsapp.Flag, configPath *string, part string, workspace registeredFlags) {
+func addActionFlagCompletions(command *cobra.Command, flags []dgsapp.Flag, cfg commandConfig, part string, workspace registeredFlags) {
 	for _, flag := range flags {
 		if flag.Complete == nil {
 			continue
 		}
 		err := command.RegisterFlagCompletionFunc(flag.Name, func(cmd *cobra.Command, _ []string, prefix string) ([]string, cobra.ShellCompDirective) {
-			global, err := loadWithFlags(cmd, *configPath, part, workspace)
+			global, err := cfg.loadWithFlags(cmd, part, workspace)
 			if err != nil {
 				return nil, cobra.ShellCompDirectiveError | cobra.ShellCompDirectiveNoFileComp
 			}

@@ -9,8 +9,27 @@ package photoencode
 #include <CoreFoundation/CoreFoundation.h>
 #include <stdlib.h>
 #include <string.h>
-typedef struct {unsigned char *pixels,*icc; size_t width,height,iccLen; int orientation,gray; char date[64];const char *error;} DGSImage;
+typedef struct {unsigned char *pixels,*icc; size_t width,height,iccLen; int orientation,gray; char date[64],offset[16];const char *error;} DGSImage;
 static DGSImage dgsFail(DGSImage r,const char *error){free(r.icc);free(r.pixels);r.icc=NULL;r.pixels=NULL;r.error=error;return r;}
+static CFStringRef dgsString(CFDictionaryRef dictionary, CFStringRef key) {
+ if (!dictionary) return NULL;
+ CFTypeRef value = CFDictionaryGetValue(dictionary, key);
+ return value && CFGetTypeID(value) == CFStringGetTypeID() ? (CFStringRef)value : NULL;
+}
+static void dgsCaptureMetadata(CFDictionaryRef properties, DGSImage *result) {
+ CFDictionaryRef exif = CFDictionaryGetValue(properties, kCGImagePropertyExifDictionary);
+ CFStringRef date = dgsString(exif, kCGImagePropertyExifDateTimeOriginal);
+ CFStringRef offset = NULL;
+ if (date) {
+  offset = dgsString(exif, kCGImagePropertyExifOffsetTimeOriginal);
+ } else {
+  CFDictionaryRef tiff = CFDictionaryGetValue(properties, kCGImagePropertyTIFFDictionary);
+  date = dgsString(tiff, kCGImagePropertyTIFFDateTime);
+ }
+ if (!offset) offset = dgsString(exif, kCGImagePropertyExifOffsetTime);
+ if (date) CFStringGetCString(date, result->date, sizeof(result->date), kCFStringEncodingUTF8);
+ if (offset) CFStringGetCString(offset, result->offset, sizeof(result->offset), kCFStringEncodingUTF8);
+}
 // dgsDecode renders the first and only image in its own colour space: RGB into
 // premultiplied RGBA, monochrome into 8-bit gray over the background level.
 static DGSImage dgsDecode(const void *bytes,size_t length,size_t maxPixels,int preserveGPS,int allowDeep,double background){
@@ -28,7 +47,7 @@ static DGSImage dgsDecode(const void *bytes,size_t length,size_t maxPixels,int p
  CFNumberRef orientation=CFDictionaryGetValue(props,kCGImagePropertyOrientation);if(orientation)CFNumberGetValue(orientation,kCFNumberIntType,&r.orientation);
  CFDictionaryRef gps=CFDictionaryGetValue(props,kCGImagePropertyGPSDictionary);
  if(preserveGPS&&gps){CFRelease(props);CFRelease(source);return dgsFail(r,"GPS preservation is not supported for this format yet; disable Preserve GPS");}
- CFDictionaryRef exif=CFDictionaryGetValue(props,kCGImagePropertyExifDictionary);if(exif){CFStringRef date=CFDictionaryGetValue(exif,kCGImagePropertyExifDateTimeOriginal);if(date)CFStringGetCString(date,r.date,sizeof(r.date),kCFStringEncodingUTF8);}
+ dgsCaptureMetadata(props, &r);
  CGImageRef image=CGImageSourceCreateImageAtIndex(source,0,NULL);CFRelease(props);CFRelease(source);
  if(!image)return dgsFail(r,"decode failed");
  CGColorSpaceRef space=CGImageGetColorSpace(image);CGColorSpaceModel model=space?CGColorSpaceGetModel(space):kCGColorSpaceModelUnknown;
@@ -82,6 +101,7 @@ static DGSConverted dgsSRGB(const unsigned char *pixels,size_t width,size_t heig
 */
 import "C"
 import (
+	"dgs-toolbox/internal/imaging"
 	"errors"
 	"image"
 	"image/color"
@@ -118,7 +138,10 @@ func decodeNative(kind string, data []byte, o Options) (image.Image, metadata, e
 		channels = 1
 	}
 	pixels := C.GoBytes(unsafe.Pointer(r.pixels), C.int(w*h*channels))
-	m := metadata{orientation: int(r.orientation), date: C.GoString(&r.date[0])}
+	m := metadata{orientation: int(r.orientation)}
+	if captured, err := imaging.ParseCaptureTime(C.GoString(&r.date[0]), C.GoString(&r.offset[0])); err == nil {
+		m.date, m.offset = captured.EXIF()
+	}
 	if r.icc != nil {
 		m.icc = C.GoBytes(unsafe.Pointer(r.icc), C.int(r.iccLen))
 	}

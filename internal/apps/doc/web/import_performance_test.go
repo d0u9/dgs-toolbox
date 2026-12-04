@@ -4,7 +4,6 @@ import (
 	"dgs-toolbox/internal/doc/itemcache"
 	"dgs-toolbox/internal/doc/tree"
 	"fmt"
-	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -21,22 +20,17 @@ func TestImportUpdatesOnlyNamedItems(t *testing.T) {
 	untouched := tree.Item{ID: "OTHER", Type: "bill", Kind: tree.KindRecord}
 	must(t, st.WriteItem(old))
 	must(t, st.WriteItem(untouched))
-	cache := itemcache.New(st, "")
+	s := server{documents: st}
+	s.bindItemChanges("")
+	cache := s.items
 	_, err = cache.Items()
 	must(t, err)
-	// Unrelated files must not be reread during a named import update.
-	must(t, os.WriteFile(st.Sidecar("OTHER"), []byte("invalid: ["), 0600))
+	// Unrelated files must not be reread during named writes.
+	must(t, os.WriteFile(st.Sidecar("OTHER"), []byte("invalid: ["), 0o600))
 	added := tree.Item{ID: "NEW", Type: "bill", Kind: tree.KindRecord}
-	h := (server{items: cache}).followWrites(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		must(t, st.WriteItem(added))
-		old.Fields["title"] = "After"
-		must(t, st.WriteItem(old))
-		writeJSON(w, 200, map[string]any{"item": added})
-	}))
-	rec := do(h, "POST", "/api/import", `{"replaces":"OLD"}`)
-	if rec.Code != 200 {
-		t.Fatal(rec.Code)
-	}
+	must(t, st.WriteItem(added))
+	old.Fields["title"] = "After"
+	must(t, st.WriteItem(old))
 	items, err := cache.Items()
 	must(t, err)
 	if len(items) != 3 {

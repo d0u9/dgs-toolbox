@@ -1,6 +1,7 @@
 package gpx
 
 import (
+	"dgs-toolbox/internal/webui"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -31,7 +32,6 @@ func newFocusBoard() *focusBoard {
 }
 
 // focused is the board of this process's server, which runs once.
-var focused = newFocusBoard()
 
 func (b *focusBoard) set(summary *Summary) {
 	b.mu.Lock()
@@ -57,32 +57,32 @@ func (a api) focus(w http.ResponseWriter, r *http.Request) {
 		StopDuration *float64 `json:"stopDuration"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, errors.New("invalid JSON"))
+		webui.WriteError(w, http.StatusBadRequest, errors.New("invalid JSON"))
 		return
 	}
 	if body.Path == "" {
 		a.board.set(nil)
-		writeJSON(w, map[string]bool{"ok": true})
+		webui.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 		return
 	}
 	params, err := stopParams(number(body.StopDistance), number(body.StopDuration))
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err)
+		webui.WriteError(w, http.StatusBadRequest, err)
 		return
 	}
-	result, err := analyse(body.Path, params)
+	result, err := a.analyse(body.Path, params)
 	if err != nil {
-		writeError(w, statusFor(err), err)
+		webui.WriteError(w, statusFor(err), err)
 		return
 	}
 	a.board.set(&Summary{
 		Name:     result.name,
 		Path:     result.path,
-		Distance: result.stats.Distance,
-		Duration: result.stats.Duration,
-		Stops:    len(result.stops),
+		Distance: result.Stats.Distance,
+		Duration: result.Stats.Duration,
+		Stops:    len(result.Stops),
 	})
-	writeJSON(w, map[string]bool{"ok": true})
+	webui.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func number(value *float64) string {

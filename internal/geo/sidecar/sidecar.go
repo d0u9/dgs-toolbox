@@ -7,7 +7,6 @@
 package sidecar
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -29,6 +28,7 @@ const Version = 2
 
 // File is a sidecar's content.
 type File struct {
+	unknown extensions
 	Version int `json:"version"`
 	// Clean holds the removals made by hand, and the filters of every track
 	// without its own entry in Tracks — all of them in a version 1 file.
@@ -304,15 +304,15 @@ func Load(source string) (File, bool, error) {
 	if err != nil {
 		return file, false, err
 	}
-	// A field this build does not know would be dropped by the next Save, so
-	// a sidecar holding one is refused rather than loaded.
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&file); err != nil {
+	if err := json.Unmarshal(data, &file); err != nil {
 		return File{Version: Version, Clean: clean.Defaults()}, false, fmt.Errorf("%s: %w", PathFor(source), err)
 	}
 	if file.Version > Version {
 		return File{Version: Version, Clean: clean.Defaults()}, false, fmt.Errorf("%s: version %d is newer than this build reads", PathFor(source), file.Version)
+	}
+	file.unknown, err = readExtensions(data, file)
+	if err != nil {
+		return File{Version: Version, Clean: clean.Defaults()}, false, fmt.Errorf("%s: %w", PathFor(source), err)
 	}
 	file.Clean = file.Clean.Normalize()
 	return file, true, nil
@@ -323,16 +323,16 @@ func Load(source string) (File, bool, error) {
 // every change leaves no trace beside the source.
 func Save(source string, file File) error {
 	path := PathFor(source)
-	if !file.Active() {
+	if !file.Active() && file.unknown == nil {
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
 		return nil
 	}
 	file.Version = Version
-	data, err := json.MarshalIndent(file, "", "  ")
+	data, err := file.encode()
 	if err != nil {
-		return err
+		return fmt.Errorf("save sidecar %s: %w", path, err)
 	}
 	return atomicfile.Write(path, append(data, '\n'), atomicfile.Options{Pattern: filepath.Base(path) + ".*.tmp", Durability: atomicfile.Truth})
 }

@@ -1,3 +1,4 @@
+import { getJSON } from "/ui/api.js";
 // Doc 2 folder forms. The server owns matching, numbering and validity.
 import { $, api, el, label, post, frame, say, exportOutline, nameTree, currentFields } from "/common.js";
 
@@ -222,7 +223,7 @@ export async function startSkeleton(state, kind) {
     preview();
   }
   async function load() {
-    const [answer,fixed]=await Promise.all([(await fetch(api("/api/defs/"+kind))).json(),(await fetch(api("/api/defs/snapshots"))).json()]);
+    const [answer,fixed]=await Promise.all([getJSON(api("/api/defs/"+kind)),getJSON(api("/api/defs/snapshots"))]);
     if(answer.error)throw new Error(answer.error);
     rules=answer.rules||[];snapshots=fixed.snapshots||[];
     definitions=isRule?rules:answer.outlines||[];

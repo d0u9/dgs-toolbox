@@ -2,6 +2,7 @@ package photo
 
 import (
 	"context"
+	"dgs-toolbox/internal/text"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -407,7 +408,7 @@ func (m *importModel) openMultipleResult() {
 		root := homepath.User(m.destinationRoots()[target])
 		items = append(items, scrolllist.Item{ID: fmt.Sprintf("target-%d", target), Label: fmt.Sprintf("Destination %d/%d  %s", target+1, len(m.destinationRoots()), root)})
 		for _, file := range result.Files {
-			label := fmt.Sprintf("✓  %s  ·  %s  ·  SHA-256 MATCH", relativeTo(root, file.Destination), formatBytes(file.Size))
+			label := fmt.Sprintf("✓  %s  ·  %s  ·  SHA-256 MATCH", relativeTo(root, file.Destination), text.Bytes(file.Size))
 			if !imported(file.Phase) {
 				label = fmt.Sprintf("!  %s  ·  %s  %s", relativeTo(root, file.Destination), file.Phase, file.Error)
 			}

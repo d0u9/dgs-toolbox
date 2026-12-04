@@ -1,3 +1,4 @@
+import { getJSON } from "/ui/api.js";
 // Rules: making a rule — which PDFs it picks and the path each has there —
 // with the tree it makes redrawn beside the form as it changes. A rule is
 // the tree's: every Outline naming it, and every Snapshot taken from it
@@ -307,7 +308,7 @@ function fillAll(byItem) {
 async function reload() {
   state = await loadState();
   frame(state);
-  const answer = await (await fetch(api("/api/defs/rules"))).json();
+  const answer = await getJSON(api("/api/defs/rules"));
   which.setup({ state, keys: answer.keys, countries: answer.countries || {}, countryForms: answer.countryForms || {}, onChange: changed });
   rules = answer.rules || [];
   used = answer.used || {};

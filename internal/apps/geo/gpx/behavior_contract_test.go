@@ -23,7 +23,7 @@ func TestRenameAddSegmentsSaveAndReloadContract(t *testing.T) {
 	for _, draft := range []bool{false, true} {
 		for _, merge := range []bool{false, true} {
 			t.Run(fmt.Sprintf("draft=%t/merge=%t", draft, merge), func(t *testing.T) {
-				server := httptest.NewServer(Handler(Settings{}))
+				server := httptest.NewServer(testHandler(t, Settings{}))
 				defer server.Close()
 				points := make([]gpxfile.Point, 5)
 				for i := range points {
@@ -32,8 +32,8 @@ func TestRenameAddSegmentsSaveAndReloadContract(t *testing.T) {
 				original := gpxfile.Track{Name: "Original", Segments: []gpxfile.Segment{{Points: points}}}
 				var path string
 				if draft {
-					path = drafts.create("Initial")
-					if err := addTracks(path, "synthetic.gpx", []gpxfile.Track{original}); err != nil {
+					path = testSession(t).drafts.create("Initial")
+					if err := testSession(t).addTracks(path, "synthetic.gpx", []gpxfile.Track{original}); err != nil {
 						t.Fatal(err)
 					}
 				} else {
@@ -43,7 +43,12 @@ func TestRenameAddSegmentsSaveAndReloadContract(t *testing.T) {
 					}
 				}
 				initial := path
-				defer func() { pending.drop(path); pending.drop(initial); drafts.remove(path); drafts.remove(initial) }()
+				defer func() {
+					testSession(t).pending.drop(path)
+					testSession(t).pending.drop(initial)
+					testSession(t).drafts.remove(path)
+					testSession(t).drafts.remove(initial)
+				}()
 				if code, result := send(t, server, http.MethodPut, "/api/segments", map[string]any{"path": path, "cuts": []int{2}}); code != http.StatusOK {
 					t.Fatalf("cuts: %d %v", code, result)
 				}
@@ -55,7 +60,7 @@ func TestRenameAddSegmentsSaveAndReloadContract(t *testing.T) {
 						t.Fatalf("rename: %d %v", code, result)
 					}
 					path = result["path"].(string)
-					if pending.has(old) {
+					if testSession(t).pending.has(old) {
 						t.Fatal("rename left pending state at old path")
 					}
 					if code := get(t, server, "/api/track?path="+url.QueryEscape(old), nil); code != http.StatusNotFound {
@@ -134,10 +139,10 @@ func TestRenameAddSegmentsSaveAndReloadContract(t *testing.T) {
 }
 
 func TestRevertCurrentSegmentAdditionKeepsOriginalBytes(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	path := ownRenameGPX(t)
-	defer pending.drop(path)
+	defer testSession(t).pending.drop(path)
 	before, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -165,10 +170,10 @@ func TestRevertCurrentSegmentAdditionKeepsOriginalBytes(t *testing.T) {
 func TestStopAnchorAndCandidateContractWithCleaning(t *testing.T) {
 	for _, cleaned := range []bool{false, true} {
 		t.Run(fmt.Sprintf("cleaned=%t", cleaned), func(t *testing.T) {
-			server := httptest.NewServer(Handler(Settings{}))
+			server := httptest.NewServer(testHandler(t, Settings{}))
 			defer server.Close()
 			path := filepath.Join(t.TempDir(), "stay.gpx")
-			defer pending.drop(path)
+			defer testSession(t).pending.drop(path)
 			points := make([]gpxfile.Point, 805)
 			at := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 			for i := range points {

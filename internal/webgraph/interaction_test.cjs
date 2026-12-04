@@ -95,7 +95,7 @@ async function harness(input = graph) {
   `,c);
   vm.runInContext(source.slice(source.indexOf('svg.call(zoom).on'),source.indexOf('function visibleTags')),c);
   vm.runInContext('const renderGraph=render; render=(fit=false)=>{pending=renderGraph(fit);return pending;};',c);
-  vm.runInContext('showError(""); drawFilters(graph);',c);
+  vm.runInContext('reportError(""); drawFilters(graph);',c);
   await vm.runInContext('render()',c);
   return {c,ids,levels,views,filters,colorBy,document,styles,classes,calls,transforms,zoom,svgElement,root,
     read:code=>vm.runInContext(code,c),

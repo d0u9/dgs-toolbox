@@ -2,6 +2,7 @@ package conf
 
 import (
 	"bytes"
+	"dgs-toolbox/internal/apps/conf/migrationplan"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -63,10 +64,10 @@ func TestHostMigrationRowsFlagsAndPlanRoundTrip(t *testing.T) {
 		t.Fatalf("plan version = %d", plan.Version)
 	}
 	path := filepath.Join(t.TempDir(), "plan.yaml")
-	if _, err := writeMigrationPlan(path, plan, nil); err != nil {
+	if _, err := migrationplan.Write(path, plan, nil); err != nil {
 		t.Fatal(err)
 	}
-	saved, _, err := readMigrationPlan(path)
+	saved, _, err := migrationplan.Read(path)
 	if err != nil {
 		t.Fatal(err)
 	}

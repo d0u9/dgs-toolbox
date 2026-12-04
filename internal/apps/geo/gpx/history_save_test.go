@@ -79,7 +79,7 @@ func TestUndoOfSaveRefusesAChangedFile(t *testing.T) {
 	if string(read(t, path)) != string(changed) {
 		t.Fatal("the changed file was written")
 	}
-	if undo, _ := history.counts(path); undo != 2 {
+	if undo, _ := testSession(t).history.counts(path); undo != 2 {
 		t.Fatalf("a refused undo moved the history: %d left", undo)
 	}
 }
@@ -136,8 +136,8 @@ func TestRenameForgetsAHistoryHoldingASave(t *testing.T) {
 		t.Fatalf("rename = %d %v", code, result)
 	}
 	moved := result["path"].(string)
-	defer pending.forget(moved)
-	if undo, redo := history.counts(moved); undo != 0 || redo != 0 {
+	defer testSession(t).pending.forget(moved)
+	if undo, redo := testSession(t).history.counts(moved); undo != 0 || redo != 0 {
 		t.Fatalf("history after rename = %d, %d", undo, redo)
 	}
 }
@@ -229,11 +229,11 @@ func TestCloseForgetsHistoryWithSaves(t *testing.T) {
 	s.lasso(3)
 	s.ok(http.MethodPost, "/api/save", nil)
 	saved := read(t, path)
-	if undo, _ := history.counts(path); undo != 2 {
+	if undo, _ := testSession(t).history.counts(path); undo != 2 {
 		t.Fatalf("history before close = %d", undo)
 	}
 	s.ok(http.MethodPost, "/api/close", map[string]any{"paths": []string{path}})
-	if undo, redo := history.counts(path); undo != 0 || redo != 0 {
+	if undo, redo := testSession(t).history.counts(path); undo != 0 || redo != 0 {
 		t.Fatalf("history after close = %d, %d", undo, redo)
 	}
 	if string(read(t, path)) != string(saved) {
@@ -264,7 +264,7 @@ func TestFailedUndoOfSaveKeepsTheHistory(t *testing.T) {
 	if code, _ := s.call(http.MethodPost, "/api/undo", nil); code == http.StatusOK {
 		t.Skip("this filesystem writes into a read-only folder")
 	}
-	if undo, redo := history.counts(path); undo != 2 || redo != 0 {
+	if undo, redo := testSession(t).history.counts(path); undo != 2 || redo != 0 {
 		t.Fatalf("a failed undo moved the history: %d, %d", undo, redo)
 	}
 	if err := os.Chmod(folder, 0o755); err != nil {
@@ -283,10 +283,10 @@ func TestCloseKeepsEditsHeldFromElsewhere(t *testing.T) {
 	s := newStepper(t, path)
 	s.lasso(3)
 	s.ok(http.MethodPost, "/api/close", map[string]any{"paths": []string{path}})
-	if !pending.has(path) {
+	if !testSession(t).pending.has(path) {
 		t.Fatal("closing dropped unsaved edits")
 	}
-	if undo, _ := history.counts(path); undo != 1 {
+	if undo, _ := testSession(t).history.counts(path); undo != 1 {
 		t.Fatalf("closing dropped the history of unsaved edits: %d", undo)
 	}
 }
@@ -297,7 +297,7 @@ func TestUntrashLinkedFollowsHeldEdits(t *testing.T) {
 	folder := t.TempDir()
 	path := filepath.Join(folder, "trip.gpx")
 	ourGPX(t, path)
-	defer pending.forget(path)
+	defer testSession(t).pending.forget(path)
 	trash := filepath.Join(folder, "trip.photos", ".trash")
 	if err := os.MkdirAll(trash, 0o755); err != nil {
 		t.Fatal(err)
@@ -308,10 +308,10 @@ func TestUntrashLinkedFollowsHeldEdits(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	pending.set(path, sidecar.File{Version: sidecar.Version, Photos: map[string]sidecar.Photos{
+	testSession(t).pending.set(path, sidecar.File{Version: sidecar.Version, Photos: map[string]sidecar.Photos{
 		"w0": {Photos: []sidecar.Photo{{Name: held}, {Name: odd}}},
 	}})
-	if err := untrashLinked(path); err != nil {
+	if err := testSession(t).untrashLinked(path); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(folder, "trip.photos", held)); err != nil {

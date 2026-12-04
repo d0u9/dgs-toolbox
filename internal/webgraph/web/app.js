@@ -1,3 +1,7 @@
+import { getJSON } from "/ui/api.js";
+import { escapeHTML } from "/ui/html.js";
+import { showError } from "/ui/statusbar.js";
+
 // The Okabe-Ito qualitative palette, which stays distinguishable under
 // deuteranopia, protanopia and tritanopia. Ordered so the first kinds a
 // caller declares get the pairs that are furthest apart, and so that no two
@@ -85,10 +89,8 @@ function lineStyleFor(kind) {
   return lineStyles[indexFor(kind) % lineStyles.length];
 }
 
-function showError(message) {
-  const box = document.getElementById("error");
-  box.textContent = message;
-  box.hidden = !message;
+function reportError(message) {
+  showError(message, { target: document.getElementById("error") });
 }
 
 function elements(graph) {
@@ -407,10 +409,10 @@ async function render(fit = false) {
   document.getElementById("layout-state").hidden = false;
   let next;
   try { next = await geometry(scopeNow()); }
-  catch (error) { if (request === renderRequest) { showError(`Layout failed: ${error.message}`); document.getElementById("graph").setAttribute("aria-busy", "false"); document.getElementById("layout-state").hidden = true; } return false; }
+  catch (error) { if (request === renderRequest) { reportError(`Layout failed: ${error.message}`); document.getElementById("graph").setAttribute("aria-busy", "false"); document.getElementById("layout-state").hidden = true; } return false; }
   if (request !== renderRequest) return false;
   scene = next;
-  showError("");
+  reportError("");
   const byID = new Map(scene.nodes.map(n => [n.id, n]));
   const nodes = scene.nodes, edges = scene.edges, radial = view !== "network";
   world.selectAll("*").remove();
@@ -538,13 +540,12 @@ function drawFilters(graph) {
     box.hidden = true;
     return;
   }
-  const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const rows = filters.map((f) =>
-    `<label class="filter"><input type="checkbox" data-filter="${esc(f.id)}" checked>` +
+    `<label class="filter"><input type="checkbox" data-filter="${escapeHTML(f.id)}" checked>` +
     `<span class="swatch" style="background:${filterColour.get(f.id)}"></span>` +
-    `<span>${esc(f.label)}${f.detail ? `<small>${esc(f.detail)}</small>` : ""}</span></label>`
+    `<span>${escapeHTML(f.label)}${f.detail ? `<small>${escapeHTML(f.detail)}</small>` : ""}</span></label>`
   );
-  box.innerHTML = `<h2 class="panel-head">${esc(graph.filterTitle || "Filters")}</h2>${rows.join("")}` +
+  box.innerHTML = `<h2 class="panel-head">${escapeHTML(graph.filterTitle || "Filters")}</h2>${rows.join("")}` +
     `<label class="filter colour-by"><input type="checkbox" data-colour-by${colourByFilter ? " checked" : ""}><span>Colour lines by these</span></label>`;
   box.hidden = false;
   box.querySelectorAll("input[data-filter]").forEach((input) => {
@@ -571,9 +572,8 @@ function drawLegend(graph) {
     document.getElementById("legend").replaceChildren();
     return;
   }
-  const esc = v => String(v).replace(/[&<>"]/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;"})[c]);
   const rows = [...kinds].map(([kind, meaning]) =>
-    `<dt><span class="swatch" style="background:${colourFor(kind)}"></span>${esc(kind)}</dt><dd>${esc(meaning)}</dd>`
+    `<dt><span class="swatch" style="background:${colourFor(kind)}"></span>${escapeHTML(kind)}</dt><dd>${escapeHTML(meaning)}</dd>`
   );
   document.getElementById("legend").innerHTML = `<h2 class="panel-head">Key</h2><dl>${rows.join("")}</dl>`;
   aside.hidden = false;
@@ -582,13 +582,10 @@ function drawLegend(graph) {
 
 
 async function load() {
-  showError("");
+  reportError("");
   try {
-    const response = await fetch("api/graph");
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || response.statusText);
-    graph = data;
-  } catch (error) { showError(error.message); return; }
+    graph = await getJSON("api/graph");
+  } catch (error) { reportError(error.message); return; }
   document.title = `${graph.title || "Graph"} · dgs`;
   document.getElementById("title").textContent = graph.title || "Graph";
   document.getElementById("counts").textContent = `${(graph.nodes || []).length} nodes · ${(graph.edges || []).length} edges`;

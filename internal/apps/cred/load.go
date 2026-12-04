@@ -1,11 +1,11 @@
 package cred
 
 import (
+	credsettings "dgs-toolbox/internal/apps/cred/settings"
 	"os"
 	"path/filepath"
 	"strings"
 
-	"dgs-toolbox/internal/config"
 	"dgs-toolbox/internal/cred/identities"
 	"dgs-toolbox/internal/cred/recipients"
 )
@@ -16,7 +16,7 @@ type snapshot struct {
 	path        string
 	found       bool
 	settingsErr error
-	settings    config.Credentials
+	settings    credsettings.Credentials
 	folder      recipients.Folder
 	folderErr   error
 	scan        identities.Scan
@@ -27,14 +27,14 @@ type snapshot struct {
 func loadSnapshot(path string) snapshot {
 	snap := snapshot{path: path, held: map[string]bool{}}
 	if path == "" {
-		resolved, err := config.CredentialsPath()
+		resolved, err := credsettings.CredentialsPath()
 		if err != nil {
 			snap.settingsErr = err
 			return snap
 		}
 		snap.path = resolved
 	}
-	snap.settings, snap.found, snap.settingsErr = config.LoadCredentials(snap.path)
+	snap.settings, snap.found, snap.settingsErr = credsettings.LoadCredentials(snap.path)
 	if snap.settingsErr != nil {
 		return snap
 	}

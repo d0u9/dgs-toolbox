@@ -1,3 +1,4 @@
+import { getJSON } from "/ui/api.js";
 // Cases: a matter being dealt with and the Items it has needed so far. The
 // server keeps each Case as a file and decides every change; the page shows
 // the Case and asks for one change at a time.
@@ -22,7 +23,7 @@ const titleOf = (c) => c.title || c.name;
 async function load(wanted) {
   state = await loadState();
   frame(state);
-  const answer = await (await fetch(api("/api/defs/cases"))).json();
+  const answer = await getJSON(api("/api/defs/cases"));
   cases = answer.cases;
   if (answer.error) { $("error").hidden = false; $("error").textContent = answer.error; }
   const name = wanted ?? decodeURIComponent(location.hash.slice(1));

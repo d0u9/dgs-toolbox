@@ -1,6 +1,7 @@
 package web
 
 import (
+	"dgs-toolbox/internal/webui"
 	"fmt"
 	"net/http"
 	"strings"
@@ -49,7 +50,7 @@ func (s server) snapshotList(w http.ResponseWriter, _ *http.Request) {
 		}
 		out.Snapshots = append(out.Snapshots, j)
 	}
-	writeJSON(w, http.StatusOK, out)
+	webui.WriteJSON(w, http.StatusOK, out)
 }
 
 // snapshotTake records what a saved rule places now, or, with no rule,
@@ -64,12 +65,12 @@ func (s server) snapshotTake(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.documents.Require(); err != nil {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return
 	}
 	s.writing.Lock()
 	defer s.writing.Unlock()
-	fail := func(status int, err error) { writeJSON(w, status, map[string]string{"error": err.Error()}) }
+	fail := func(status int, err error) { webui.WriteJSON(w, status, map[string]string{"error": err.Error()}) }
 	var rule *view.View
 	if request.Rule != "" {
 		rules, err := outline.LoadRules(s.documents)
@@ -102,7 +103,7 @@ func (s server) snapshotTake(w http.ResponseWriter, r *http.Request) {
 		fail(http.StatusBadRequest, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, sn)
+	webui.WriteJSON(w, http.StatusOK, sn)
 }
 
 // snapshotSave writes a Snapshot as edited: its about and its files. A new
@@ -116,12 +117,12 @@ func (s server) snapshotSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.documents.Require(); err != nil {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return
 	}
 	s.writing.Lock()
 	defer s.writing.Unlock()
-	fail := func(err error) { writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()}) }
+	fail := func(err error) { webui.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()}) }
 	sn := request.Snapshot
 	if err := sn.Validate(); err != nil {
 		fail(err)
@@ -137,7 +138,7 @@ func (s server) snapshotSave(w http.ResponseWriter, r *http.Request) {
 		fail(err)
 		return
 	}
-	writeJSON(w, http.StatusOK, sn)
+	webui.WriteJSON(w, http.StatusOK, sn)
 }
 
 // snapshotDelete moves a Snapshot no Outline uses into the tree's trash.
@@ -149,26 +150,26 @@ func (s server) snapshotDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.documents.Require(); err != nil {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return
 	}
 	s.writing.Lock()
 	defer s.writing.Unlock()
 	outlines, err := outline.Load(s.documents)
 	if err != nil {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return
 	}
 	if used := outline.SnapshotUsers(outlines)[request.Name]; len(used) > 0 {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "the Snapshot " + request.Name + " is used by " + strings.Join(used, ", ")})
+		webui.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "the Snapshot " + request.Name + " is used by " + strings.Join(used, ", ")})
 		return
 	}
 	trash, err := snapshot.Trash(s.documents, request.Name, s.now())
 	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"trash": trash})
+	webui.WriteJSON(w, http.StatusOK, map[string]string{"trash": trash})
 }
 
 // snapshotNames names PDFs about to be added to a Snapshot by a naming
@@ -184,7 +185,7 @@ func (s server) snapshotNames(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &request) {
 		return
 	}
-	fail := func(status int, err error) { writeJSON(w, status, map[string]string{"error": err.Error()}) }
+	fail := func(status int, err error) { webui.WriteJSON(w, status, map[string]string{"error": err.Error()}) }
 	items, err := s.items.Items()
 	if err != nil {
 		fail(http.StatusConflict, err)
@@ -223,5 +224,5 @@ func (s server) snapshotNames(w http.ResponseWriter, r *http.Request) {
 		}
 		out[i] = named{Path: path, Lacking: lacking}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"names": out})
+	webui.WriteJSON(w, http.StatusOK, map[string]any{"names": out})
 }

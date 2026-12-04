@@ -138,9 +138,6 @@ func Build(ctx Context, recipe Recipe, enabled []ActionID) []ActionPlan {
 		if def.Target != nil {
 			plan.Target = def.Target(ctx)
 		}
-		if id == ActionDailyAppend {
-			plan.Content = ctx.String(FieldContent)
-		}
 		plans = append(plans, plan)
 	}
 	return plans

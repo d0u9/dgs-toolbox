@@ -2,12 +2,11 @@ package cred
 
 import (
 	"context"
-	"errors"
+	credsettings "dgs-toolbox/internal/apps/cred/settings"
 	"fmt"
 	"io"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"strings"
 	"syscall"
 
@@ -26,7 +25,7 @@ func cryptAction(kind string) dgsapp.Action {
 		Help:        map[string]string{"encrypt": encryptHelp, "decrypt": decryptHelp}[kind],
 		Flags:       []dgsapp.Flag{{Name: "output", Shorthand: "o", Usage: "destination file (default: add/remove .age; must not exist)"}},
 		RunWithConfig: func(_ io.Reader, out io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
-			return runCrypt(out, global.CredentialsPath(), kind, args[0], flags)
+			return runCrypt(out, credsettings.Part.Path(global), kind, args[0], flags)
 		},
 	}
 	if kind == "encrypt" {
@@ -58,11 +57,11 @@ func runCryptContext(ctx context.Context, out io.Writer, configPath, kind, sourc
 			}
 		}
 	}
-	destination, err := cryptPaths(kind, source, flags.String("output"))
+	destination, err := seal.OutputPath(kind, source, flags.String("output"))
 	if err != nil {
 		return err
 	}
-	settings, _, err := config.LoadCredentials(configPath)
+	settings, _, err := credsettings.LoadCredentials(configPath)
 	if err != nil {
 		return fmt.Errorf("load credential settings: %w", err)
 	}
@@ -192,66 +191,4 @@ func selectRecipients(folder recipients.Folder, flags dgsapp.Flags) ([]seal.Reci
 		return nil, fmt.Errorf("select at least one --host or --group")
 	}
 	return selected, nil
-}
-
-// cryptPaths rejects invalid paths before configuration discovery or decryption.
-// Publication still checks for racing destination creation.
-func cryptPaths(kind, source, output string) (string, error) {
-	if kind != "encrypt" && kind != "decrypt" {
-		return "", fmt.Errorf("unknown operation %q", kind)
-	}
-	if strings.TrimSpace(source) == "" {
-		return "", fmt.Errorf("source path must not be empty")
-	}
-	info, err := seal.SourceInfo(source, kind == "encrypt")
-	if err != nil {
-		return "", err
-	}
-	if output == "" {
-		source, err = filepath.EvalSymlinks(source)
-		if err != nil {
-			return "", err
-		}
-		if info.IsDir() {
-			source, err = filepath.Abs(source)
-			if err != nil {
-				return "", err
-			}
-			if filepath.Dir(source) == source {
-				return "", fmt.Errorf("cannot infer output for filesystem root; use -o <destination>")
-			}
-		}
-		if kind == "encrypt" {
-			output = source + ".age"
-			if info.IsDir() {
-				output = source + seal.ArchiveSuffix + ".age"
-			}
-		} else {
-			if !strings.HasSuffix(source, ".age") || filepath.Base(source) == ".age" {
-				return "", fmt.Errorf("cannot infer output from %q: use -o <destination> or a .age source name", source)
-			}
-			output = strings.TrimSuffix(source, ".age")
-		}
-	}
-	if strings.TrimSpace(output) == "" || strings.ContainsRune(output, '\x00') {
-		return "", fmt.Errorf("output path must not be empty or contain NUL")
-	}
-	if output == "-" {
-		return "", fmt.Errorf("stdout output (-o -) is not supported; choose a destination file")
-	}
-	if _, err := os.Lstat(output); err == nil {
-		return "", fmt.Errorf("output %q already exists; choose another path with -o (nothing was overwritten)", output)
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return "", fmt.Errorf("check output %q: %w", output, err)
-	}
-	if kind == "encrypt" {
-		parent, err := os.Stat(filepath.Dir(output))
-		if err != nil {
-			return "", fmt.Errorf("output directory: %w (create it first or choose another path with -o)", err)
-		}
-		if !parent.IsDir() {
-			return "", fmt.Errorf("output parent must be a directory")
-		}
-	}
-	return output, nil
 }

@@ -1,7 +1,6 @@
 package fileexplorer
 
 import (
-	"dgs-toolbox/internal/desktop"
 	"dgs-toolbox/internal/filebrowse"
 	"fmt"
 	"os"
@@ -36,7 +35,7 @@ type operationMsg struct {
 	err         error
 }
 
-func runOperation(id int64, kind operationKind, source, destination string) tea.Cmd {
+func runOperation(id int64, kind operationKind, source, destination string, trash func(string) (string, error)) tea.Cmd {
 	return func() tea.Msg {
 		var err error
 		switch kind {
@@ -47,7 +46,7 @@ func runOperation(id int64, kind operationKind, source, destination string) tea.
 			_, err = filebrowse.Rename(source, filepath.Base(destination))
 		case deleteEntry:
 			// Into the trash, where a mistaken delete can be taken back.
-			_, err = desktop.Trash(source)
+			_, err = trash(source)
 		}
 		return operationMsg{id: id, kind: kind, source: source, destination: destination, err: err}
 	}

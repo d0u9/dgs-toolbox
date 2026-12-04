@@ -1,0 +1,10 @@
+dgs-toolbox/internal/apps/capture/settings
+dgs-toolbox/internal/apps/conf/settings
+dgs-toolbox/internal/apps/cred/settings
+dgs-toolbox/internal/apps/doc/settings
+dgs-toolbox/internal/apps/doc/web
+dgs-toolbox/internal/apps/geo/gpx
+dgs-toolbox/internal/apps/geo/gpx/preview
+dgs-toolbox/internal/apps/geo/settings
+dgs-toolbox/internal/apps/photo/settings
+dgs-toolbox/internal/apps/plugins/settings

@@ -1,6 +1,7 @@
 package photo
 
 import (
+	photosettings "dgs-toolbox/internal/apps/photo/settings"
 	"io"
 	"os"
 	"path/filepath"
@@ -17,7 +18,7 @@ import (
 
 // profileModel builds Setup with two profiles over synthetic folders: "card"
 // with every directory there, "gone" whose source is missing.
-func profileModel(t *testing.T, card config.PhotoImportProfile) (importModel, string) {
+func profileModel(t *testing.T, card photosettings.PhotoImportProfile) (importModel, string) {
 	t.Helper()
 	root := t.TempDir()
 	writeTree(t, filepath.Join(root, "card"), "DCIM/IMG_0001.JPG", "DCIM/IMG_0001.CR3", "DCIM/IMG_0002.MOV")
@@ -26,10 +27,12 @@ func profileModel(t *testing.T, card config.PhotoImportProfile) (importModel, st
 	card.Source = filepath.Join(root, "card")
 	card.Dest = []string{filepath.Join(root, "library"), filepath.Join(root, "backup")}
 	global := config.Default()
-	global.Photo.Import.Profiles = map[string]config.PhotoImportProfile{
-		"card": card,
-		"gone": {Source: filepath.Join(root, "absent"), Dest: []string{filepath.Join(root, "library")}},
-	}
+	photosettings.Part.Update(&global, func(part *photosettings.Photo) {
+		part.Import.Profiles = map[string]photosettings.PhotoImportProfile{
+			"card": card,
+			"gone": {Source: filepath.Join(root, "absent"), Dest: []string{filepath.Join(root, "library")}},
+		}
+	})
 	model := New().Commands[0].NewWithConfig(global).(importModel)
 	model.width, model.height = 120, 40
 	return model, root
@@ -65,7 +68,7 @@ func scanned(t *testing.T, m importModel) importModel {
 }
 
 func TestSetupOpensOnFirstProfileWithItsDirectories(t *testing.T) {
-	model, root := profileModel(t, config.PhotoImportProfile{})
+	model, root := profileModel(t, photosettings.PhotoImportProfile{})
 	if !model.profileFocus || model.profileIndex != 0 || model.profileNames[0] != "card" {
 		t.Fatalf("focus %v index %d", model.profileFocus, model.profileIndex)
 	}
@@ -85,7 +88,7 @@ func TestSetupOpensOnFirstProfileWithItsDirectories(t *testing.T) {
 }
 
 func TestProfileCursorFillsDirectoriesAndManualKeepsThem(t *testing.T) {
-	model, root := profileModel(t, config.PhotoImportProfile{})
+	model, root := profileModel(t, photosettings.PhotoImportProfile{})
 	model, _ = press(t, model, keyDown)
 	if model.paths[sourceField] != displayPath(filepath.Join(root, "absent")) || len(model.destinationRoots()) != 1 {
 		t.Fatal("moving to gone did not show its paths")
@@ -106,7 +109,7 @@ func TestProfileCursorFillsDirectoriesAndManualKeepsThem(t *testing.T) {
 }
 
 func TestMissingProfileDirectoryDoesNotScan(t *testing.T) {
-	model, root := profileModel(t, config.PhotoImportProfile{})
+	model, root := profileModel(t, photosettings.PhotoImportProfile{})
 	model, cmd := press(t, model, keyDown, keyEnter)
 	if model.stage != setupStage || cmd != nil || !strings.Contains(model.View(), filepath.Base(filepath.Join(root, "absent"))+" is not there") {
 		t.Fatalf("stage %v cmd %v", model.stage, cmd != nil)
@@ -115,7 +118,7 @@ func TestMissingProfileDirectoryDoesNotScan(t *testing.T) {
 
 func TestProfileScansAtOnceAndPresetsParameters(t *testing.T) {
 	incremental := false
-	model, _ := profileModel(t, config.PhotoImportProfile{Ext: []string{"jpg", ".CR3"}, Duplicates: "keep-both", Workers: 3, Incremental: &incremental, Organize: true})
+	model, _ := profileModel(t, photosettings.PhotoImportProfile{Ext: []string{"jpg", ".CR3"}, Duplicates: "keep-both", Workers: 3, Incremental: &incremental, Organize: true})
 	model, cmd := press(t, model, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'n'}})
 	if model.stage != scanStage || cmd == nil || model.activeProfile != "card" {
 		t.Fatalf("n did not scan card: stage %v profile %q", model.stage, model.activeProfile)
@@ -141,7 +144,7 @@ func TestProfileScansAtOnceAndPresetsParameters(t *testing.T) {
 }
 
 func TestChangedPathMakesTheImportManual(t *testing.T) {
-	model, root := profileModel(t, config.PhotoImportProfile{Duplicates: "keep-both"})
+	model, root := profileModel(t, photosettings.PhotoImportProfile{Duplicates: "keep-both"})
 	model, _ = press(t, model, keyTab)
 	if model.profileFocus || !model.controls.Focused(sourceID) {
 		t.Fatal("Tab did not move into Directories")
@@ -160,7 +163,7 @@ func TestChangedPathMakesTheImportManual(t *testing.T) {
 }
 
 func TestShiftTabFromSourceReturnsToProfiles(t *testing.T) {
-	model, _ := profileModel(t, config.PhotoImportProfile{})
+	model, _ := profileModel(t, photosettings.PhotoImportProfile{})
 	model, _ = press(t, model, keyTab, keyBack)
 	if !model.profileFocus {
 		t.Fatal("Shift+Tab from Source did not return to Profiles")
@@ -168,7 +171,7 @@ func TestShiftTabFromSourceReturnsToProfiles(t *testing.T) {
 }
 
 func TestClickingAProfileRowChoosesIt(t *testing.T) {
-	model, _ := profileModel(t, config.PhotoImportProfile{})
+	model, _ := profileModel(t, photosettings.PhotoImportProfile{})
 	model.profileFocus = false
 	lines := strings.Split(model.View(), "\n")
 	for y, line := range lines {
@@ -192,7 +195,7 @@ func TestSetupWithoutProfilesIsUnchanged(t *testing.T) {
 }
 
 func TestProfileWithCheckRenameLocksDestinationsWhileProcessing(t *testing.T) {
-	model, root := profileModel(t, config.PhotoImportProfile{AllowCheckRename: true})
+	model, root := profileModel(t, photosettings.PhotoImportProfile{AllowCheckRename: true})
 	model, _ = press(t, model, keyEnter)
 	model = scanned(t, model)
 	if !strings.Contains(model.Status().Left, "CHECK-RENAME") {
@@ -211,7 +214,7 @@ func TestProfileWithCheckRenameLocksDestinationsWhileProcessing(t *testing.T) {
 }
 
 func TestProfileRecheckedWhenChosenAfterCardIsInserted(t *testing.T) {
-	model, root := profileModel(t, config.PhotoImportProfile{})
+	model, root := profileModel(t, photosettings.PhotoImportProfile{})
 	if model.profileMissing["gone"] == "" {
 		t.Fatal("missing source not noted")
 	}
@@ -223,7 +226,7 @@ func TestProfileRecheckedWhenChosenAfterCardIsInserted(t *testing.T) {
 }
 
 func TestLeavingParametersReleasesTheLock(t *testing.T) {
-	model, root := profileModel(t, config.PhotoImportProfile{AllowCheckRename: true})
+	model, root := profileModel(t, photosettings.PhotoImportProfile{AllowCheckRename: true})
 	model, _ = press(t, model, keyEnter)
 	model = scanned(t, model)
 	release, err := allowCheckRename(io.Discard, []string{filepath.Join(root, "library")})
@@ -241,7 +244,7 @@ func TestLeavingParametersReleasesTheLock(t *testing.T) {
 }
 
 func TestCheckRenameIsAParameterInManualImports(t *testing.T) {
-	model, root := profileModel(t, config.PhotoImportProfile{})
+	model, root := profileModel(t, photosettings.PhotoImportProfile{})
 	if model.controls.Checked(checkRenameID) {
 		t.Fatal("check-rename on by default")
 	}

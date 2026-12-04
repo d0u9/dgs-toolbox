@@ -6,6 +6,8 @@
 package gpx
 
 import (
+	"dgs-toolbox/internal/geo/gpxedit"
+	"dgs-toolbox/internal/webui"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,7 +15,6 @@ import (
 	"net/http"
 	"reflect"
 	"regexp"
-	"strconv"
 	"strings"
 
 	"dgs-toolbox/internal/geo/stops"
@@ -38,86 +39,86 @@ func (a api) renamePart(w http.ResponseWriter, r *http.Request) {
 		Type *string `json:"type"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, errors.New("invalid JSON"))
+		webui.WriteError(w, http.StatusBadRequest, errors.New("invalid JSON"))
 		return
 	}
-	if _, _, err := partKey(body.Key); err != nil && body.Key != fileNameKey {
-		writeError(w, http.StatusBadRequest, err)
+	if _, _, err := gpxedit.PartKey(body.Key); err != nil && body.Key != gpxedit.FileNameKey {
+		webui.WriteError(w, http.StatusBadRequest, err)
 		return
 	}
 	name := strings.TrimSpace(body.Name)
 	if strings.ContainsAny(name, "\n\r") {
-		writeError(w, http.StatusBadRequest, errors.New("a name is one line"))
+		webui.WriteError(w, http.StatusBadRequest, errors.New("a name is one line"))
 		return
 	}
 	var translations map[string]string
 	if body.Translations != nil {
 		var err error
 		if translations, err = cleanTranslations(*body.Translations); err != nil {
-			writeError(w, http.StatusBadRequest, err)
+			webui.WriteError(w, http.StatusBadRequest, err)
 			return
 		}
 	}
 	if body.Lang != nil {
 		*body.Lang = strings.TrimSpace(*body.Lang)
 		if *body.Lang != "" && !languageTag.MatchString(*body.Lang) {
-			writeError(w, http.StatusBadRequest, fmt.Errorf("%q is not a language tag such as en or zh-Hans", *body.Lang))
+			webui.WriteError(w, http.StatusBadRequest, fmt.Errorf("%q is not a language tag such as en or zh-Hans", *body.Lang))
 			return
 		}
 	}
 	if body.Type != nil {
 		*body.Type = strings.TrimSpace(*body.Type)
 		if !strings.HasPrefix(body.Key, "t") {
-			writeError(w, http.StatusBadRequest, errors.New("only a track has a type"))
+			webui.WriteError(w, http.StatusBadRequest, errors.New("only a track has a type"))
 			return
 		}
 		if strings.ContainsAny(*body.Type, "\n\r") {
-			writeError(w, http.StatusBadRequest, errors.New("a type is one line"))
+			webui.WriteError(w, http.StatusBadRequest, errors.New("a type is one line"))
 			return
 		}
 	}
-	result, err := analyse(body.Path, stops.Defaults())
+	result, err := a.analyse(body.Path, stops.Defaults())
 	if err != nil {
-		writeError(w, statusFor(err), err)
+		webui.WriteError(w, statusFor(err), err)
 		return
 	}
 	if result.sidecarErr != nil {
-		writeError(w, http.StatusUnprocessableEntity, result.sidecarErr)
+		webui.WriteError(w, http.StatusUnprocessableEntity, result.sidecarErr)
 		return
 	}
-	var at place
-	if body.Key != fileNameKey {
-		if at, err = locate(result, body.Key); err != nil {
-			writeError(w, statusFor(err), err)
+	var at gpxedit.Place
+	if body.Key != gpxedit.FileNameKey {
+		if at, err = gpxedit.Locate(result.Keys, result.Layout, body.Key); err != nil {
+			webui.WriteError(w, statusFor(err), err)
 			return
 		}
 	}
 	// Every name is kept beside the file until the edit is saved. Saving puts
 	// it where it belongs: into a GPX dgs wrote, and into the sidecar of a
 	// recording, which is never written.
-	before := cloneSidecar(result.cleaning)
-	file := cloneSidecar(result.cleaning)
-	ownName := result.file.Name
-	switch at.kind {
+	before := cloneSidecar(result.Cleaning)
+	file := cloneSidecar(result.Cleaning)
+	ownName := result.File.Name
+	switch at.Kind {
 	case 't':
-		ownName = result.file.Tracks[at.shown].Name
+		ownName = result.File.Tracks[at.Shown].Name
 	case 'r':
-		ownName = result.file.Routes[at.shown].Name
+		ownName = result.File.Routes[at.Shown].Name
 	case 'w':
-		ownName = result.file.Waypoints[at.shown].Name
+		ownName = result.File.Waypoints[at.Shown].Name
 	}
 	// The name as the page shows it — the one given here, the part's own, or
 	// for want of one the file name or "Track 2" — is what the dialog offers;
 	// sent back as it is, it is no rename.
 	shownName := result.name
-	if body.Key != fileNameKey {
+	if body.Key != gpxedit.FileNameKey {
 		shownName = partName(result, body.Key)
 	}
 	if name != shownName {
-		if at.kind == 't' && at.held >= 0 {
+		if at.Kind == 't' && at.Held >= 0 {
 			// A track added here is not in a GPX yet: it carries its name where
 			// it is held, into the GPX it is written to.
-			file.Added[at.held].Name = name
+			file.Added[at.Held].Name = name
 		}
 		if file.Names == nil {
 			file.Names = map[string]string{}
@@ -128,7 +129,7 @@ func (a api) renamePart(w http.ResponseWriter, r *http.Request) {
 			delete(file.Names, body.Key)
 		}
 	}
-	if body.Key == fileNameKey && name == "" {
+	if body.Key == gpxedit.FileNameKey && name == "" {
 		// An empty name gives the GPX back its own <name>, or its file name,
 		// and its own translations with it: one given since translated the
 		// name that goes.
@@ -151,14 +152,14 @@ func (a api) renamePart(w http.ResponseWriter, r *http.Request) {
 	}
 	// Only what differs from the file's own is held, so giving back the
 	// language and translations it has leaves no edit.
-	ownLang, own := result.file.Lang, result.file.Translations
-	switch at.kind {
+	ownLang, own := result.File.Lang, result.File.Translations
+	switch at.Kind {
 	case 't':
-		ownLang, own = result.file.Tracks[at.shown].Lang, result.file.Tracks[at.shown].Translations
+		ownLang, own = result.File.Tracks[at.Shown].Lang, result.File.Tracks[at.Shown].Translations
 	case 'r':
-		ownLang, own = result.file.Routes[at.shown].Lang, result.file.Routes[at.shown].Translations
+		ownLang, own = result.File.Routes[at.Shown].Lang, result.File.Routes[at.Shown].Translations
 	case 'w':
-		ownLang, own = result.file.Waypoints[at.shown].Lang, result.file.Waypoints[at.shown].Translations
+		ownLang, own = result.File.Waypoints[at.Shown].Lang, result.File.Waypoints[at.Shown].Translations
 	}
 	if body.Lang != nil {
 		if file.Langs == nil {
@@ -189,7 +190,7 @@ func (a api) renamePart(w http.ResponseWriter, r *http.Request) {
 			file.Types = map[string]string{}
 		}
 		file.Types[body.Key] = *body.Type
-		if *body.Type == result.file.Tracks[at.shown].Type {
+		if *body.Type == result.File.Tracks[at.Shown].Type {
 			delete(file.Types, body.Key)
 		}
 		if len(file.Types) == 0 {
@@ -199,14 +200,14 @@ func (a api) renamePart(w http.ResponseWriter, r *http.Request) {
 	// A rename that changes nothing — the dialog confirmed as it opened —
 	// is no edit: nothing to save and nothing to undo.
 	if reflect.DeepEqual(before, file) {
-		writeJSON(w, map[string]any{"ok": true, "name": name})
+		webui.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "name": name})
 		return
 	}
-	if err := saveSidecar(body.Path, file); err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+	if err := a.saveSidecar(body.Path, file); err != nil {
+		webui.WriteError(w, http.StatusInternalServerError, err)
 		return
 	}
-	writeJSON(w, map[string]any{"ok": true, "name": name})
+	webui.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "name": name})
 }
 
 // cleanTranslations checks translated names: each keyed by a language tag
@@ -238,17 +239,3 @@ func cleanTranslations(names map[string]string) (map[string]string, error) {
 var languageTag = regexp.MustCompile(`^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$`)
 
 // fileNameKey keys the name of the GPX itself among the part names.
-const fileNameKey = "f"
-
-// partKey reads a part key: its kind ('t', 'r' or 'w') and its index.
-func partKey(key string) (byte, int, error) {
-	invalid := errors.New(`the part is keyed "t0", "r0" or "w0"`)
-	if len(key) < 2 || (key[0] != 't' && key[0] != 'r' && key[0] != 'w') {
-		return 0, 0, invalid
-	}
-	index, err := strconv.Atoi(key[1:])
-	if err != nil || index < 0 {
-		return 0, 0, invalid
-	}
-	return key[0], index, nil
-}

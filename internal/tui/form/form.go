@@ -5,9 +5,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"dgs-toolbox/internal/tui/textedit"
 	"github.com/charmbracelet/bubbles/cursor"
-	"github.com/charmbracelet/bubbles/key"
-	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
 	"dgs-toolbox/internal/tui/pageactions"
@@ -63,7 +62,7 @@ type Model struct {
 	listing bool
 	// editor edits the active Text field, so the cursor moves and the usual
 	// line-editing keys work.
-	editor textinput.Model
+	editor textedit.Model
 }
 
 var (
@@ -314,17 +313,7 @@ func (m *Model) Paste(text string) bool {
 		m.listing = false
 		m.begin(field)
 	}
-	cleaned := []rune(strings.TrimRight(strings.Map(func(r rune) rune {
-		if r < ' ' || r == 0x7f {
-			return -1
-		}
-		return r
-	}, text), " "))
-	value := []rune(m.editor.Value())
-	position := m.editor.Position()
-	joined := string(value[:position]) + string(cleaned) + string(value[position:])
-	m.editor.SetValue(joined)
-	m.editor.SetCursor(position + len(cleaned))
+	m.editor.Paste(text)
 	m.fields[m.focus].Value = m.editor.Value()
 	return true
 }
@@ -347,14 +336,11 @@ func (m *Model) beginList(field Field) {
 	m.listing = true
 }
 
-func newEditor(value string) textinput.Model {
-	editor := textinput.New()
+func newEditor(value string) textedit.Model {
+	editor := textedit.New()
 	editor.Prompt = ""
 	editor.Cursor.SetMode(cursor.CursorStatic)
 	editor.Cursor.Style = focusStyle
-	// Ctrl+V would run a clipboard program; a terminal paste arrives as a
-	// paste instead.
-	editor.KeyMap.Paste = key.NewBinding(key.WithDisabled())
 	editor.SetValue(value)
 	editor.CursorEnd()
 	editor.Focus()

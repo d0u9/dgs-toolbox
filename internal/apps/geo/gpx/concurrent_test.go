@@ -16,8 +16,8 @@ import (
 // survive a simultaneous Save, and a repeated Save must not apply it twice.
 func TestConcurrentEditsAndSavesKeepEveryWaypoint(t *testing.T) {
 	path := ownRenameGPX(t)
-	defer pending.drop(path)
-	handler := Handler(Settings{})
+	defer testSession(t).pending.drop(path)
+	handler := testHandler(t, Settings{})
 	const count = 24
 	start := make(chan struct{})
 	var wg sync.WaitGroup
@@ -44,7 +44,7 @@ func TestConcurrentEditsAndSavesKeepEveryWaypoint(t *testing.T) {
 	}
 	close(start)
 	wg.Wait()
-	if err := flush(path); err != nil {
+	if err := testSession(t).flush(path); err != nil {
 		t.Fatal(err)
 	}
 	parsed, err := gpxfile.Open(path)

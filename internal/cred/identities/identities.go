@@ -11,6 +11,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rsa"
 	"crypto/x509"
+	"dgs-toolbox/internal/cred/diag"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -69,10 +70,7 @@ type Identity struct {
 
 // Problem is something wrong with a configured directory or a file in it,
 // rather than with an identity.
-type Problem struct {
-	Path    string
-	Message string
-}
+type Problem = diag.Problem
 
 // Scan is the result of Discover.
 type Scan struct {

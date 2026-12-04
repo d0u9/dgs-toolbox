@@ -1,3 +1,4 @@
+import { getJSON, postJSON, readJSON } from "/ui/api.js";
 // What both doc pages share: the tree's state, the fields form, and how an
 // Item is named. The server decides everything; the pages show what it said.
 
@@ -106,17 +107,11 @@ if (list) {
 export const size = (n) => n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(0) + " KB" : (n / 1048576).toFixed(1) + " MB";
 
 export async function loadState() {
-  const response = await fetch(api("/api/state"));
-  return response.json();
+  return (await readJSON(api("/api/state"))).body;
 }
 
-export async function post(url, body, { signal } = {}) {
-  const response = await fetch(api(url), {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal,
-  });
-  const answer = await response.json();
-  if (!response.ok) throw new Error(answer.error || response.statusText);
-  return answer;
+export function post(url, body, options) {
+  return postJSON(api(url), body, options);
 }
 
 export const templateOf = (state, type) => state.templates.find((t) => t.type === type);
@@ -289,9 +284,7 @@ export function inputFor(field, value, placeholder, state, self, type, country =
         : item?.fields?.country || templateOf(state, typ)?.defaults?.country || "";
       if (!typ || !nation) { known = []; return; }
       try {
-        const response = await fetch(api("/api/issuers?" + new URLSearchParams({ type: typ, country: nation })));
-        if (!response.ok) return;
-        const values = await response.json();
+        const values = await getJSON(api("/api/issuers?" + new URLSearchParams({ type: typ, country: nation })));
         if (generation === request) known = values;
       } catch { /* Free text remains usable when suggestions are unavailable. */ }
     };
@@ -310,8 +303,7 @@ export function inputFor(field, value, placeholder, state, self, type, country =
     control = el("input", { ...common, type: "hidden", value });
     const typ = type || state?.items?.find((item) => item.id === self)?.type || "";
     let names = [...(field.options || [])];
-    if (typ) fetch(api("/api/values?" + new URLSearchParams({ type: typ, key: field.key })))
-      .then((response) => response.ok ? response.json() : []).then((values) => { names = [...new Set([...names, ...values])]; }).catch(() => {});
+    if (typ) getJSON(api("/api/values?" + new URLSearchParams({ type: typ, key: field.key }))).then((values) => { names = [...new Set([...names, ...values])]; }).catch(() => {});
     const host = el("div", { className: "form-control" });
     const bubbles = globalThis.tagField(host, {
       known: () => names.map((name) => ({ name, count: 0 })),
@@ -331,8 +323,7 @@ export function inputFor(field, value, placeholder, state, self, type, country =
       autocomplete: "off", spellcheck: false });
     const typ = type || state?.items?.find((item) => item.id === self)?.type || "";
     let loaded = null;
-    const saved = () => typ ? fetch(api("/api/values?" + new URLSearchParams({ type: typ, key: field.key })))
-      .then((response) => response.ok ? response.json() : []).catch(() => []) : Promise.resolve([]);
+    const saved = () => typ ? getJSON(api("/api/values?" + new URLSearchParams({ type: typ, key: field.key }))).catch(() => []) : Promise.resolve([]);
     // The Template's options come first, then the values saved.
     const known = () => loaded ||= saved().then((values) => [...new Set([...(field.options || []), ...values])]);
     return el("label", { className: "form-field" }, ...fieldHead(field), suggest(control, known, { arrow: true }));
@@ -902,7 +893,7 @@ export async function exportOutline(state, t, { say, blocked }) {
     box.update(0, add + replace + remove);
     const poll = setInterval(async () => {
       try {
-        const p = await (await fetch(api("/api/export/progress"))).json();
+        const p = await getJSON(api("/api/export/progress"));
         if (!p.running) return;
         // After the files, each Item's sidecar records the export.
         if (p.phase === "history") box.say("Recording the export in each Item's history.");
@@ -983,8 +974,7 @@ export async function showText(query, onAnswer) {
   say($("text-message"), "Reading the text…");
   const ask = async (n) => {
     try {
-      const response = await fetch(api("/api/text?" + new URLSearchParams({ ...query, page: n })));
-      const answer = await response.json();
+      const { response, body: answer } = await readJSON(api("/api/text?" + new URLSearchParams({ ...query, page: n })));
       if (!response.ok) throw new Error(answer.error || response.statusText);
       return answer;
     } catch (err) {
@@ -1141,8 +1131,7 @@ export async function showPreview(query, viewer) {
   if (nativePDF()) return useViewer();
   let info;
   try {
-    const response = await fetch(api("/api/pages?" + new URLSearchParams(query)));
-    info = await response.json();
+    info = await getJSON(api("/api/pages?" + new URLSearchParams(query)));
   } catch {
     info = { count: 0 };
   }

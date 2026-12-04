@@ -2,7 +2,8 @@ package cred
 
 import (
 	"context"
-	"dgs-toolbox/internal/tui/text"
+	"dgs-toolbox/internal/cred/diag"
+	"dgs-toolbox/internal/text"
 	"fmt"
 	"path"
 	"path/filepath"
@@ -608,7 +609,7 @@ func (m *vaultModel) rebuild() {
 	walk(root, "", 0)
 	entries := len(items)
 	for i, p := range m.problems() {
-		items = append(items, scrolllist.Item{ID: "problem:" + strconv.Itoa(i), Label: "! " + p.path})
+		items = append(items, scrolllist.Item{ID: "problem:" + strconv.Itoa(i), Label: "! " + p.Path})
 	}
 	m.list.SetItems(items)
 	m.list.SetDivider(entries, "PROBLEMS")
@@ -626,13 +627,13 @@ func (m *vaultModel) rebuild() {
 	m.layout()
 }
 
-func (m vaultModel) problems() []problem {
-	var found []problem
+func (m vaultModel) problems() []diag.Problem {
+	var found []diag.Problem
 	for _, p := range m.listing.Problems {
-		found = append(found, problem{severity: "warning", path: p.Path, message: p.Message})
+		found = append(found, p)
 	}
 	for _, p := range m.keyProblems {
-		found = append(found, problem{severity: "warning", path: "identity", message: p})
+		found = append(found, diag.Problem{Severity: diag.Warning, Path: "identity", Message: p})
 	}
 	return found
 }
@@ -813,8 +814,8 @@ func (m vaultModel) rightColumn(width int) string {
 		index, _ := strconv.Atoi(value)
 		p := m.problems()[index]
 		legend = "PROBLEM"
-		lines = append(text.Wrapped(property("Path", p.path), inner), "")
-		lines = append(lines, text.Wrapped(p.message, inner)...)
+		lines = append(text.Wrapped(property("Path", p.Path), inner), "")
+		lines = append(lines, text.Wrapped(p.Message, inner)...)
 	case "file":
 		file, report, _ := m.selectedFile()
 		legend = strings.ToUpper(path.Base(file.Path))
@@ -826,7 +827,7 @@ func (m vaultModel) rightColumn(width int) string {
 func (m vaultModel) fileDetail(file vault.File, report vault.Report, width int) []string {
 	lines := text.Wrapped(property("Path", file.Path), width)
 	lines = append(lines,
-		property("Size", humanSize(file.Size)),
+		property("Size", text.Bytes(file.Size)),
 		property("Modified", file.ModTime.Local().Format("2006-01-02 15:04")),
 	)
 	status := statusMark(report.Status) + " " + report.Status.String()
@@ -871,17 +872,6 @@ func (m vaultModel) fileDetail(file vault.File, report vault.Report, width int) 
 		lines = append(lines, text.Wrapped(mutedStyle.Render("SSH keys only, matched by a four-byte tag; X25519 recipients are not shown."), width)...)
 	}
 	return lines
-}
-
-func humanSize(size int64) string {
-	switch {
-	case size < 1<<10:
-		return fmt.Sprintf("%d B", size)
-	case size < 1<<20:
-		return fmt.Sprintf("%.1f KiB", float64(size)/(1<<10))
-	default:
-		return fmt.Sprintf("%.1f MiB", float64(size)/(1<<20))
-	}
 }
 
 func (m vaultModel) pickerView() string {

@@ -2,6 +2,8 @@ package capture
 
 import (
 	"bytes"
+	"dgs-toolbox/internal/imaging"
+	"dgs-toolbox/internal/text"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
@@ -128,7 +130,7 @@ func inspectFile(path string) ([]property, string, error) {
 	props := []property{
 		{name: "Name", value: info.Name()},
 		{name: "Type", value: kind},
-		{name: "Size", value: formatBytes(info.Size())},
+		{name: "Size", value: text.Bytes(info.Size())},
 	}
 	if created, ok := fileCreatedAt(info); ok {
 		props = append(props, property{name: "Created", value: created.Format(time.RFC3339)})
@@ -141,7 +143,7 @@ func inspectFile(path string) ([]property, string, error) {
 		props = append(props, imageProperties(path)...)
 	}
 	if duration, ok := audioDuration(path); ok {
-		props = append(props, property{name: "Duration", value: formatDuration(duration)})
+		props = append(props, property{name: "Duration", value: text.ClockDuration(duration)})
 	}
 	return props, kind, nil
 }
@@ -206,18 +208,6 @@ func wavDuration(path string) (time.Duration, bool) {
 	}
 }
 
-func formatDuration(duration time.Duration) string {
-	seconds := int64(duration.Round(time.Second) / time.Second)
-	if seconds < 0 {
-		seconds = 0
-	}
-	hours, remainder := seconds/3600, seconds%3600
-	if hours > 0 {
-		return fmt.Sprintf("%d:%02d:%02d", hours, remainder/60, remainder%60)
-	}
-	return fmt.Sprintf("%d:%02d", remainder/60, remainder%60)
-}
-
 func imageProperties(path string) []property {
 	file, err := os.Open(path)
 	if err != nil {
@@ -237,12 +227,12 @@ func imageProperties(path string) []property {
 		return props
 	}
 	defer file.Close()
-	x, err := exif.Decode(file)
-	if err != nil {
+	x, _ := exif.Decode(file)
+	if x == nil {
 		return props
 	}
-	if captured, err := x.DateTime(); err == nil {
-		props = append(props, property{name: "Captured", value: captured.Format(time.RFC3339)})
+	if captured, err := imaging.EXIFCaptureTime(x); err == nil {
+		props = append(props, property{name: "Captured", value: captured.String()})
 	}
 	for _, item := range []struct {
 		name  string
@@ -380,21 +370,4 @@ func googleMapsURL(latitude, longitude float64) string {
 
 func amapURL(latitude, longitude float64) string {
 	return fmt.Sprintf("https://uri.amap.com/marker?position=%.6f,%.6f", longitude, latitude)
-}
-
-func formatBytes(size int64) string {
-	if size < 1024 {
-		return fmt.Sprintf("%d B", size)
-	}
-	units := []string{"KiB", "MiB", "GiB", "TiB"}
-	value := float64(size)
-	unit := "B"
-	for _, candidate := range units {
-		value /= 1024
-		unit = candidate
-		if value < 1024 {
-			break
-		}
-	}
-	return fmt.Sprintf("%.1f %s", value, unit)
 }

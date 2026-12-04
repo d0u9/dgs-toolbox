@@ -2,6 +2,7 @@ package cred
 
 import (
 	"bytes"
+	"dgs-toolbox/internal/cred/seal"
 	"encoding/json"
 	"io"
 	"os"
@@ -183,7 +184,7 @@ func TestCryptPathValidation(t *testing.T) {
 		{"encrypt", source, "", source + ".age"},
 		{"encrypt", root, "", root + ".tar.gz.age"},
 	} {
-		got, err := cryptPaths(tc.kind, tc.source, tc.output)
+		got, err := seal.OutputPath(tc.kind, tc.source, tc.output)
 		parent, resolveErr := filepath.EvalSymlinks(filepath.Dir(tc.want))
 		if resolveErr != nil {
 			t.Fatal(resolveErr)
@@ -202,7 +203,7 @@ func TestCryptPathValidation(t *testing.T) {
 		{"encrypt", source, filepath.Join(root, "absent", "output")},
 		{"encrypt", source, "\x00"}, {"encrypt", " ", ""},
 	} {
-		if _, err := cryptPaths(tc.kind, tc.source, tc.output); err == nil {
+		if _, err := seal.OutputPath(tc.kind, tc.source, tc.output); err == nil {
 			t.Fatalf("accepted %+v", tc)
 		}
 	}

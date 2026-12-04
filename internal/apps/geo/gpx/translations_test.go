@@ -63,7 +63,7 @@ func TestTranslationsLeftOutOrUnchanged(t *testing.T) {
 		t.Fatalf("translations lost: %v", got)
 	}
 	s.ok(http.MethodPut, "/api/part-name", map[string]any{"path": path, "key": "t0", "name": "Walk 2", "translations": map[string]any{"zh": "散步"}})
-	if held, _ := pending.get(path); held.Translations != nil {
+	if held, _ := testSession(t).pending.get(path); held.Translations != nil {
 		t.Fatalf("unchanged translations held: %v", held.Translations)
 	}
 }
@@ -128,7 +128,7 @@ func TestTranslationsFollowCopyAndDelete(t *testing.T) {
 	}
 	os.Rename(source+".tmp", source)
 	s := newStepper(t, source)
-	t.Cleanup(func() { pending.forget(target) })
+	t.Cleanup(func() { testSession(t).pending.forget(target) })
 	s.ok(http.MethodPut, "/api/part-name", map[string]any{"path": source, "key": "w1", "name": "b", "translations": map[string]any{"en": "B"}})
 	s.ok(http.MethodPost, "/api/part/copy", map[string]any{"path": source, "key": "w0", "target": target})
 	s.ok(http.MethodPost, "/api/part/copy", map[string]any{"path": source, "key": "w1", "target": target})
@@ -179,7 +179,7 @@ func TestNameLanguages(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := newStepper(t, path)
-	t.Cleanup(func() { pending.forget(target) })
+	t.Cleanup(func() { testSession(t).pending.forget(target) })
 	if code, _ := s.call(http.MethodPut, "/api/part-name", map[string]any{"path": path, "key": "f", "name": "西湖", "lang": "not a tag"}); code != http.StatusBadRequest {
 		t.Fatalf("bad tag = %d", code)
 	}
@@ -194,7 +194,7 @@ func TestNameLanguages(t *testing.T) {
 	}
 	// Giving back what the file says holds nothing.
 	s.ok(http.MethodPut, "/api/part-name", map[string]any{"path": path, "key": "f", "name": "西湖", "lang": "zh"})
-	if held, _ := pending.get(path); held.Langs != nil {
+	if held, _ := testSession(t).pending.get(path); held.Langs != nil {
 		t.Fatalf("unchanged language held: %v", held.Langs)
 	}
 	s.ok(http.MethodPost, "/api/part/copy", map[string]any{"path": path, "key": "w0", "target": target})
@@ -233,7 +233,7 @@ func TestUnchangedRenameHoldsNothing(t *testing.T) {
 	// Renaming away and back again leaves nothing held either.
 	s.ok(http.MethodPut, "/api/part-name", map[string]any{"path": path, "key": "t0", "name": "Other"})
 	s.ok(http.MethodPut, "/api/part-name", map[string]any{"path": path, "key": "t0", "name": "Walk"})
-	if held, _ := pending.get(path); held.Names != nil {
+	if held, _ := testSession(t).pending.get(path); held.Names != nil {
 		t.Fatalf("names held: %v", held.Names)
 	}
 }
@@ -303,7 +303,7 @@ func TestCopiedPartInTargetsLanguageWritesNone(t *testing.T) {
 		}
 	}
 	s := newStepper(t, source)
-	t.Cleanup(func() { pending.forget(same); pending.forget(other) })
+	t.Cleanup(func() { testSession(t).pending.forget(same); testSession(t).pending.forget(other) })
 	for _, target := range []string{same, other} {
 		s.ok(http.MethodPost, "/api/part/copy", map[string]any{"path": source, "key": "w0", "target": target})
 	}

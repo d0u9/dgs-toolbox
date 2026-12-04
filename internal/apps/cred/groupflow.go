@@ -1,7 +1,7 @@
 package cred
 
 import (
-	"dgs-toolbox/internal/tui/text"
+	"dgs-toolbox/internal/text"
 	"fmt"
 	"path/filepath"
 	"slices"

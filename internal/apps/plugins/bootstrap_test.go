@@ -2,6 +2,7 @@ package plugins
 
 import (
 	"bytes"
+	pluginssettings "dgs-toolbox/internal/apps/plugins/settings"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -40,17 +41,17 @@ func TestBootstrapSetsUpAFreshVaultAndSaysWhatIsLeft(t *testing.T) {
 	_ = bootstrap(&out, bootstrapFlags(vaultFlags(vault)), global)
 
 	for _, path := range []string{
-		config.DefaultPluginsObsidianPublic + "/quickAddShim.js",
-		config.DefaultPluginsObsidianQuickAdd + "/quickNote.js",
-		config.DefaultPluginsObsidianTemplates + "/Daily Log Template.md",
-		config.DefaultPluginsObsidianTimelines,
+		pluginssettings.DefaultPluginsObsidianPublic + "/quickAddShim.js",
+		pluginssettings.DefaultPluginsObsidianQuickAdd + "/quickNote.js",
+		pluginssettings.DefaultPluginsObsidianTemplates + "/Daily Log Template.md",
+		pluginssettings.DefaultPluginsObsidianTimelines,
 	} {
 		if _, err := os.Stat(filepath.Join(vault, filepath.FromSlash(path))); err != nil {
 			t.Errorf("%s: %v", path, err)
 		}
 	}
-	data, err := os.ReadFile(filepath.Join(vault, filepath.FromSlash(config.DefaultPluginsObsidianQuickAdd), "captureIdea.js"))
-	if err != nil || !strings.Contains(string(data), `"`+config.DefaultPluginsObsidianPublic+`"`) || strings.Contains(string(data), "{{dgs:") {
+	data, err := os.ReadFile(filepath.Join(vault, filepath.FromSlash(pluginssettings.DefaultPluginsObsidianQuickAdd), "captureIdea.js"))
+	if err != nil || !strings.Contains(string(data), `"`+pluginssettings.DefaultPluginsObsidianPublic+`"`) || strings.Contains(string(data), "{{dgs:") {
 		t.Errorf("captureIdea.js does not name the Public folder: %v", err)
 	}
 	for _, todo := range []string{"install Templater", "install QuickAdd", "Script files folder location"} {
@@ -77,7 +78,7 @@ func TestBootstrapKeepsWhatIsThereAndTakesExportedFiles(t *testing.T) {
 	flags["from"] = from
 	var out bytes.Buffer
 	_ = bootstrap(&out, bootstrapFlags(flags), global)
-	timelines := filepath.Join(vault, filepath.FromSlash(config.DefaultPluginsObsidianTimelines))
+	timelines := filepath.Join(vault, filepath.FromSlash(pluginssettings.DefaultPluginsObsidianTimelines))
 	if data, _ := os.ReadFile(timelines); string(data) != "exported" {
 		t.Fatalf("timelines.json %q", data)
 	}
@@ -123,7 +124,7 @@ func TestBootstrapPlantsTheEntryTemplates(t *testing.T) {
 	var out bytes.Buffer
 	_ = bootstrap(&out, bootstrapFlags(vaultFlags(vault)), config.Default())
 	for _, name := range []string{"daily-entry.md", "location-entry.md", "quick-note.md", "daily-note.md"} {
-		data, err := os.ReadFile(filepath.Join(vault, filepath.FromSlash(config.DefaultPluginsObsidianEntries), name))
+		data, err := os.ReadFile(filepath.Join(vault, filepath.FromSlash(pluginssettings.DefaultPluginsObsidianEntries), name))
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -131,12 +132,12 @@ func TestBootstrapPlantsTheEntryTemplates(t *testing.T) {
 		if string(data) != builtin {
 			t.Errorf("%s is not the compiled-in template", name)
 		}
-		if !strings.Contains(out.String(), "written  "+config.DefaultPluginsObsidianEntries+"/"+name) {
+		if !strings.Contains(out.String(), "written  "+pluginssettings.DefaultPluginsObsidianEntries+"/"+name) {
 			t.Errorf("bootstrap did not say it wrote %s:\n%s", name, out.String())
 		}
 	}
 	for _, absent := range []string{"timeline-entry.md"} {
-		if _, err := os.Stat(filepath.Join(vault, filepath.FromSlash(config.DefaultPluginsObsidianEntries), absent)); err == nil {
+		if _, err := os.Stat(filepath.Join(vault, filepath.FromSlash(pluginssettings.DefaultPluginsObsidianEntries), absent)); err == nil {
 			t.Errorf("bootstrap invented %s", absent)
 		}
 	}
@@ -158,7 +159,7 @@ func TestBootstrapKeepsExportsAndTakesEntryTemplates(t *testing.T) {
 	flags["from"] = from
 	var out bytes.Buffer
 	_ = bootstrap(&out, bootstrapFlags(flags), global)
-	folder := filepath.Join(vault, filepath.FromSlash(config.DefaultPluginsObsidianEntries))
+	folder := filepath.Join(vault, filepath.FromSlash(pluginssettings.DefaultPluginsObsidianEntries))
 	if data, _ := os.ReadFile(filepath.Join(folder, "daily-entry.md")); string(data) != "- exported {{.Content}}\n" {
 		t.Fatalf("daily-entry.md = %q, want the exported one", data)
 	}
@@ -175,7 +176,7 @@ func TestBootstrapKeepsExportsAndTakesEntryTemplates(t *testing.T) {
 	if data, _ := os.ReadFile(filepath.Join(folder, "location-entry.md")); string(data) != "- mine {{.Content}}\n" {
 		t.Fatalf("bootstrap replaced location-entry.md: %q", data)
 	}
-	if !strings.Contains(out.String(), "kept     "+config.DefaultPluginsObsidianEntries+"/location-entry.md") {
+	if !strings.Contains(out.String(), "kept     "+pluginssettings.DefaultPluginsObsidianEntries+"/location-entry.md") {
 		t.Errorf("bootstrap did not say it kept location-entry.md:\n%s", out.String())
 	}
 
@@ -193,7 +194,7 @@ func TestBootstrapKeepsExportsAndTakesEntryTemplates(t *testing.T) {
 // template, is not.
 func TestBootstrapChecksTheEntryTemplates(t *testing.T) {
 	vault := freshVault(t)
-	folder := filepath.Join(vault, filepath.FromSlash(config.DefaultPluginsObsidianEntries))
+	folder := filepath.Join(vault, filepath.FromSlash(pluginssettings.DefaultPluginsObsidianEntries))
 	if err := os.MkdirAll(folder, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +216,7 @@ func TestBootstrapChecksTheEntryTemplates(t *testing.T) {
 	}
 	fixes := map[string]bool{}
 	for _, todo := range todos {
-		if rest, ok := strings.CutPrefix(todo, "fix "+config.DefaultPluginsObsidianEntries+"/"); ok {
+		if rest, ok := strings.CutPrefix(todo, "fix "+pluginssettings.DefaultPluginsObsidianEntries+"/"); ok {
 			fixes[strings.SplitN(rest, ":", 2)[0]] = true
 		}
 	}

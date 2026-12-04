@@ -1,6 +1,9 @@
 package gpx
 
 import (
+	geosettings "dgs-toolbox/internal/apps/geo/settings"
+	"dgs-toolbox/internal/geo/gpxedit"
+	"dgs-toolbox/internal/webui"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -102,8 +105,8 @@ func subdomains(template string, names ...string) []string {
 }
 
 type api struct {
+	*session
 	settings Settings
-	board    *focusBoard
 }
 
 func (a api) config(w http.ResponseWriter, r *http.Request) {
@@ -113,15 +116,15 @@ func (a api) config(w http.ResponseWriter, r *http.Request) {
 	}
 	dem := a.settings.DEM
 	if dem.URL == "" {
-		dem = config.Config{}.GeoGPXDEMSource()
+		dem = geosettings.Of(config.Config{}).GeoGPXDEMSource()
 	}
-	writeJSON(w, map[string]any{
+	webui.WriteJSON(w, http.StatusOK, map[string]any{
 		"root": a.settings.Root, "places": filebrowse.Places(a.settings.Root), "tiles": tiles, "ways": a.ways(), "canReveal": isLocal(r),
 		"dem": map[string]any{"url": dem.URL, "encoding": dem.Encoding, "maxZoom": dem.MaxZoom},
 	})
 }
 
-func configuredMap(tile config.GeoGPXTile) baseMap {
+func configuredMap(tile geosettings.GeoGPXTile) baseMap {
 	m := baseMap{
 		Name:        tile.Name,
 		URLs:        subdomains(tile.URL, "a", "b", "c"),
@@ -288,7 +291,7 @@ func (a api) track(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	params, err := stopParams(query.Get("stopDistance"), query.Get("stopDuration"))
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err)
+		webui.WriteError(w, http.StatusBadRequest, err)
 		return
 	}
 	coordinates := query.Get("coordinates")
@@ -296,19 +299,19 @@ func (a api) track(w http.ResponseWriter, r *http.Request) {
 		coordinates = systemWGS84
 	}
 	if coordinates != systemWGS84 && coordinates != systemGCJ02 {
-		writeError(w, http.StatusBadRequest, errors.New("coordinates must be systemWGS84 or gcj02"))
+		webui.WriteError(w, http.StatusBadRequest, errors.New("coordinates must be systemWGS84 or gcj02"))
 		return
 	}
-	analysis, err := analyse(query.Get("path"), params)
+	analysis, err := a.analyse(query.Get("path"), params)
 	if err != nil {
-		writeError(w, statusFor(err), err)
+		webui.WriteError(w, statusFor(err), err)
 		return
 	}
-	response := trackResponse(analysis)
+	response := a.trackResponse(analysis)
 	if coordinates == systemGCJ02 {
 		toGCJ02(&response)
 	}
-	writeJSON(w, response)
+	webui.WriteJSON(w, http.StatusOK, response)
 }
 
 // stopParams reads the stay-point thresholds of a request: metres and seconds,
@@ -339,99 +342,50 @@ func stopParams(distance, duration string) (stops.Params, error) {
 type analysis struct {
 	path string
 	name string
-	// file holds the file's own tracks followed by the added ones, and the
-	// routes and waypoints the file holds followed by the ones copied into it
-	// and not written yet, the tracks in the order the page gave. Parts
-	// deleted but not saved are already out of it.
-	file *gpxfile.File
-	// keys name each part of file as the page keys them, so a key stays the
-	// same while another part is deleted: a part of the file on disk is keyed
-	// by its place there, and one carried in the sidecar by its place after
-	// them. layout counts what the file on disk holds.
-	keys       partKeys
-	layout     partCounts
-	source     track.Line
-	cleaning   sidecar.File
+	gpxedit.Analysis
 	sidecar    bool
 	sidecarErr error
-	result     clean.Result
-	line       track.Line
-	index      []int
-	distances  []float64
-	stats      track.Stats
-	stops      []stops.Stop
-	params     stops.Params
 }
 
 var errNotGPX = errors.New("not a .gpx file")
 
-func analyse(path string, params stops.Params) (analysis, error) {
+func (state *session) analyse(path string, params stops.Params) (analysis, error) {
 	if !strings.EqualFold(filepath.Ext(path), ".gpx") {
 		return analysis{}, errNotGPX
 	}
 	// A sidecar that cannot be read does not stop the track being shown; the
 	// page says why and shows it uncleaned.
-	cleaning, found, sidecarErr := loadSidecar(path)
-	return analyseWith(path, params, cleaning, found, sidecarErr)
+	cleaning, found, sidecarErr := state.loadSidecar(path)
+	return state.analyseWith(path, params, cleaning, found, sidecarErr)
 }
 
 // analyseWith is analyse over a given state of what was done to the file,
 // rather than the one held for it or kept beside it.
-func analyseWith(path string, params stops.Params, cleaning sidecar.File, found bool, sidecarErr error) (analysis, error) {
+func (state *session) analyseWith(path string, params stops.Params, cleaning sidecar.File, found bool, sidecarErr error) (analysis, error) {
 	if !strings.EqualFold(filepath.Ext(path), ".gpx") {
 		return analysis{}, errNotGPX
 	}
-	onDisk, err := openGPX(path)
+	onDisk, err := state.openGPX(path)
 	if err != nil {
 		return analysis{}, err
 	}
-	file, keys, layout := laid(onDisk, cleaning)
-	// The tracks added here follow the file's own, and then every track is
-	// put in the order the page gave: the points are laid in that order, so
-	// the point indices the sidecar keeps count them so.
-	withAdded := *file
-	withAdded.Tracks = append(append([]gpxfile.Track{}, file.Tracks...), addedTracks(cleaning.Added)...)
-	for i := range cleaning.Added {
-		keys.Tracks = append(keys.Tracks, fmt.Sprintf("t%d", layout.Tracks+i))
-	}
-	withAdded.Tracks, keys.Tracks = ordered(cleaning.Order["t"], withAdded.Tracks, keys.Tracks)
-	composed, err := compose.Build(&withAdded, nil, cleaning.Fills)
+	derived, err := gpxedit.Analyse(onDisk, cleaning, params)
 	if err != nil {
-		cleaning, found, sidecarErr = sidecar.File{Version: sidecar.Version, Clean: clean.Defaults()}, false, fmt.Errorf("%s: %w", sidecar.PathFor(path), err)
-		composed, _ = compose.Build(&withAdded, nil, nil)
+		found, sidecarErr = false, fmt.Errorf("%s: %w", sidecar.PathFor(path), err)
 	}
-	source := composed.Line
-	spans := make([][2]int, len(cleaning.Fills))
-	for i, fill := range cleaning.Fills {
-		spans[i] = [2]int{fill.First, fill.Last}
-	}
-	result := clean.RunTracks(source, cleaning.Clean, cleaning.Tracks, clean.Composed{Filled: composed.Filled, Replaced: composed.Replaced, Spans: spans})
-	line, index := result.Kept(source)
-	distances := track.Distances(line)
 	return analysis{
 		path:       path,
-		name:       displayName(path, file.Name, cleaning.Names),
-		file:       &withAdded,
-		keys:       keys,
-		layout:     layout,
-		source:     source,
-		cleaning:   cleaning,
+		name:       displayName(path, derived.File.Name, derived.Cleaning.Names),
+		Analysis:   derived,
 		sidecar:    found,
 		sidecarErr: sidecarErr,
-		result:     result,
-		line:       line,
-		index:      index,
-		distances:  distances,
-		stats:      track.Summarise(line, distances),
-		stops:      stops.Detect(line, params),
-		params:     params,
 	}, nil
 }
 
 // displayName is what a GPX is called: the name given here, then its own
 // <name>, then its file name. The file name may change; the name stays.
 func displayName(path, own string, names map[string]string) string {
-	if given := strings.TrimSpace(names[fileNameKey]); given != "" {
+	if given := strings.TrimSpace(names[gpxedit.FileNameKey]); given != "" {
 		return given
 	}
 	if own != "" {
@@ -440,8 +394,8 @@ func displayName(path, own string, names map[string]string) string {
 	return strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 }
 
-func trackResponse(a analysis) trackJSON {
-	line, distances, stats, source := a.line, a.distances, a.stats, a.source
+func (state *session) trackResponse(a analysis) trackJSON {
+	line, distances, stats, source := a.Line, a.Distances, a.Stats, a.Source
 	speeds := track.Speeds(line, distances, track.DefaultSpeedWindow)
 	n := len(source)
 
@@ -461,22 +415,22 @@ func trackResponse(a analysis) trackJSON {
 			Descent:  stats.Descent,
 		},
 		Coordinates: systemWGS84,
-		Stops:       make([]stopJSON, len(a.stops)),
-		StopParams:  stopParamsJSON{Distance: a.params.Distance, Duration: a.params.Duration.Seconds()},
-		Removed:     a.result.Removed,
-		Clean:       cleanJSON{Params: a.cleaning.Clean, Counts: a.result.Counts()},
+		Stops:       make([]stopJSON, len(a.Stops)),
+		StopParams:  stopParamsJSON{Distance: a.Params.Distance, Duration: a.Params.Duration.Seconds()},
+		Removed:     a.Result.Removed,
+		Clean:       cleanJSON{Params: a.Cleaning.Clean, Counts: a.Result.Counts()},
 	}
 	response.Draft = isDraft(a.path)
-	response.Ours = a.file.IsOurs()
-	response.Plan = a.cleaning.Plan
+	response.Ours = a.File.IsOurs()
+	response.Plan = a.Cleaning.Plan
 	// What is on disk, and what is only in this process. Edits are held until
 	// they are saved, so a file can have unsaved edits and no sidecar yet, or
 	// a sidecar from an earlier save and unsaved edits over it.
-	response.Unsaved = pending.has(a.path) && !response.Draft
-	_, response.Renamed = a.cleaning.Names[fileNameKey]
-	response.Translations = translatedAs(a, fileNameKey, a.file.Translations)
-	response.Lang = langAs(a, fileNameKey, a.file.Lang)
-	response.Undo, response.Redo = history.counts(a.path)
+	response.Unsaved = state.pending.has(a.path) && !response.Draft
+	_, response.Renamed = a.Cleaning.Names[gpxedit.FileNameKey]
+	response.Translations = translatedAs(a, gpxedit.FileNameKey, a.File.Translations)
+	response.Lang = langAs(a, gpxedit.FileNameKey, a.File.Lang)
+	response.Undo, response.Redo = state.history.counts(a.path)
 	if !response.Draft {
 		if _, err := os.Stat(sidecar.PathFor(a.path)); err == nil || a.sidecarErr != nil {
 			response.Clean.Sidecar = sidecar.PathFor(a.path)
@@ -492,11 +446,36 @@ func trackResponse(a analysis) trackJSON {
 	if response.Clean.Params.Edits == nil {
 		response.Clean.Params.Edits = []clean.Edit{}
 	}
-	for i, stop := range a.stops {
+	fillTrackGeometry(&response, a, distances, speeds)
+	response.Pieces, response.Cuts, response.CutCandidates = segments(a)
+	response.Fills, response.Added = fills(a, distances), len(a.Cleaning.Added)
+	if !stats.Start.IsZero() {
+		response.Stats.Start, response.Stats.End = &stats.Start, &stats.End
+	}
+	bounds, view := stats.Bounds, geo.Empty()
+	if len(line) > 0 {
+		view = track.CoreBounds(line, track.DefaultCoreTrim)
+	}
+	response.Parts, bounds, view = parts(a, response.Distance, bounds, view)
+	for _, part := range response.Parts {
+		for _, point := range part.Points {
+			response.Stats.InChina = response.Stats.InChina || gcj02.InChina(geo.LatLon{Lat: point[1], Lon: point[0]})
+		}
+	}
+	if !bounds.IsEmpty() {
+		response.Stats.Bounds = lonLatBox(bounds)
+		response.Stats.View = lonLatBox(view)
+	}
+	return response
+}
+
+func fillTrackGeometry(response *trackJSON, a analysis, distances, speeds []float64) {
+	source, line := a.Source, a.Line
+	for i, stop := range a.Stops {
 		response.Stops[i] = stopJSON{
-			First:     a.index[stop.First],
-			Anchor:    a.index[stop.Anchor(line)],
-			Last:      a.index[stop.Last],
+			First:     a.Index[stop.First],
+			Anchor:    a.Index[stop.Anchor(line)],
+			Last:      a.Index[stop.Last],
 			Center:    [2]float64{stop.Center.Lon, stop.Center.Lat},
 			Arrival:   stop.Arrival.UnixMilli(),
 			Departure: stop.Departure.UnixMilli(),
@@ -513,15 +492,13 @@ func trackResponse(a analysis) trackJSON {
 			response.Time[i] = &millis
 		}
 	}
-	response.Pieces, response.Cuts, response.CutCandidates = segments(a)
-	response.Fills, response.Added = fills(a, distances), len(a.cleaning.Added)
 	if response.Clean.Counts.Moved > 0 {
-		response.Original = make([][2]float64, n)
+		response.Original = make([][2]float64, len(source))
 		copy(response.Original, response.Points)
 	}
 	next := 0 // the next kept point
 	for i := range source {
-		if next < len(a.index) && a.index[next] == i {
+		if next < len(a.Index) && a.Index[next] == i {
 			k := next
 			next++
 			sample := line[k]
@@ -544,35 +521,17 @@ func trackResponse(a analysis) trackJSON {
 			response.Segments[i] = 0
 		}
 	}
-	if !stats.Start.IsZero() {
-		response.Stats.Start, response.Stats.End = &stats.Start, &stats.End
-	}
-	bounds, view := stats.Bounds, geo.Empty()
-	if len(line) > 0 {
-		view = track.CoreBounds(line, track.DefaultCoreTrim)
-	}
-	response.Parts, bounds, view = parts(a, response.Distance, bounds, view)
-	for _, part := range response.Parts {
-		for _, point := range part.Points {
-			response.Stats.InChina = response.Stats.InChina || gcj02.InChina(geo.LatLon{Lat: point[1], Lon: point[0]})
-		}
-	}
-	if !bounds.IsEmpty() {
-		response.Stats.Bounds = lonLatBox(bounds)
-		response.Stats.View = lonLatBox(view)
-	}
-	return response
 }
 
 // parts lists a file's tracks, routes and waypoints, growing the file's boxes
 // to hold the routes and waypoints too.
 func parts(a analysis, distance []float64, bounds, view geo.Bounds) ([]partJSON, geo.Bounds, geo.Bounds) {
 	list := []partJSON{}
-	for i, trk := range a.file.Tracks {
-		key := a.keys.Tracks[i]
+	for i, trk := range a.File.Tracks {
+		key := a.Keys.Tracks[i]
 		part := partJSON{Key: key, Kind: "track", Name: named(a, key, trk.Name, "Track", nameIndex(key)), Translations: translatedAs(a, key, trk.Translations), Lang: langAs(a, key, trk.Lang), Type: typeAs(a, key, trk.Type)}
-		if at, err := locate(a, key); err == nil && at.held >= 0 {
-			part.Added = &addedJSON{Index: at.held, From: a.cleaning.Added[at.held].From}
+		if at, err := gpxedit.Locate(a.Keys, a.Layout, key); err == nil && at.Held >= 0 {
+			part.Added = &addedJSON{Index: at.Held, From: a.Cleaning.Added[at.Held].From}
 		}
 		for _, seg := range trk.Segments {
 			if len(seg.Points) > 0 {
@@ -581,7 +540,7 @@ func parts(a analysis, distance []float64, bounds, view geo.Bounds) ([]partJSON,
 		}
 		// The track's points in the composed line, fills included.
 		first, last, box := -1, -1, geo.Empty()
-		for k, sample := range a.source {
+		for k, sample := range a.Source {
 			if sample.Track == i {
 				if first < 0 {
 					first = k
@@ -594,17 +553,17 @@ func parts(a analysis, distance []float64, bounds, view geo.Bounds) ([]partJSON,
 			continue
 		}
 		part.First, part.Last = first, last
-		filters := a.cleaning.TrackFilters(first)
+		filters := a.Cleaning.TrackFilters(first)
 		part.Clean = &filters
 		part.Distance = distance[part.Last] - distance[part.First]
 		part.Bounds = lonLatBox(box)
 		list = append(list, part)
 	}
-	for i, rte := range a.file.Routes {
-		key := a.keys.Routes[i]
+	for i, rte := range a.File.Routes {
+		key := a.Keys.Routes[i]
 		part := partJSON{Key: key, Kind: "route", Name: named(a, key, rte.Name, "Route", nameIndex(key)), Translations: translatedAs(a, key, rte.Translations), Lang: langAs(a, key, rte.Lang)}
-		if copied := nameIndex(key) - a.layout.Routes; copied >= 0 && copied < len(a.cleaning.Routes) {
-			part.Added = &addedJSON{Index: copied, From: a.cleaning.Routes[copied].From}
+		if copied := nameIndex(key) - a.Layout.Routes; copied >= 0 && copied < len(a.Cleaning.Routes) {
+			part.Added = &addedJSON{Index: copied, From: a.Cleaning.Routes[copied].From}
 		}
 		path, box := make([]geo.LatLon, len(rte.Points)), geo.Empty()
 		for j, pt := range rte.Points {
@@ -620,8 +579,8 @@ func parts(a analysis, distance []float64, bounds, view geo.Bounds) ([]partJSON,
 		bounds, view = extend(bounds, box), extend(view, box)
 		list = append(list, part)
 	}
-	for i, wpt := range a.file.Waypoints {
-		key := a.keys.Waypoints[i]
+	for i, wpt := range a.File.Waypoints {
+		key := a.Keys.Waypoints[i]
 		part := partJSON{
 			Key:          key,
 			Kind:         "waypoint",
@@ -632,8 +591,8 @@ func parts(a analysis, distance []float64, bounds, view geo.Bounds) ([]partJSON,
 		}
 		shown := waypointPhotos(a, key, wpt)
 		part.Description, part.Photos = shown.Description, shown.Photos
-		if copied := nameIndex(key) - a.layout.Waypoints; copied >= 0 && copied < len(a.cleaning.Waypoints) {
-			if from := a.cleaning.Waypoints[copied].From; from != "" {
+		if copied := nameIndex(key) - a.Layout.Waypoints; copied >= 0 && copied < len(a.Cleaning.Waypoints) {
+			if from := a.Cleaning.Waypoints[copied].From; from != "" {
 				part.Added = &addedJSON{Index: copied, From: from}
 			}
 		}
@@ -656,7 +615,7 @@ func parts(a analysis, distance []float64, bounds, view geo.Bounds) ([]partJSON,
 // named is a part's name as the page shows it: the name the sidecar gives it,
 // else the file's own, else the kind and its number.
 func named(a analysis, key, name, kind string, index int) string {
-	if renamed, ok := a.cleaning.Names[key]; ok {
+	if renamed, ok := a.Cleaning.Names[key]; ok {
 		return orNumbered(renamed, kind, index)
 	}
 	return orNumbered(name, kind, index)
@@ -665,7 +624,7 @@ func named(a analysis, key, name, kind string, index int) string {
 // translatedAs is a part's name in other languages as the page shows it: the
 // translations held for it, else its own. Held ones replace all of its own.
 func translatedAs(a analysis, key string, own map[string]string) map[string]string {
-	if held, ok := a.cleaning.Translations[key]; ok {
+	if held, ok := a.Cleaning.Translations[key]; ok {
 		return held
 	}
 	return own
@@ -674,7 +633,7 @@ func translatedAs(a analysis, key string, own map[string]string) map[string]stri
 // langAs is the language of a part's name as the page shows it: the one held
 // for it, else its own.
 func langAs(a analysis, key, own string) string {
-	if held, ok := a.cleaning.Langs[key]; ok {
+	if held, ok := a.Cleaning.Langs[key]; ok {
 		return held
 	}
 	return own
@@ -683,7 +642,7 @@ func langAs(a analysis, key, own string) string {
 // typeAs is a track's <type> as the page shows it: the one held for it, else
 // its own.
 func typeAs(a analysis, key, own string) string {
-	if held, ok := a.cleaning.Types[key]; ok {
+	if held, ok := a.Cleaning.Types[key]; ok {
 		return held
 	}
 	return own
@@ -696,7 +655,7 @@ func nameLangOf(a analysis, key, own string) string {
 	if lang := langAs(a, key, own); lang != "" {
 		return lang
 	}
-	return langAs(a, fileNameKey, a.file.Lang)
+	return langAs(a, gpxedit.FileNameKey, a.File.Lang)
 }
 
 func orNumbered(name, kind string, index int) string {
@@ -724,29 +683,29 @@ func (a api) saveClean(w http.ResponseWriter, r *http.Request) {
 		Clean json.RawMessage `json:"clean"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, errors.New("invalid JSON"))
+		webui.WriteError(w, http.StatusBadRequest, errors.New("invalid JSON"))
 		return
 	}
-	if err := checkGPX(body.Path); err != nil {
-		writeError(w, statusFor(err), err)
+	if err := a.checkGPX(body.Path); err != nil {
+		webui.WriteError(w, statusFor(err), err)
 		return
 	}
 	params := clean.Defaults()
 	if len(body.Clean) > 0 {
 		if err := json.Unmarshal(body.Clean, &params); err != nil {
-			writeError(w, http.StatusBadRequest, fmt.Errorf("clean: %w", err))
+			webui.WriteError(w, http.StatusBadRequest, fmt.Errorf("clean: %w", err))
 			return
 		}
 	}
 	params = params.Normalize()
 	if err := validClean(params); err != nil {
-		writeError(w, http.StatusBadRequest, err)
+		webui.WriteError(w, http.StatusBadRequest, err)
 		return
 	}
 	// Keep what else the sidecar records, such as the cuts.
-	file, _, err := loadSidecar(body.Path)
+	file, _, err := a.loadSidecar(body.Path)
 	if err != nil {
-		writeError(w, http.StatusUnprocessableEntity, err)
+		webui.WriteError(w, http.StatusUnprocessableEntity, err)
 		return
 	}
 	if body.First != nil {
@@ -755,11 +714,11 @@ func (a api) saveClean(w http.ResponseWriter, r *http.Request) {
 	} else {
 		file.Clean = params
 	}
-	if err := saveSidecar(body.Path, file); err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+	if err := a.saveSidecar(body.Path, file); err != nil {
+		webui.WriteError(w, http.StatusInternalServerError, err)
 		return
 	}
-	writeJSON(w, map[string]bool{"ok": true})
+	webui.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 // validClean refuses settings no filter can run with.
@@ -834,18 +793,18 @@ func toGCJ02(response *trackJSON) {
 // screen the asker cannot see.
 func (a api) reveal(w http.ResponseWriter, r *http.Request) {
 	if !isLocal(r) {
-		writeError(w, http.StatusForbidden, errors.New("only a browser on this machine can open its file manager"))
+		webui.WriteError(w, http.StatusForbidden, errors.New("only a browser on this machine can open its file manager"))
 		return
 	}
 	var body struct {
 		Path string `json:"path"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Path == "" {
-		writeError(w, http.StatusBadRequest, errors.New("path is required"))
+		webui.WriteError(w, http.StatusBadRequest, errors.New("path is required"))
 		return
 	}
 	if _, err := os.Stat(body.Path); err != nil {
-		writeError(w, statusFor(err), err)
+		webui.WriteError(w, statusFor(err), err)
 		return
 	}
 	reveal := a.settings.Reveal
@@ -853,10 +812,10 @@ func (a api) reveal(w http.ResponseWriter, r *http.Request) {
 		reveal = desktop.Reveal
 	}
 	if err := reveal(body.Path); err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		webui.WriteError(w, http.StatusInternalServerError, err)
 		return
 	}
-	writeJSON(w, map[string]bool{"ok": true})
+	webui.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 // isLocal reports whether a request comes from this machine: from loopback, or
@@ -894,7 +853,7 @@ func statusFor(err error) int {
 	switch {
 	case errors.Is(err, errNotGPX):
 		return http.StatusBadRequest
-	case errors.Is(err, errNoSuchPart):
+	case errors.Is(err, gpxedit.ErrNoSuchPart):
 		return http.StatusNotFound
 	case errors.Is(err, os.ErrNotExist):
 		return http.StatusNotFound
@@ -902,20 +861,4 @@ func statusFor(err error) int {
 		return http.StatusForbidden
 	}
 	return http.StatusUnprocessableEntity
-}
-
-func writeJSON(w http.ResponseWriter, value any) {
-	data, err := json.Marshal(value)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, fmt.Errorf("encode response: %w", err))
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	_, _ = w.Write(append(data, '\n'))
-}
-
-func writeError(w http.ResponseWriter, status int, err error) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
 }

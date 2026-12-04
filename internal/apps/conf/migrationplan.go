@@ -1,56 +1,27 @@
 package conf
 
 import (
-	"bytes"
-	"crypto/sha256"
-	"dgs-toolbox/internal/atomicfile"
+	"dgs-toolbox/internal/apps/conf/migrationplan"
 	"fmt"
-	"os"
-	"path/filepath"
-	"regexp"
-	"sort"
-	"strings"
-
-	"gopkg.in/yaml.v3"
 
 	"github.com/d0u9/rhumb/migrate"
 )
 
-const migrationPlanVersion = 1
-
-var migrationNamePattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]*$`)
-
-type migrationPlan struct {
-	Version    int    `yaml:"version"`
-	SourceNode string `yaml:"source_node"`
-	SourceHost string `yaml:"source_host,omitempty"`
-	// Scenario is required: relocate or replace.
-	Scenario string             `yaml:"scenario"`
-	Rows     []migrationPlanRow `yaml:"rows"`
-}
-
-type migrationPlanRow struct {
-	Kind string `yaml:"kind"`
-	Key  string `yaml:"key"`
-	From string `yaml:"from"`
-	To   string `yaml:"to"`
-}
-
 func migrationRowKey(row migrationRow) string { return row.rowKind().key(row) }
 
-func migrationPlanFromTable(m *migrationTable) migrationPlan {
-	p := migrationPlan{Version: migrationPlanVersion, SourceNode: m.selectedNode, SourceHost: nodeByID(m.l.Inv, m.selectedNode).Host, Scenario: m.scenario}
+func migrationPlanFromTable(m *migrationTable) migrationplan.Plan {
+	p := migrationplan.Plan{Version: migrationplan.Version, SourceNode: m.selectedNode, SourceHost: nodeByID(m.l.Inv, m.selectedNode).Host, Scenario: m.scenario}
 	for _, row := range m.rows {
 		if row.rowKind().derived {
 			continue
 		}
-		p.Rows = append(p.Rows, migrationPlanRow{Kind: row.kind, Key: migrationRowKey(row), From: row.before, To: row.after})
+		p.Rows = append(p.Rows, migrationplan.Row{Kind: row.kind, Key: migrationRowKey(row), From: row.before, To: row.after})
 	}
 	return p
 }
 
-func applyMigrationPlan(m *migrationTable, p migrationPlan) error {
-	if p.Version != migrationPlanVersion {
+func applyMigrationPlan(m *migrationTable, p migrationplan.Plan) error {
+	if p.Version != migrationplan.Version {
 		return fmt.Errorf("unsupported migration plan version %d", p.Version)
 	}
 	m.selectedNode = ""
@@ -83,87 +54,4 @@ func applyMigrationPlan(m *migrationTable, p migrationPlan) error {
 	m.refreshSecretRows()
 	m.refreshRows()
 	return nil
-}
-
-func migrationPlanPath(dir, name string) (string, error) {
-	base := name
-	ext := filepath.Ext(name)
-	if ext == ".yaml" || ext == ".yml" {
-		base = strings.TrimSuffix(name, ext)
-	}
-	if !migrationNamePattern.MatchString(base) || (ext != "" && ext != ".yaml" && ext != ".yml") {
-		return "", fmt.Errorf("plan name must use letters, digits, hyphens or underscores")
-	}
-	if ext == "" {
-		name += ".yaml"
-	}
-	return filepath.Join(dir, name), nil
-}
-
-func listMigrationPlans(dir string) ([]string, error) {
-	entries, err := os.ReadDir(dir)
-	if os.IsNotExist(err) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	var names []string
-	for _, entry := range entries {
-		if entry.IsDir() || filepath.Ext(entry.Name()) != ".yaml" {
-			continue
-		}
-		name := entry.Name()[:len(entry.Name())-len(".yaml")]
-		if migrationNamePattern.MatchString(name) {
-			names = append(names, name)
-		}
-	}
-	sort.Strings(names)
-	return names, nil
-}
-
-func readMigrationPlan(path string) (migrationPlan, [32]byte, error) {
-	var p migrationPlan
-	var digest [32]byte
-	info, err := os.Lstat(path)
-	if err != nil {
-		return p, digest, err
-	}
-	if !info.Mode().IsRegular() {
-		return p, digest, fmt.Errorf("migration plan is not a regular file: %s", path)
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return p, digest, err
-	}
-	decoder := yaml.NewDecoder(bytes.NewReader(data))
-	decoder.KnownFields(true)
-	if err := decoder.Decode(&p); err != nil {
-		return p, digest, err
-	}
-	return p, sha256.Sum256(data), nil
-}
-
-func writeMigrationPlan(path string, p migrationPlan, known *[32]byte) ([32]byte, error) {
-	var digest [32]byte
-	data, err := yaml.Marshal(p)
-	if err != nil {
-		return digest, err
-	}
-	if known == nil {
-		err = atomicfile.Create(path, data, 0o700, atomicfile.Options{Mode: 0o600, Durability: atomicfile.Truth})
-	} else {
-		_, current, readErr := readMigrationPlan(path)
-		if readErr != nil {
-			return digest, readErr
-		}
-		if current != *known {
-			return digest, fmt.Errorf("migration plan changed on disk; reopen it before saving")
-		}
-		err = atomicfile.Write(path, data, atomicfile.Options{Mode: atomicfile.ModeOf(path, 0o600), Durability: atomicfile.Truth})
-	}
-	if err != nil {
-		return digest, err
-	}
-	return sha256.Sum256(data), nil
 }

@@ -1,6 +1,7 @@
 package cred
 
 import (
+	credsettings "dgs-toolbox/internal/apps/cred/settings"
 	"fmt"
 	"io"
 	"strings"
@@ -17,13 +18,13 @@ func listAction(kind string) dgsapp.Action {
 		Description: "List recipient " + kind + " without opening the TUI.",
 		Help:        "Read hosts/groups from recipients in cred/config.json. No vault or private keys are opened.\nExamples:\n  dgs cred key " + kind + "\n  dgs --config /path/to/config-directory cred key " + kind,
 		RunWithConfig: func(_ io.Reader, out io.Writer, _ []string, _ dgsapp.Flags, global config.Config) error {
-			return listRecipients(out, global.CredentialsPath(), kind)
+			return listRecipients(out, credsettings.Part.Path(global), kind)
 		},
 	}
 }
 
 func listRecipients(out io.Writer, path, kind string) error {
-	settings, _, err := config.LoadCredentials(path)
+	settings, _, err := credsettings.LoadCredentials(path)
 	if err != nil {
 		return err
 	}
@@ -66,7 +67,7 @@ func listRecipients(out io.Writer, path, kind string) error {
 func writeRecipientWarnings(out io.Writer, folder recipients.Folder) error {
 	for _, p := range folder.Problems {
 		if p.Severity == recipients.Warning {
-			if _, err := fmt.Fprintf(out, "warning: %s: %s\n", p.File, p.Message); err != nil {
+			if _, err := fmt.Fprintf(out, "warning: %s: %s\n", p.Path, p.Message); err != nil {
 				return err
 			}
 		}
@@ -78,7 +79,7 @@ func recipientErrors(folder recipients.Folder) error {
 	var problems []string
 	for _, p := range folder.Problems {
 		if p.Severity == recipients.Error {
-			problems = append(problems, fmt.Sprintf("%s: %s", p.File, p.Message))
+			problems = append(problems, fmt.Sprintf("%s: %s", p.Path, p.Message))
 		}
 	}
 	if len(problems) > 0 {

@@ -1,7 +1,7 @@
 package photo
 
 import (
-	"bufio"
+	"dgs-toolbox/internal/cliprompt"
 	"fmt"
 	"io"
 	"os"
@@ -62,9 +62,7 @@ func organizeFolder(in io.Reader, out io.Writer, args []string, flags dgsapp.Fla
 		return nil
 	}
 	if len(existing) > 0 && !flags.Bool("yes") {
-		fmt.Fprint(out, "Continue and move photos into them? [y/N] ")
-		answer, _ := bufio.NewReader(in).ReadString('\n')
-		if answer = strings.ToLower(strings.TrimSpace(answer)); answer != "y" && answer != "yes" {
+		if !cliprompt.Confirm(in, out, "Continue and move photos into them? [y/N] ") {
 			fmt.Fprintln(out, "Cancelled. No files were moved.")
 			return nil
 		}

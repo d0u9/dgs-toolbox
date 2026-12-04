@@ -212,7 +212,7 @@ func (s *Store) WriteDefinition(dir, name string, data []byte) error {
 	if err := definitionName(name); err != nil {
 		return err
 	}
-	return WriteFileAtomic(s.DefinitionPath(dir, name), data)
+	return s.reportChange(WriteFileAtomic(s.DefinitionPath(dir, name), data))
 }
 
 // TrashDefinition moves original bytes, refusing a timestamp collision.
@@ -237,7 +237,7 @@ func (s *Store) TrashDefinition(dir, name string, now time.Time) (string, error)
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return "", err
 	}
-	return to, atomicfile.Move(from, to)
+	return to, s.reportChange(atomicfile.Move(from, to))
 }
 
 // TrashDefinition validates the name and delegates to the Store. Checks for

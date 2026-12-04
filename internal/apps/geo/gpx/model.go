@@ -1,9 +1,9 @@
 package gpx
 
 import (
+	"dgs-toolbox/internal/text"
 	"fmt"
 	"strings"
-	"time"
 
 	"dgs-toolbox/internal/desktop"
 	"dgs-toolbox/internal/tui"
@@ -63,7 +63,7 @@ func watchFocus(changed <-chan struct{}) tea.Cmd {
 		if changed != nil {
 			<-changed
 		}
-		summary, next := focused.current()
+		summary, next := pageServer.session.board.current()
 		return focusMsg{summary: summary, next: next}
 	}
 }
@@ -122,7 +122,7 @@ func summaryView(summary *Summary) string {
 		stops = "1 stop"
 	}
 	return hintStyle.Render("Track   ") + summary.Name + "\n" + hintStyle.Render(
-		"        "+strings.Join([]string{formatDuration(summary.Duration), formatDistance(summary.Distance), stops}, " · "),
+		"        "+strings.Join([]string{text.MinuteDuration(summary.Duration), formatDistance(summary.Distance), stops}, " · "),
 	)
 }
 
@@ -131,12 +131,4 @@ func formatDistance(metres float64) string {
 		return fmt.Sprintf("%.0f m", metres)
 	}
 	return fmt.Sprintf("%.1f km", metres/1000)
-}
-
-func formatDuration(d time.Duration) string {
-	if d <= 0 {
-		return "no time"
-	}
-	d = d.Round(time.Minute)
-	return fmt.Sprintf("%dh %02dm", int(d.Hours()), int(d.Minutes())%60)
 }

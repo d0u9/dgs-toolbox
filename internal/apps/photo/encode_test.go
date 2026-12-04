@@ -2,7 +2,7 @@ package photo
 
 import (
 	"context"
-	"dgs-toolbox/internal/config"
+	photosettings "dgs-toolbox/internal/apps/photo/settings"
 	"dgs-toolbox/internal/photoencode"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -19,7 +19,7 @@ func TestEncodeRequiresExplicitStart(t *testing.T) {
 	source := filepath.Join(root, "input.png")
 	os.WriteFile(source, []byte("invalid"), 0600)
 	destination := filepath.Join(root, "out")
-	c := config.DefaultPhotoEncode()
+	c := photosettings.DefaultPhotoEncode()
 	c.Source = source
 	c.Destination = destination
 	c.Quality = 90
@@ -53,7 +53,7 @@ func TestEncodeRequiresExplicitStart(t *testing.T) {
 }
 
 func TestEncodeMousePlanButtonAndViewportFit(t *testing.T) {
-	m := newEncodeModel(config.DefaultPhotoEncode())
+	m := newEncodeModel(photosettings.DefaultPhotoEncode())
 	model, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	m = model.(encodeModel)
 	view := m.View()
@@ -78,7 +78,7 @@ func TestEncodeMousePlanButtonAndViewportFit(t *testing.T) {
 	}
 }
 func TestEncodeStopIsSafeByDefault(t *testing.T) {
-	m := newEncodeModel(config.DefaultPhotoEncode())
+	m := newEncodeModel(photosettings.DefaultPhotoEncode())
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	m.ctx, m.cancel, m.stage = ctx, cancel, "processing"
@@ -99,7 +99,7 @@ func TestEncodeStopIsSafeByDefault(t *testing.T) {
 }
 
 func TestEncodeRequiredErrorsAreLocal(t *testing.T) {
-	m := newEncodeModel(config.DefaultPhotoEncode())
+	m := newEncodeModel(photosettings.DefaultPhotoEncode())
 	model, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'n'}})
 	m = model.(encodeModel)
 	model, _ = m.Update(cmd())
@@ -114,8 +114,8 @@ func TestEncodeRequiredErrorsAreLocal(t *testing.T) {
 }
 
 func TestEncodeIgnoresOldSessionMessages(t *testing.T) {
-	old := newEncodeModel(config.DefaultPhotoEncode())
-	fresh := newEncodeModel(config.DefaultPhotoEncode())
+	old := newEncodeModel(photosettings.DefaultPhotoEncode())
+	fresh := newEncodeModel(photosettings.DefaultPhotoEncode())
 	for _, msg := range []tea.Msg{encodePlanMsg{session: old.session}, encodeResultMsg{session: old.session}} {
 		model, cmd := fresh.Update(msg)
 		fresh = model.(encodeModel)
@@ -125,7 +125,7 @@ func TestEncodeIgnoresOldSessionMessages(t *testing.T) {
 	}
 }
 func TestEncodeCloseWaitsForWorker(t *testing.T) {
-	m := newEncodeModel(config.DefaultPhotoEncode())
+	m := newEncodeModel(photosettings.DefaultPhotoEncode())
 	m.ctx, m.cancel = context.WithCancel(context.Background())
 	m.stage = "processing"
 	m.jobs = []photoencode.Job{{Source: "does-not-exist", Destination: "unused"}}
@@ -140,7 +140,7 @@ func TestEncodeCloseWaitsForWorker(t *testing.T) {
 }
 
 func TestEncodeOptionErrorsMarkOnlyTheirField(t *testing.T) {
-	m := newEncodeModel(config.DefaultPhotoEncode())
+	m := newEncodeModel(photosettings.DefaultPhotoEncode())
 	m.controls.SetValue("input", "/photos")
 	m.controls.SetValue("output", "/exports")
 	updated, _ := m.Update(encodePlanMsg{session: m.session, err: &photoencode.OptionError{Option: "max_pixels", Message: "max_pixels must be 1–40000000"}})
@@ -156,7 +156,7 @@ func TestEncodeOptionErrorsMarkOnlyTheirField(t *testing.T) {
 }
 
 func TestEncodeCloseDoesNotWaitForeverForAJobThatNeverRan(t *testing.T) {
-	m := newEncodeModel(config.DefaultPhotoEncode())
+	m := newEncodeModel(photosettings.DefaultPhotoEncode())
 	_, m.cancel = context.WithCancel(context.Background())
 	m.finished = make(chan struct{})
 	done := make(chan struct{})

@@ -51,7 +51,7 @@ func Execute(ctx Context, plans []ActionPlan) []Result {
 			result.Err = fmt.Errorf("unknown action %q", plan.Action)
 		case !plan.Ready():
 			result.Err = fmt.Errorf("blocked: %s", missingList(plan.Missing))
-		case def.Run == nil:
+		case def.Unavailable:
 			result.Err = ErrNotImplemented
 		default:
 			skipped, err := def.Run(ctx, plan)
@@ -73,7 +73,7 @@ func Unimplemented(plans []ActionPlan) []ActionID {
 	var pending []ActionID
 	for _, plan := range plans {
 		def, ok := LookupAction(plan.Action)
-		if !ok || def.Run == nil {
+		if !ok || def.Unavailable {
 			pending = append(pending, plan.Action)
 		}
 	}

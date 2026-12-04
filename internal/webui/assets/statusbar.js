@@ -80,7 +80,12 @@ function middle() {
 }
 
 // showError is show with the error colour, for the common case.
-export function showError(text) {
+export function showError(text, { target } = {}) {
+  if (target) {
+    target.textContent = text;
+    target.hidden = !text;
+    return;
+  }
   show(text, { error: true });
 }
 

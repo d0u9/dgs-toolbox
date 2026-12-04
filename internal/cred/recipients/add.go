@@ -67,9 +67,9 @@ func AddKey(root, host, publicKey string, meta Meta) (string, error) {
 	} else {
 		// A host that did not load may still have a file: one with an error.
 		for _, problem := range folder.Problems {
-			base := strings.TrimSuffix(filepath.Base(problem.File), FileSuffix)
-			if problem.Severity == Error && filepath.Dir(problem.File) == HostsDir && strings.EqualFold(base, host) {
-				return "", fmt.Errorf("%s has an error; fix it before adding a key: %s", problem.File, problem.Message)
+			base := strings.TrimSuffix(filepath.Base(problem.Path), FileSuffix)
+			if problem.Severity == Error && filepath.Dir(problem.Path) == HostsDir && strings.EqualFold(base, host) {
+				return "", fmt.Errorf("%s has an error; fix it before adding a key: %s", problem.Path, problem.Message)
 			}
 		}
 	}
@@ -237,9 +237,9 @@ func RenameHost(root, oldName, newName string) (string, []string, error) {
 			return "", nil, fmt.Errorf("%s is already a host, in %s", existing.Name, existing.File)
 		}
 		for _, problem := range folder.Problems {
-			base := strings.TrimSuffix(filepath.Base(problem.File), FileSuffix)
-			if problem.Severity == Error && filepath.Dir(problem.File) == HostsDir && strings.EqualFold(base, newName) {
-				return "", nil, fmt.Errorf("%s already exists, with an error: %s", problem.File, problem.Message)
+			base := strings.TrimSuffix(filepath.Base(problem.Path), FileSuffix)
+			if problem.Severity == Error && filepath.Dir(problem.Path) == HostsDir && strings.EqualFold(base, newName) {
+				return "", nil, fmt.Errorf("%s already exists, with an error: %s", problem.Path, problem.Message)
 			}
 		}
 	}

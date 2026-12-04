@@ -39,7 +39,7 @@ type Model struct {
 	height           int
 	now              time.Time
 	metrics          shellMetrics
-	topBarVisibility dgsconfig.TopBarVisibility
+	topBarVisibility dgsapp.TopBarVisibility
 	globalConfig     dgsconfig.Config
 	launchErr        string
 }
@@ -51,12 +51,12 @@ func NewModel(apps []dgsapp.App, launch dgsapp.Launch) Model {
 	return NewModelWithGlobalConfig(apps, launch, dgsconfig.Default())
 }
 
-func NewModelWithConfig(apps []dgsapp.App, launch dgsapp.Launch, topBar dgsconfig.TopBarVisibility) Model {
+func NewModelWithConfig(apps []dgsapp.App, launch dgsapp.Launch, topBar dgsapp.TopBarVisibility) Model {
 	global := dgsconfig.Default()
-	global.Shell.TopBar.Disk = boolPointer(topBar.Disk)
-	global.Shell.TopBar.Network = boolPointer(topBar.Network)
-	global.Shell.TopBar.CPU = boolPointer(topBar.CPU)
-	global.Shell.TopBar.Time = boolPointer(topBar.Time)
+	dgsapp.ShellPart.Set(&global, dgsapp.Shell{TopBar: dgsapp.TopBar{
+		Disk: boolPointer(topBar.Disk), Network: boolPointer(topBar.Network),
+		CPU: boolPointer(topBar.CPU), Time: boolPointer(topBar.Time),
+	}})
 	return NewModelWithGlobalConfig(apps, launch, global)
 }
 
@@ -71,7 +71,7 @@ func NewModelWithGlobalConfig(apps []dgsapp.App, launch dgsapp.Launch, global dg
 		width:            80,
 		height:           24,
 		now:              time.Now(),
-		topBarVisibility: global.TopBarVisibility(),
+		topBarVisibility: dgsapp.ShellPart.Get(global).Visibility(),
 		globalConfig:     global,
 	}
 

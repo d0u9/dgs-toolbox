@@ -1,6 +1,7 @@
 package doc
 
 import (
+	docsettings "dgs-toolbox/internal/apps/doc/settings"
 	"fmt"
 	"strconv"
 
@@ -16,6 +17,7 @@ import (
 // `dgs doc explain`.
 func New() dgsapp.App {
 	return dgsapp.App{
+		ConfigPart:  docsettings.Part.Registration(),
 		ID:          "doc",
 		Name:        "Doc",
 		Description: "Important documents: identity, licences, records",
@@ -93,18 +95,20 @@ func command() dgsapp.Command {
 			Name:  "root",
 			Usage: "the tree to open (default: the trees in doc/config.json, else the working directory)",
 			Apply: func(global *config.Config, value string) error {
-				global.Doc.Trees = map[string]string{"": value}
+				docsettings.Part.Update(global, func(part *docsettings.Doc) { part.Trees = map[string]string{"": value} })
 				return nil
 			},
 		}, {
 			Name:  "port",
-			Usage: fmt.Sprintf("port for the local page (default %d)", config.DefaultDocWebPort),
+			Usage: fmt.Sprintf("port for the local page (default %d)", docsettings.DefaultDocWebPort),
 			Apply: func(global *config.Config, value string) error {
 				port, err := strconv.Atoi(value)
 				if err != nil || port < 1 || port > 65535 {
 					return fmt.Errorf("%q is not a port between 1 and 65535", value)
 				}
-				global.Doc.Web = config.SetWeb(global.Doc.Web, config.DocPagesServer, func(w *config.Web) { w.Port = port })
+				docsettings.Part.Update(global, func(part *docsettings.Doc) {
+					part.Web = config.SetWeb(part.Web, docsettings.DocPagesServer, func(w *config.Web) { w.Port = port })
+				})
 				return nil
 			},
 		}},

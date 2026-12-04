@@ -5,6 +5,7 @@ package cred
 
 import (
 	dgsapp "dgs-toolbox/internal/app"
+	credsettings "dgs-toolbox/internal/apps/cred/settings"
 	"dgs-toolbox/internal/config"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -14,6 +15,7 @@ import (
 // command directly, since the vault commands will join Keys.
 func New() dgsapp.App {
 	return dgsapp.App{
+		ConfigPart:  credsettings.Part.Deferred(),
 		ID:          "cred",
 		Help:        appHelp,
 		Name:        "Credentials",
@@ -29,7 +31,7 @@ func New() dgsapp.App {
 			},
 			NewWithConfig: func(global config.Config) tea.Model {
 				m := newKeysModel()
-				m.path = global.CredentialsPath()
+				m.path = credsettings.Part.Path(global)
 				return m
 			},
 		}, {
@@ -42,7 +44,7 @@ func New() dgsapp.App {
 			},
 			NewWithConfig: func(global config.Config) tea.Model {
 				m := newVaultModel()
-				m.path = global.CredentialsPath()
+				m.path = credsettings.Part.Path(global)
 				return m
 			},
 		}},

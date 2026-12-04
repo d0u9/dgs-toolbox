@@ -88,7 +88,7 @@ func load(t *testing.T, root string) Folder {
 func problems(folder Folder) []string {
 	var lines []string
 	for _, problem := range folder.Problems {
-		lines = append(lines, problem.Severity.String()+" "+filepath.ToSlash(problem.File)+": "+problem.Message)
+		lines = append(lines, problem.Severity.String()+" "+filepath.ToSlash(problem.Path)+": "+problem.Message)
 	}
 	return lines
 }
@@ -96,7 +96,7 @@ func problems(folder Folder) []string {
 func hasProblem(t *testing.T, folder Folder, severity Severity, file, fragment string) {
 	t.Helper()
 	for _, problem := range folder.Problems {
-		if problem.Severity == severity && filepath.ToSlash(problem.File) == file && strings.Contains(problem.Message, fragment) {
+		if problem.Severity == severity && filepath.ToSlash(problem.Path) == file && strings.Contains(problem.Message, fragment) {
 			return
 		}
 	}
@@ -241,7 +241,7 @@ func TestAFileWithAnErrorIsLeftOut(t *testing.T) {
 		hasProblem(t, folder, Error, "hosts/"+name+".json", c.fragment)
 	}
 	for _, problem := range folder.Problems {
-		if problem.File == filepath.Join("hosts", "good.json") {
+		if problem.Path == filepath.Join("hosts", "good.json") {
 			t.Errorf("good.json reported: %s", problem.Message)
 		}
 	}

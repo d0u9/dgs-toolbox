@@ -2,6 +2,7 @@ package conf
 
 import (
 	"cmp"
+	confsettings "dgs-toolbox/internal/apps/conf/settings"
 	"fmt"
 	"io"
 	"slices"
@@ -19,7 +20,7 @@ import (
 // rhumb declares for them.
 
 func settings(g config.Config) rcli.Settings {
-	return rcli.Settings{Root: g.ConfRoot(), Secrets: g.ConfSecrets(), ExportDir: g.ConfExportDir(), Deploy: configBundleOptions(g)}
+	return rcli.Settings{Root: confsettings.Of(g).ConfRoot(), Secrets: confsettings.Of(g).ConfSecrets(), ExportDir: confsettings.Of(g).ConfExportDir(), Deploy: configBundleOptions(g)}
 }
 
 // confDefaults is what a rhumb flag defaults to in dgs, in place of rhumb's
@@ -28,7 +29,7 @@ var confDefaults = map[string]string{
 	"export to":    "conf.export.dir",
 	"install-root": "conf.install_root, else " + deploy.DefaultInstallRoot,
 	"label-prefix": "conf.label_prefix, else " + deploy.DefaultLabelPrefix,
-	"tool":         "conf.tool, else " + config.DefaultConfTool,
+	"tool":         "conf.tool, else " + confsettings.DefaultConfTool,
 }
 
 // rhumbCommand is rhumb's command at path, which dgs offers as an action.

@@ -1,6 +1,7 @@
 package conf
 
 import (
+	confsettings "dgs-toolbox/internal/apps/conf/settings"
 	"path/filepath"
 	"slices"
 
@@ -14,6 +15,7 @@ import (
 // and the two reports.
 func New() dgsapp.App {
 	return dgsapp.App{
+		ConfigPart:  confsettings.Part.Registration(),
 		ID:          "conf",
 		Name:        "Conf",
 		Description: "Configuration generation",
@@ -111,8 +113,8 @@ func New() dgsapp.App {
 					return newInspectModel("", "")
 				},
 				NewWithConfig: func(global config.Config) tea.Model {
-					m := newInspectModel(global.ConfRoot(), global.ConfSecrets())
-					m.exportDir = global.ConfExportDir()
+					m := newInspectModel(confsettings.Of(global).ConfRoot(), confsettings.Of(global).ConfSecrets())
+					m.exportDir = confsettings.Of(global).ConfExportDir()
 					m.bundleBase = configBundleOptions(global)
 					if m.migration != nil {
 						m.migration.planDir = filepath.Join(global.AppDir("conf"), "migrations")
@@ -135,7 +137,7 @@ var settingFlags = []dgsapp.Flag{
 		Usage:   "generator root, one subdirectory per service (default: conf.root)",
 		Actions: true,
 		Apply: func(global *config.Config, value string) error {
-			global.Conf.Root = value
+			confsettings.Part.Update(global, func(part *confsettings.Conf) { part.Root = value })
 			return nil
 		},
 	},
@@ -144,7 +146,7 @@ var settingFlags = []dgsapp.Flag{
 		Usage:   "directory a manifest's secrets file is named relative to (default: conf.secrets)",
 		Actions: true,
 		Apply: func(global *config.Config, value string) error {
-			global.Conf.Secrets = value
+			confsettings.Part.Update(global, func(part *confsettings.Conf) { part.Secrets = value })
 			return nil
 		},
 	},
@@ -153,7 +155,7 @@ var settingFlags = []dgsapp.Flag{
 		Usage:   "directory of deploy service definitions (default: conf.services)",
 		Actions: true,
 		Apply: func(global *config.Config, value string) error {
-			global.Conf.Services = value
+			confsettings.Part.Update(global, func(part *confsettings.Conf) { part.Services = value })
 			return nil
 		},
 	},

@@ -3,6 +3,7 @@ package photo
 import (
 	"bytes"
 	"context"
+	photosettings "dgs-toolbox/internal/apps/photo/settings"
 	"os"
 	"path/filepath"
 	"slices"
@@ -24,9 +25,11 @@ func TestCLIImportProfileFillsUnsetFlagsAndNeverMoves(t *testing.T) {
 	}
 	writeTree(t, source, "DCIM/IMG_0001.JPG", "DCIM/IMG_0001.DNG")
 	global := config.Default()
-	global.Photo.Import.Profiles = map[string]config.PhotoImportProfile{
-		"card": {Source: source, Dest: []string{library}, Ext: []string{"JPG"}},
-	}
+	photosettings.Part.Update(&global, func(part *photosettings.Photo) {
+		part.Import.Profiles = map[string]photosettings.PhotoImportProfile{
+			"card": {Source: source, Dest: []string{library}, Ext: []string{"JPG"}},
+		}
+	})
 	flags := map[string]any{"profile": "card"}
 	var out bytes.Buffer
 	if err := importDirectoriesContext(context.Background(), &out, nil, photoFlags("import", flags), global); err != nil {
@@ -63,9 +66,11 @@ func TestCLIImportProfileFillsUnsetFlagsAndNeverMoves(t *testing.T) {
 func TestWithImportProfileFillsOnlyFlagsNotGiven(t *testing.T) {
 	incremental := false
 	global := config.Default()
-	global.Photo.Import.Profiles = map[string]config.PhotoImportProfile{"card": {
-		Source: "/card", Dest: []string{"/a", "/b"}, Ext: []string{"JPG"}, Duplicates: "keep-both", Workers: 4, Incremental: &incremental, Organize: true,
-	}}
+	photosettings.Part.Update(&global, func(part *photosettings.Photo) {
+		part.Import.Profiles = map[string]photosettings.PhotoImportProfile{"card": {
+			Source: "/card", Dest: []string{"/a", "/b"}, Ext: []string{"JPG"}, Duplicates: "keep-both", Workers: 4, Incremental: &incremental, Organize: true,
+		}}
+	})
 	flags := photoFlags("import", map[string]any{"profile": "card"})
 	args, merged, err := withImportProfile(nil, flags, global)
 	if err != nil {
@@ -137,7 +142,9 @@ func TestAllowCheckRenameLocksEveryDestinationUntilReleased(t *testing.T) {
 
 func TestProfileCarriesAllowCheckRename(t *testing.T) {
 	global := config.Default()
-	global.Photo.Import.Profiles = map[string]config.PhotoImportProfile{"nas": {Source: "/card", Dest: []string{"/nas"}, AllowCheckRename: true}}
+	photosettings.Part.Update(&global, func(part *photosettings.Photo) {
+		part.Import.Profiles = map[string]photosettings.PhotoImportProfile{"nas": {Source: "/card", Dest: []string{"/nas"}, AllowCheckRename: true}}
+	})
 	_, merged, err := withImportProfile(nil, photoFlags("import", map[string]any{"profile": "nas"}), global)
 	if err != nil || !merged.Bool("allow-check-rename") {
 		t.Fatalf("allow-check-rename missing: %v", err)
@@ -152,7 +159,9 @@ func TestProfileExtensionsMissingFromTheCardAreSkipped(t *testing.T) {
 		t.Fatal(err)
 	}
 	global := config.Default()
-	global.Photo.Import.Profiles = map[string]config.PhotoImportProfile{"raw": {Source: source, Dest: []string{library}, Ext: []string{"JPG", "CR2"}}}
+	photosettings.Part.Update(&global, func(part *photosettings.Photo) {
+		part.Import.Profiles = map[string]photosettings.PhotoImportProfile{"raw": {Source: source, Dest: []string{library}, Ext: []string{"JPG", "CR2"}}}
+	})
 	flags := map[string]any{"profile": "raw"}
 	var out bytes.Buffer
 	if err := importDirectoriesContext(context.Background(), &out, nil, photoFlags("import", flags), global); err != nil {

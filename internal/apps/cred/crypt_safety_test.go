@@ -202,7 +202,7 @@ func TestDefaultOutputPreservesSymlinkParentSemantics(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw := root + "/link/../notes.txt"
-	got, err := cryptPaths("encrypt", raw, "")
+	got, err := seal.OutputPath("encrypt", raw, "")
 	if err != nil {
 		t.Fatal(err)
 	}

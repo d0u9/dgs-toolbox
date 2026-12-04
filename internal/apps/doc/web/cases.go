@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"dgs-toolbox/internal/webui"
 	"errors"
 	"net/http"
 	"path/filepath"
@@ -36,7 +37,7 @@ func (s server) caseList(w http.ResponseWriter, _ *http.Request) {
 		}
 		out.Cases = append(out.Cases, caseJSON{Case: c, Missing: missing})
 	}
-	writeJSON(w, http.StatusOK, out)
+	webui.WriteJSON(w, http.StatusOK, out)
 }
 
 // caseChange is one change to a Case, named by Op.
@@ -63,7 +64,7 @@ func (s server) caseChange(w http.ResponseWriter, r *http.Request) {
 	s.writing.Lock()
 	defer s.writing.Unlock()
 	if err := s.documents.Require(); err != nil {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return
 	}
 	now := s.now()
@@ -81,12 +82,12 @@ func (s server) caseChange(w http.ResponseWriter, r *http.Request) {
 	}
 	c, err := cases.Find(s.documents, previous)
 	if err != nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
 		return
 	}
 	items, err := s.items.Items()
 	if err != nil {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return
 	}
 	known := func(id string) error {
@@ -134,7 +135,7 @@ func (s server) caseChange(w http.ResponseWriter, r *http.Request) {
 
 func (s server) answerCase(w http.ResponseWriter, c cases.Case, err error) {
 	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
 	items, _ := s.items.Items()
@@ -142,7 +143,7 @@ func (s server) answerCase(w http.ResponseWriter, c cases.Case, err error) {
 	if missing == nil {
 		missing = []string{}
 	}
-	writeJSON(w, http.StatusOK, caseJSON{Case: c, Missing: missing})
+	webui.WriteJSON(w, http.StatusOK, caseJSON{Case: c, Missing: missing})
 }
 
 type caseExportRequest struct {
@@ -197,10 +198,10 @@ func (s server) caseExportPlan(w http.ResponseWriter, r *http.Request) {
 	}
 	out, _, status, err := s.casePlan(r.Context(), request)
 	if err != nil {
-		writeJSON(w, status, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, status, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, out)
+	webui.WriteJSON(w, http.StatusOK, out)
 }
 
 // caseExportRun plans again and writes only when nothing stops it.
@@ -213,11 +214,11 @@ func (s server) caseExportRun(w http.ResponseWriter, r *http.Request) {
 	defer s.writing.Unlock()
 	out, items, status, err := s.casePlan(r.Context(), request)
 	if err != nil {
-		writeJSON(w, status, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, status, map[string]string{"error": err.Error()})
 		return
 	}
 	if !out.Ready {
-		writeJSON(w, http.StatusConflict, map[string]any{"error": "the export has problems: nothing was written", "plan": out})
+		webui.WriteJSON(w, http.StatusConflict, map[string]any{"error": "the export has problems: nothing was written", "plan": out})
 		return
 	}
 	j := out.Jobs[0]
@@ -225,8 +226,8 @@ func (s server) caseExportRun(w http.ResponseWriter, r *http.Request) {
 	result.Name = ""
 	results := []exportResultJSON{result}
 	if err != nil {
-		writeJSON(w, http.StatusConflict, map[string]any{"error": j.Path + ": " + err.Error(), "results": results})
+		webui.WriteJSON(w, http.StatusConflict, map[string]any{"error": j.Path + ": " + err.Error(), "results": results})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"results": results})
+	webui.WriteJSON(w, http.StatusOK, map[string]any{"results": results})
 }

@@ -2,6 +2,7 @@ package capture
 
 import (
 	dgsapp "dgs-toolbox/internal/app"
+	capturesettings "dgs-toolbox/internal/apps/capture/settings"
 	"dgs-toolbox/internal/config"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -11,6 +12,7 @@ import (
 // it is modeled as an internal leaf so `dgs capture` needs no subcommand.
 func New() dgsapp.App {
 	return dgsapp.App{
+		ConfigPart:  capturesettings.Part.Registration(),
 		ID:          "capture",
 		Name:        "Capture",
 		Description: "Organize captured data",
@@ -37,8 +39,8 @@ func New() dgsapp.App {
 				return newSession()
 			},
 			NewWithConfig: func(global config.Config) tea.Model {
-				root, indexFile := global.CaptureScanSettings()
-				archiveRoot, rejectRoot := global.CaptureArchiveFolders()
+				root, indexFile := capturesettings.Of(global).CaptureScanSettings()
+				archiveRoot, rejectRoot := capturesettings.Of(global).CaptureArchiveFolders()
 				return newSessionWithSettings(root, indexFile, archiveRoot, rejectRoot, loadRecipes(global).Set, obsidianSettings(global))
 			},
 		}},

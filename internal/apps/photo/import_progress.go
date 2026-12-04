@@ -1,6 +1,7 @@
 package photo
 
 import (
+	"dgs-toolbox/internal/text"
 	"fmt"
 	"io"
 	"os"
@@ -189,7 +190,7 @@ func (p *importProgress) row(worker, target int, event importer.Event, nameWidth
 		}
 		if !finalPhase(event.Phase) && event.Total > 0 {
 			fraction := min(1.0, max(0.0, float64(event.Bytes)/float64(event.Total)))
-			detail = fmt.Sprintf("%s / %s", formatBytes(event.Bytes), formatBytes(event.Total))
+			detail = fmt.Sprintf("%s / %s", text.Bytes(event.Bytes), text.Bytes(event.Total))
 			if width >= 80 {
 				detail = progressBar(fraction, min(32, max(12, width-84))) + "  " + detail
 			}

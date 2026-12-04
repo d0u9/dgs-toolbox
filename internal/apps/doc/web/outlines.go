@@ -1,6 +1,7 @@
 package web
 
 import (
+	"dgs-toolbox/internal/webui"
 	"net/http"
 	"sort"
 	"time"
@@ -84,7 +85,7 @@ func (s server) outlineList(w http.ResponseWriter, _ *http.Request) {
 		}
 		out.Outlines = append(out.Outlines, j)
 	}
-	writeJSON(w, http.StatusOK, out)
+	webui.WriteJSON(w, http.StatusOK, out)
 }
 
 // outlineGroup plans an Outline, saved or not, and nests the PDFs its rules
@@ -101,10 +102,10 @@ func (s server) outlineGroup(w http.ResponseWriter, r *http.Request) {
 	}
 	g, err := outline.GroupAt(o, in.snapshots, in.items, in.names, s.now())
 	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, g)
+	webui.WriteJSON(w, http.StatusOK, g)
 }
 
 // outlineExplain is how an Outline, saved or not, places one Item's PDFs,
@@ -123,7 +124,7 @@ func (s server) outlineExplain(w http.ResponseWriter, r *http.Request) {
 	}
 	xs, err := outline.ExplainAt(request.Outline, in.snapshots, in.items, in.names, request.Item, s.now())
 	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
 	type explained struct {
@@ -134,7 +135,7 @@ func (s server) outlineExplain(w http.ResponseWriter, r *http.Request) {
 	for i, x := range xs {
 		out[i] = explained{x, x.Text()}
 	}
-	writeJSON(w, http.StatusOK, out)
+	webui.WriteJSON(w, http.StatusOK, out)
 }
 
 // planned is what an Outline is planned over.
@@ -149,12 +150,12 @@ type planned struct {
 func (s server) planning(w http.ResponseWriter, o *outline.Outline) (planned, bool) {
 	if s.documents.OutlineVersion() == 2 {
 		if o.Mount == nil {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "doc 2 Outline needs mount"})
+			webui.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "doc 2 Outline needs mount"})
 			return planned{}, false
 		}
 		rules, err := outline.LoadRules(s.documents)
 		if err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			webui.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 			return planned{}, false
 		}
 		// The Rules page previews an unsaved rule; supplied definitions win.
@@ -167,7 +168,7 @@ func (s server) planning(w http.ResponseWriter, o *outline.Outline) (planned, bo
 			if m.Rule != "" && !seen[m.Rule] {
 				r, ok := rules[m.Rule]
 				if !ok {
-					writeJSON(w, http.StatusBadRequest, map[string]string{"error": "no such rule"})
+					webui.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "no such rule"})
 					return planned{}, false
 				}
 				o.Rules = append(o.Rules, r)
@@ -185,22 +186,22 @@ func (s server) planning(w http.ResponseWriter, o *outline.Outline) (planned, bo
 		o.Rules[i] = o.Rules[i].Upgrade()
 	}
 	if err := o.Validate(); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return planned{}, false
 	}
 	items, err := s.items.Items()
 	if err != nil {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return planned{}, false
 	}
 	templates, err := s.documents.LoadTemplates()
 	if err != nil {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return planned{}, false
 	}
 	snapshots, err := snapshot.Load(s.documents)
 	if err != nil {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return planned{}, false
 	}
 	return planned{items: items, snapshots: snapshots, names: view.TypesOf(templates)}, true
@@ -220,12 +221,12 @@ func (s server) outlineSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.documents.Require(); err != nil {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return
 	}
 	s.writing.Lock()
 	defer s.writing.Unlock()
-	fail := func(err error) { writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()}) }
+	fail := func(err error) { webui.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()}) }
 	if err := outline.Fresh(s.documents, request.Fresh); err != nil {
 		fail(err)
 		return
@@ -237,10 +238,10 @@ func (s server) outlineSave(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err := outline.Save(s.documents, request.Previous, request.Outline, time.Now()); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, request.Outline)
+	webui.WriteJSON(w, http.StatusOK, request.Outline)
 }
 
 func (s server) outlineDelete(w http.ResponseWriter, r *http.Request) {
@@ -251,17 +252,17 @@ func (s server) outlineDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.documents.Require(); err != nil {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return
 	}
 	s.writing.Lock()
 	defer s.writing.Unlock()
 	trash, err := outline.Trash(s.documents, request.Name, time.Now())
 	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"trash": trash})
+	webui.WriteJSON(w, http.StatusOK, map[string]string{"trash": trash})
 }
 
 // ruleLayout parses a layout typed on the Rules page, an old one brought up
@@ -275,10 +276,10 @@ func (s server) ruleLayout(w http.ResponseWriter, r *http.Request) {
 	}
 	layout, err := view.Parse(request.Layout)
 	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"layout": layout})
+	webui.WriteJSON(w, http.StatusOK, map[string]any{"layout": layout})
 }
 
 // ruleIf reads a rule's condition, answering its shape, or why it cannot
@@ -292,10 +293,10 @@ func (s server) ruleIf(w http.ResponseWriter, r *http.Request) {
 	}
 	e, err := expr.Parse(request.If)
 	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "tree": expr.Tree(e)})
+	webui.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "tree": expr.Tree(e)})
 }
 
 // ruleDelete trashes a rule no Outline uses.
@@ -307,17 +308,17 @@ func (s server) ruleDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.documents.Require(); err != nil {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return
 	}
 	s.writing.Lock()
 	defer s.writing.Unlock()
 	trash, err := outline.TrashRule(s.documents, request.Name, time.Now())
 	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"trash": trash})
+	webui.WriteJSON(w, http.StatusOK, map[string]string{"trash": trash})
 }
 
 // ruleSave writes one rule, renaming it first in every Outline using it
@@ -331,14 +332,14 @@ func (s server) ruleSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.documents.Require(); err != nil {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return
 	}
 	s.writing.Lock()
 	defer s.writing.Unlock()
 	if err := outline.SaveRule(s.documents, request.Previous, request.Rule, time.Now()); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, request.Rule)
+	webui.WriteJSON(w, http.StatusOK, request.Rule)
 }

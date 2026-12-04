@@ -1,6 +1,7 @@
 package capture
 
 import (
+	capturesettings "dgs-toolbox/internal/apps/capture/settings"
 	"io"
 	"os"
 	"path/filepath"
@@ -114,7 +115,7 @@ func TestExampleRecipesAndTemplatesLoad(t *testing.T) {
 		if !entry.IsDir() {
 			continue
 		}
-		global, err := config.LoadDir(filepath.Join(root, entry.Name()))
+		global, err := config.Registry{capturesettings.Part.Registration()}.LoadDir(filepath.Join(root, entry.Name()))
 		if err == nil {
 			err = global.PartErr("capture")
 		}
@@ -122,17 +123,17 @@ func TestExampleRecipesAndTemplatesLoad(t *testing.T) {
 			t.Errorf("examples/%s: %v", entry.Name(), err)
 			continue
 		}
-		loaded := organizer.Load(global.CaptureRecipesDir())
+		loaded := organizer.Load(capturesettings.Of(global).CaptureRecipesDir())
 		if len(loaded.Failures) > 0 {
 			t.Errorf("examples/%s: %v", entry.Name(), loaded.Failures)
 		}
-		if workflows := organizer.LoadWorkflows(global.CaptureWorkflowsDir()); len(workflows.Failures) > 0 {
+		if workflows := organizer.LoadWorkflows(capturesettings.Of(global).CaptureWorkflowsDir()); len(workflows.Failures) > 0 {
 			t.Errorf("examples/%s: %v", entry.Name(), workflows.Failures)
 		}
 		// An example's entry templates are where its vault would keep them,
 		// under vault/ beside the configuration.
 		settings := obsidianSettings(global)
-		settings.TemplateDir = filepath.Join(root, entry.Name(), "vault", global.CaptureObsidian().Templates)
+		settings.TemplateDir = filepath.Join(root, entry.Name(), "vault", capturesettings.Of(global).CaptureObsidian().Templates)
 		if _, err := os.Stat(settings.TemplateDir); err != nil {
 			continue
 		}
@@ -165,7 +166,7 @@ func TestObsidianSettingsReadTemplatesFromTheVault(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, "capture", config.PartFile), []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		global, err := config.LoadDir(dir)
+		global, err := config.Registry{capturesettings.Part.Registration()}.LoadDir(dir)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -174,7 +175,7 @@ func TestObsidianSettingsReadTemplatesFromTheVault(t *testing.T) {
 
 	vault := t.TempDir()
 	settings := obsidianSettings(write(`{"obsidian": {"vault": "` + vault + `"}}`))
-	if want := filepath.Join(vault, config.DefaultCaptureObsidianTemplates); settings.TemplateDir != want {
+	if want := filepath.Join(vault, capturesettings.DefaultCaptureObsidianTemplates); settings.TemplateDir != want {
 		t.Errorf("default TemplateDir = %q, want %q", settings.TemplateDir, want)
 	}
 	settings = obsidianSettings(write(`{"obsidian": {"vault": "` + vault + `", "templates": "Entries"}}`))

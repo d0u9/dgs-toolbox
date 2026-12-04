@@ -16,15 +16,15 @@ import (
 func TestAddSegmentToCurrentGPXAndSaveAsTrack(t *testing.T) {
 	for _, draft := range []bool{false, true} {
 		t.Run(map[bool]string{false: "saved", true: "draft"}[draft], func(t *testing.T) {
-			server := httptest.NewServer(Handler(Settings{}))
+			server := httptest.NewServer(testHandler(t, Settings{}))
 			defer server.Close()
 			tracks := []gpxfile.Track{{Name: "Original", Segments: []gpxfile.Segment{{Points: []gpxfile.Point{{LatLon: geo.LatLon{}}, {LatLon: geo.LatLon{Lat: 0.0001}}, {LatLon: geo.LatLon{Lat: 0.0002}}}}}}}
 			var path string
 			var before []byte
 			if draft {
-				path = drafts.create("Current")
-				defer drafts.remove(path)
-				if err := addTracks(path, "synthetic.gpx", tracks); err != nil {
+				path = testSession(t).drafts.create("Current")
+				defer testSession(t).drafts.remove(path)
+				if err := testSession(t).addTracks(path, "synthetic.gpx", tracks); err != nil {
 					t.Fatal(err)
 				}
 			} else {
@@ -38,7 +38,7 @@ func TestAddSegmentToCurrentGPXAndSaveAsTrack(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			defer pending.drop(path)
+			defer testSession(t).pending.drop(path)
 			if code, result := send(t, server, http.MethodPut, "/api/segments", map[string]any{"path": path, "cuts": []int{1}}); code != http.StatusOK {
 				t.Fatalf("cut = %d %v", code, result)
 			}
@@ -86,7 +86,7 @@ func TestAddSegmentToCurrentGPXAndSaveAsTrack(t *testing.T) {
 }
 
 func TestRecordingCannotAddASegmentToItself(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	path := filepath.Join(t.TempDir(), "recorded.gpx")
 	data := []byte(`<gpx version="1.1" creator="recorder"><trk><trkseg><trkpt lat="0" lon="0"/><trkpt lat="0.0001" lon="0"/></trkseg></trk></gpx>`)
@@ -97,7 +97,7 @@ func TestRecordingCannotAddASegmentToItself(t *testing.T) {
 		t.Fatalf("self-add recording = %d %v", code, result)
 	}
 	after, err := os.ReadFile(path)
-	if err != nil || !bytes.Equal(after, data) || pending.has(path) {
+	if err != nil || !bytes.Equal(after, data) || testSession(t).pending.has(path) {
 		t.Fatal("recording or its edits changed")
 	}
 }
@@ -112,9 +112,9 @@ func TestSegmentsRespectTrackBoundaries(t *testing.T) {
 	if err := gpxfile.Create(path, "Trip", tracks); err != nil {
 		t.Fatal(err)
 	}
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
-	defer pending.drop(path)
+	defer testSession(t).pending.drop(path)
 	var shown trackJSON
 	get(t, server, "/api/track?path="+url.QueryEscape(path), &shown)
 	if len(shown.Pieces) != 2 || shown.Pieces[0].First != 0 || shown.Pieces[0].Last != 2 || shown.Pieces[1].First != 3 || shown.Pieces[1].Last != 5 || len(shown.Cuts) != 0 {
@@ -155,9 +155,9 @@ func TestCleanedSegmentsKeepTrackBoundariesAndSourceIndices(t *testing.T) {
 			if err := gpxfile.Create(path, "Trip", tracks); err != nil {
 				t.Fatal(err)
 			}
-			server := httptest.NewServer(Handler(Settings{}))
+			server := httptest.NewServer(testHandler(t, Settings{}))
 			defer server.Close()
-			defer pending.drop(path)
+			defer testSession(t).pending.drop(path)
 			body := map[string]any{"path": path, "clean": map[string]any{"edits": []map[string]any{{"kind": "lasso", "points": tc.removed, "join": true}}}}
 			if code, result := send(t, server, http.MethodPut, "/api/clean", body); code != http.StatusOK {
 				t.Fatalf("clean: %d %v", code, result)

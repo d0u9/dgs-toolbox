@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"dgs-toolbox/internal/webui"
 	"errors"
 	"net/http"
 	"os"
@@ -84,10 +85,10 @@ func (s server) exportPlan(w http.ResponseWriter, r *http.Request) {
 	}
 	out, _, status, err := s.plan(r.Context(), request)
 	if err != nil {
-		writeJSON(w, status, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, status, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, out)
+	webui.WriteJSON(w, http.StatusOK, out)
 }
 
 type exportResultJSON struct {
@@ -120,7 +121,7 @@ func (p *exportProgress) set(running bool, phase string, done, total int) {
 func (s server) exportProgressRead(w http.ResponseWriter, r *http.Request) {
 	s.exporting.mu.Lock()
 	defer s.exporting.mu.Unlock()
-	writeJSON(w, http.StatusOK, s.exporting)
+	webui.WriteJSON(w, http.StatusOK, s.exporting)
 }
 
 // exportRun plans again and writes only when the whole run is ready: one
@@ -134,11 +135,11 @@ func (s server) exportRun(w http.ResponseWriter, r *http.Request) {
 	defer s.writing.Unlock()
 	out, items, status, err := s.plan(r.Context(), request)
 	if err != nil {
-		writeJSON(w, status, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, status, map[string]string{"error": err.Error()})
 		return
 	}
 	if !out.Ready {
-		writeJSON(w, http.StatusConflict, map[string]any{"error": "the export has conflicts or missing keys: nothing was written", "plan": out})
+		webui.WriteJSON(w, http.StatusConflict, map[string]any{"error": "the export has conflicts or missing keys: nothing was written", "plan": out})
 		return
 	}
 	// The export finishes even if the page goes away: stopping midway only
@@ -157,11 +158,11 @@ func (s server) exportRun(w http.ResponseWriter, r *http.Request) {
 		before += j.Plan.Changes()
 		results = append(results, result)
 		if err != nil {
-			writeJSON(w, http.StatusConflict, map[string]any{"error": j.Path + ": " + err.Error(), "results": results})
+			webui.WriteJSON(w, http.StatusConflict, map[string]any{"error": j.Path + ": " + err.Error(), "results": results})
 			return
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"results": results})
+	webui.WriteJSON(w, http.StatusOK, map[string]any{"results": results})
 }
 
 // applyExport runs one job and records in each Item's history the PDFs it

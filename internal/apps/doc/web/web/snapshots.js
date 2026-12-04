@@ -1,3 +1,4 @@
+import { getJSON } from "/ui/api.js";
 // Snapshots: a fixed subtree of PDFs, each at its path with the revision it
 // had. One is taken from a rule — what the rule places now — or begun
 // empty, and edited by hand after in its tree: folders made, PDFs added to
@@ -619,7 +620,7 @@ async function showPdf() {
       el("a", { href: api("/browse/?read") + "#" + item.id, target: "_blank", textContent: "Open", title: "Open it in the Browse reader" })));
   const mine = ++pdfAsked;
   try {
-    const info = await (await fetch(api("/api/pages?" + new URLSearchParams({ item: item.id, digest })))).json();
+    const info = await getJSON(api("/api/pages?" + new URLSearchParams({ item: item.id, digest })));
     if (mine === pdfAsked && focused === item.id && (info.count || 1) !== page.count) { page.count = Math.max(1, info.count || 1); showPdf(); }
   } catch { /* one page is shown */ }
 }
@@ -766,7 +767,7 @@ function changed() {
 async function reload() {
   state = await loadState();
   frame(state);
-  const [snaps, outlines] = await Promise.all([(await fetch(api("/api/defs/snapshots"))).json(), (await fetch(api("/api/defs/outlines"))).json()]);
+  const [snaps, outlines] = await Promise.all([getJSON(api("/api/defs/snapshots")), getJSON(api("/api/defs/outlines"))]);
   snapshots = snaps.snapshots || [];
   rules = outlines.rules || [];
   const error = snaps.error || outlines.error;

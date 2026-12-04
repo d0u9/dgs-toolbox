@@ -2,6 +2,7 @@ package conf
 
 import (
 	"bytes"
+	"dgs-toolbox/internal/apps/conf/migrationplan"
 	"dgs-toolbox/internal/atomicfile"
 	"fmt"
 	"io"
@@ -13,6 +14,7 @@ import (
 	"github.com/d0u9/rhumb/engine"
 	"github.com/d0u9/rhumb/migrate"
 
+	"dgs-toolbox/internal/text"
 	"dgs-toolbox/internal/tui"
 	"dgs-toolbox/internal/tui/clipboard"
 	"dgs-toolbox/internal/tui/fieldset"
@@ -20,7 +22,6 @@ import (
 	"dgs-toolbox/internal/tui/form"
 	"dgs-toolbox/internal/tui/overlay"
 	"dgs-toolbox/internal/tui/scrolllist"
-	"dgs-toolbox/internal/tui/text"
 
 	"github.com/d0u9/rhumb/inventory"
 	"github.com/d0u9/rhumb/secretstore"
@@ -96,7 +97,7 @@ func (m *migrationTable) refreshScenarios() {
 }
 
 func (m *migrationTable) refreshPlans() {
-	names, err := listMigrationPlans(m.planDir)
+	names, err := migrationplan.List(m.planDir)
 	if err != nil {
 		m.notice = err.Error()
 	}
@@ -121,7 +122,7 @@ func (m *migrationTable) captures(key string) bool {
 }
 
 func (m *migrationTable) openPlan(name string) {
-	path, err := migrationPlanPath(m.planDir, name)
+	path, err := migrationplan.Path(m.planDir, name)
 	if err != nil {
 		m.notice = err.Error()
 		return
@@ -130,7 +131,7 @@ func (m *migrationTable) openPlan(name string) {
 }
 
 func (m *migrationTable) openPlanPath(path string) {
-	p, digest, err := readMigrationPlan(path)
+	p, digest, err := migrationplan.Read(path)
 	if err != nil {
 		m.notice = err.Error()
 		return
@@ -146,7 +147,7 @@ func (m *migrationTable) openPlanPath(path string) {
 }
 
 func (m *migrationTable) savePlan(name string) {
-	path, err := migrationPlanPath(m.outputDir, name)
+	path, err := migrationplan.Path(m.outputDir, name)
 	if err != nil {
 		m.notice = err.Error()
 		return
@@ -158,7 +159,7 @@ func (m *migrationTable) savePlan(name string) {
 	if path == m.planPath {
 		known = m.planDigest
 	}
-	digest, err := writeMigrationPlan(path, migrationPlanFromTable(m), known)
+	digest, err := migrationplan.Write(path, migrationPlanFromTable(m), known)
 	if err != nil {
 		m.notice = err.Error()
 		return
@@ -170,13 +171,7 @@ func (m *migrationTable) savePlan(name string) {
 // usableNodes are the nodes a migration can start from: loaded without error
 // and, when bound to a host, bound to one that exists.
 func usableNodes(l engine.Loaded) []inventory.Node {
-	var out []inventory.Node
-	for _, node := range l.Inv.Nodes {
-		if _, ok := l.Inv.Hosts[node.Host]; node.Broken == "" && (node.Host == "" || ok) {
-			out = append(out, node)
-		}
-	}
-	return out
+	return l.Inv.UsableNodes()
 }
 
 func (m *migrationTable) selectNode(id string) {
@@ -201,14 +196,16 @@ func (m *migrationTable) selectNode(id string) {
 	m.rows = []migrationRow{{kind: "node", label: "NODE ID", source: node.Path + ": id", before: id, after: id}}
 	var networks []string
 	if node.Host != "" {
-		networks = hostNetworks(m.l.Inv.Hosts[node.Host])
+		host, _ := m.l.Inv.Host(node.Host)
+		networks = hostNetworks(host)
 	}
 	for _, name := range networks {
 		source := inventory.HostSource(node.Host) + ": network scope " + name
 		m.rows = append(m.rows, migrationRow{kind: "network", label: "NETWORK " + name, source: source, before: name, after: name, network: name})
 	}
 	if node.Host != "" {
-		m.rows = append(m.rows, hostMigrationRows(node.Host, m.l.Inv.Hosts[node.Host])...)
+		host, _ := m.l.Inv.Host(node.Host)
+		m.rows = append(m.rows, hostMigrationRows(node.Host, host)...)
 	}
 	instances := map[string]bool{}
 	var publishedRows []migrationRow
@@ -228,16 +225,7 @@ func (m *migrationTable) selectNode(id string) {
 		}
 	}
 	m.rows = append(m.rows, publishedRows...)
-	routes := make([]string, 0, len(m.l.Inv.Routes))
-	for name := range m.l.Inv.Routes {
-		for _, hop := range m.l.Resolved.Hops(name) {
-			if hop.Instance != "" && instances[hop.Instance] {
-				routes = append(routes, name)
-				break
-			}
-		}
-	}
-	sort.Strings(routes)
+	routes := m.l.Resolved.RoutesUsingAny(instances)
 	for _, name := range routes {
 		m.rows = append(m.rows, migrationRow{kind: "route", label: "ROUTE " + name, source: "routes.yaml: routes." + name, before: name, after: name})
 	}

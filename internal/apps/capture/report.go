@@ -1,6 +1,7 @@
 package capture
 
 import (
+	capturesettings "dgs-toolbox/internal/apps/capture/settings"
 	"dgs-toolbox/internal/atomicfile"
 	"errors"
 	"fmt"
@@ -82,9 +83,9 @@ func writeRecipeReport(out io.Writer, global config.Config) error {
 // be undone.
 func writeStarters(out io.Writer, global config.Config) error {
 	directories := map[organizer.StarterKind]string{
-		organizer.StarterRecipes:   homepath.User(global.CaptureRecipesDir()),
-		organizer.StarterWorkflows: homepath.User(global.CaptureWorkflowsDir()),
-		organizer.StarterMappings:  homepath.User(global.CaptureMappingsDir()),
+		organizer.StarterRecipes:   homepath.User(capturesettings.Of(global).CaptureRecipesDir()),
+		organizer.StarterWorkflows: homepath.User(capturesettings.Of(global).CaptureWorkflowsDir()),
+		organizer.StarterMappings:  homepath.User(capturesettings.Of(global).CaptureMappingsDir()),
 	}
 	written, kept := 0, 0
 	for _, kind := range organizer.StarterKinds {
@@ -131,7 +132,7 @@ func writeActionReport(out io.Writer, _ config.Config) error {
 		fmt.Fprintf(out, "\n  %s\n", def.Label)
 		fmt.Fprintf(out, "    id         %s\n", def.ID)
 		fmt.Fprintf(out, "    requires   %s\n", requirementList(def.Required))
-		if def.Run == nil {
+		if def.Unavailable {
 			fmt.Fprintf(out, "    state      declared, not implemented — a recipe naming it refuses to run\n")
 		}
 		for index, effect := range def.Effects {
@@ -278,14 +279,14 @@ func requirementList(requirements []organizer.FieldRequirement) string {
 // folder and filename format are not configured: they are read from the vault,
 // which already says what they are.
 func obsidianSettings(global config.Config) organizer.Settings {
-	obsidian := global.CaptureObsidian()
+	obsidian := capturesettings.Of(global).CaptureObsidian()
 	settings := organizer.DefaultSettings()
 	settings.ObsidianVault = homepath.User(obsidian.Vault)
 	if settings.ObsidianVault != "" && obsidian.Templates != "" {
 		settings.TemplateDir = filepath.Join(settings.ObsidianVault, obsidian.Templates)
 	}
 	settings.DailyNote = obsidian.Daily.Note
-	settings.Mappings = organizer.LoadMappings(homepath.User(global.CaptureMappingsDir())).Tables
+	settings.Mappings = organizer.LoadMappings(homepath.User(capturesettings.Of(global).CaptureMappingsDir())).Tables
 	settings.Sources = loadWorkflows(global).Sources
 	if obsidian.Daily.Section != "" {
 		settings.DailySection = obsidian.Daily.Section
@@ -294,10 +295,10 @@ func obsidianSettings(global config.Config) organizer.Settings {
 	settings.ImageFolder = obsidian.Daily.Images.Folder
 	settings.ImageMaxSide = obsidian.Daily.Images.MaxSide
 	settings.ImageQuality = obsidian.Daily.Images.Quality
-	reminders := global.CaptureReminders()
+	reminders := capturesettings.Of(global).CaptureReminders()
 	settings.ReminderList = reminders.List
 	settings.ReminderRadius = reminders.Radius
-	settings.GPXDirectory = homepath.User(global.Capture.GPX.Root)
+	settings.GPXDirectory = homepath.User(capturesettings.Part.Get(global).GPX.Root)
 	return settings
 }
 
@@ -305,12 +306,12 @@ func obsidianSettings(global config.Config) organizer.Settings {
 // rather than returned, the way a Recipe's are: a file that cannot be read
 // costs its own workflow the fields it described, not the session.
 func loadWorkflows(global config.Config) organizer.LoadedWorkflows {
-	return organizer.LoadWorkflows(homepath.User(global.CaptureWorkflowsDir()))
+	return organizer.LoadWorkflows(homepath.User(capturesettings.Of(global).CaptureWorkflowsDir()))
 }
 
 // loadRecipes reads the configured Recipe directory. Failures are carried
 // rather than returned as an error: a bad Recipe file must not stop the session
 // from opening, only that Recipe from being offered.
 func loadRecipes(global config.Config) organizer.Loaded {
-	return organizer.Load(homepath.User(global.CaptureRecipesDir()))
+	return organizer.Load(homepath.User(capturesettings.Of(global).CaptureRecipesDir()))
 }

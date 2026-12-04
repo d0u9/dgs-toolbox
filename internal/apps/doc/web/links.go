@@ -1,6 +1,7 @@
 package web
 
 import (
+	"dgs-toolbox/internal/webui"
 	"fmt"
 	"net/http"
 
@@ -23,12 +24,12 @@ func (s server) links(w http.ResponseWriter, r *http.Request) {
 	}
 	templates, err := s.documents.LoadTemplates()
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
 	items, err := s.items.Items()
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
 	var field *tree.Field
@@ -43,7 +44,7 @@ func (s server) links(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if field == nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": fmt.Sprintf("no field %s in the Template %s", request.Key, request.Type)})
+		webui.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": fmt.Sprintf("no field %s in the Template %s", request.Key, request.Type)})
 		return
 	}
 	ids := func(list []tree.Item) []string {
@@ -54,7 +55,7 @@ func (s server) links(w http.ResponseWriter, r *http.Request) {
 		return out
 	}
 	offered := anchor.Offered(*field, request.Self, request.Fields, items, tree.AnchorTypes(templates))
-	writeJSON(w, http.StatusOK, map[string][]string{
+	webui.WriteJSON(w, http.StatusOK, map[string][]string{
 		"offered":   ids(offered),
 		"suggested": ids(anchor.Within(*field, request.Fields, offered)),
 	})

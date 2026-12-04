@@ -1,6 +1,7 @@
 package photo
 
 import (
+	photosettings "dgs-toolbox/internal/apps/photo/settings"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -19,13 +20,13 @@ import (
 
 func TestPhotoAppInjectsConfiguredImportStateFilename(t *testing.T) {
 	app := New()
-	model := app.Commands[0].NewWithConfig(config.Config{
-		Photo: config.Photo{Import: config.PhotoImport{
-			StateFile:   ".custom-photo-state",
-			Source:      "~/Pictures/camera",
-			Destination: "/Volumes/Photos/import",
-		}},
-	}).(importModel)
+	var global config.Config
+	photosettings.Part.Set(&global, photosettings.Photo{Import: photosettings.PhotoImport{
+		StateFile:   ".custom-photo-state",
+		Source:      "~/Pictures/camera",
+		Destination: "/Volumes/Photos/import",
+	}})
+	model := app.Commands[0].NewWithConfig(global).(importModel)
 	if model.stateFilename != ".custom-photo-state" {
 		t.Fatalf("state filename = %q", model.stateFilename)
 	}
@@ -375,7 +376,7 @@ func TestCompletedProcessingOpensLandscapeResultPreview(t *testing.T) {
 		t.Fatalf("result stage=%v delete-state=%v", model.stage, model.controls.Checked(deleteStateID))
 	}
 	view := model.View()
-	for _, want := range []string{"Import result", "Verified files", "Verification summary", "State file", "SHA-256 MATCH", "Delete _dgs-state", "TRANSFER COMPLETE", "Source", "Destination", "Published 6.0 KB", "Again", "Quit"} {
+	for _, want := range []string{"Import result", "Verified files", "Verification summary", "State file", "SHA-256 MATCH", "Delete _dgs-state", "TRANSFER COMPLETE", "Source", "Destination", "Published 6.0 KiB", "Again", "Quit"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("result view missing %q:\n%s", want, view)
 		}

@@ -50,11 +50,12 @@ test('Save refreshes published files and shows cleanup warnings without treating
 
 function loadShared(name,context){
   if(name === "dialog" && !context.window)context.window={addEventListener(){}};
-  const original=sharedSource(name),names=[...original.matchAll(/export (?:function|class|const) (\w+)/g)].map(match=>match[1]);
+  const original=sharedSource(name),names=[...original.matchAll(/export (?:async )?(?:function|class|const) (\w+)/g)].map(match=>match[1]);
   const values=vm.runInContext(`(()=>{${original.replace(/^export /gm,'')} return {${names.join(',')}};})()`,context);
   Object.assign(context,values);return values;
 }
 function loadModule(name,context){
+  if(name==='api' && !context.getJSON)loadShared('api',context);
   if(name!=='trace' && source(name).includes('from "./trace.js"') && !context.addTrace)loadModule('trace',context);
   // Replace module linkage at the boundary, retaining every production method.
   vm.runInContext(source(name).replace(/^import .*;\s*$/gm,'').replace(/^export /gm,''),context,{filename:`${name}.js`});

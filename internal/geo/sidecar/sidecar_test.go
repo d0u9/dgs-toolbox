@@ -1,6 +1,9 @@
 package sidecar
 
 import (
+	"bytes"
+	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -238,14 +241,85 @@ func TestTrackFiltersOffKeepTheSidecar(t *testing.T) {
 	}
 }
 
-// A field this build does not know is refused: Save would drop it.
-func TestLoadRefusesUnknownFields(t *testing.T) {
-	dir := t.TempDir()
-	source := filepath.Join(dir, "trip.gpx")
-	if err := os.WriteFile(PathFor(source), []byte(`{"version":1,"later":true}`), 0o644); err != nil {
+func TestSidecarPreservesUnknownFieldsWhenEditing(t *testing.T) {
+	source := filepath.Join(t.TempDir(), "trip.gpx")
+	contents := []byte(`{"version":1,"future":{"value":12345678901234567890},"clean":{"spikes":{"enabled":true,"future_filter":null}},"segments":{"names":[{"start":1,"name":"Old","future_name":["keep"]}]}}`)
+	if err := os.WriteFile(PathFor(source), contents, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	file, found, err := Load(source)
+	if err != nil || !found {
+		t.Fatalf("load = %t, %v", found, err)
+	}
+	file = file.Clone()
+	file.Clean.Spikes.Enabled = false
+	file.Segments.Names[0].Name = "New"
+	if err := Save(source, file); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := os.ReadFile(PathFor(source))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var compact bytes.Buffer
+	if err := json.Compact(&compact, saved); err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{`"future":{"value":12345678901234567890}`, `"future_filter":null`, `"future_name":["keep"`, `"name":"New"`} {
+		if !bytes.Contains(compact.Bytes(), []byte(field)) {
+			t.Errorf("sidecar lost %s: %s", field, saved)
+		}
+	}
+	back, _, err := Load(source)
+	if err != nil || back.Clean.Spikes.Enabled || back.Segments.Names[0].Name != "New" {
+		t.Fatalf("known edits did not round trip: %v", err)
+	}
+}
+
+func TestSidecarRefusesAmbiguousEditsWithoutLosingUnknownFields(t *testing.T) {
+	source := filepath.Join(t.TempDir(), "trip.gpx")
+	contents := []byte(`{"version":1,"segments":{"names":[{"start":1,"name":"First","future_name":true},{"start":2,"name":"Second"}]}}`)
+	if err := os.WriteFile(PathFor(source), contents, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	file, _, err := Load(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file.Segments.Names = []segment.Name{{Start: 3, Name: "Other"}, {Start: 4, Name: "Different"}}
+	if err := Save(source, file); !errors.Is(err, errUnknownFields) {
+		t.Fatalf("save error = %v; want ambiguous edit error", err)
+	}
+	if got, err := os.ReadFile(PathFor(source)); err != nil || !bytes.Equal(got, contents) {
+		t.Fatalf("sidecar changed on refusal: %s, %v", got, err)
+	}
+}
+
+func TestLoadRejectsTrailingJSON(t *testing.T) {
+	source := filepath.Join(t.TempDir(), "trip.gpx")
+	if err := os.WriteFile(PathFor(source), []byte(`{"version":1} {"other":true}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := Load(source); err == nil {
-		t.Fatal("loaded a sidecar with an unknown field")
+		t.Fatal("loaded a sidecar with a second JSON value")
+	}
+}
+
+func TestSaveKeepsSidecarWithOnlyUnrecognizedFields(t *testing.T) {
+	source := filepath.Join(t.TempDir(), "trip.gpx")
+	if err := os.WriteFile(PathFor(source), []byte(`{"version":1,"future":true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	file, _, err := Load(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Save(source, file); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(PathFor(source))
+	var saved map[string]json.RawMessage
+	if err != nil || json.Unmarshal(data, &saved) != nil || string(saved["future"]) != "true" {
+		t.Fatalf("unrecognized field lost: %s, %v", data, err)
 	}
 }

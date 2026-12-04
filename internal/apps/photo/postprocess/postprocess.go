@@ -17,7 +17,7 @@ import (
 	"dgs-toolbox/internal/apps/photo/skipdirs"
 	"dgs-toolbox/internal/verifiedcopy"
 
-	"github.com/rwcarlsen/goexif/exif"
+	"dgs-toolbox/internal/imaging"
 )
 
 type Status string
@@ -168,13 +168,13 @@ func newLayoutPlan(ctx context.Context, root string, files []File, layout string
 	for _, file := range files {
 		movable[file] = true
 		if isJPEG(file.Source) || isRAW(file.Source) {
-			needed[pairKey(file.Source)] = true
+			needed[photofile.PairKey(file.Source)] = true
 		}
 	}
 	metadataFiles := append([]File(nil), files...)
 	for index, item := range existing {
 		reportProgress(report, "Checking existing copies", item.Path, index, len(existing))
-		group := pairKey(item.Source)
+		group := photofile.PairKey(item.Source)
 		if !needed[group] || (!isJPEG(item.Source) && !isRAW(item.Source)) {
 			continue
 		}
@@ -216,7 +216,7 @@ func newLayoutPlan(ctx context.Context, root string, files []File, layout string
 		if !isJPEG(file.Source) && !isRAW(file.Source) {
 			continue
 		}
-		group, name := pairKey(file.Source), strings.ToLower(stem(file.Path))
+		group, name := photofile.PairKey(file.Source), strings.ToLower(stem(file.Path))
 		if prior, ok := stems[group]; ok && prior != name && contextErrors[group] == "" {
 			contextErrors[group] = "files of this shot were published under different names (Keep both); pair them by hand"
 		}
@@ -227,8 +227,8 @@ func newLayoutPlan(ctx context.Context, root string, files []File, layout string
 	jpegErrors := make(map[string]error)
 	for index, file := range metadataFiles {
 		reportProgress(report, "Reading capture dates", file.Path, index, len(metadataFiles))
-		if isJPEG(file.Source) && contextErrors[pairKey(file.Source)] == "" {
-			key := pairKey(file.Source)
+		if isJPEG(file.Source) && contextErrors[photofile.PairKey(file.Source)] == "" {
+			key := photofile.PairKey(file.Source)
 			jpegByStem[key] = file.Path
 			jpegDates[key], jpegErrors[key] = captureDate(file.Path)
 		}
@@ -236,13 +236,13 @@ func newLayoutPlan(ctx context.Context, root string, files []File, layout string
 	for _, item := range plan.existing {
 		info, err := verifiedcopy.FileInfo(root, item.Path)
 		if err != nil || !verifiedcopy.SameVersion(info, contextVersions[item.Path]) {
-			contextErrors[pairKey(item.Source)] = "existing counterpart changed during metadata reading"
+			contextErrors[photofile.PairKey(item.Source)] = "existing counterpart changed during metadata reading"
 		}
 	}
 	for index, file := range files {
 		reportProgress(report, "Planning date folders", file.Path, index, len(files))
 		path := file.Path
-		outcome := Outcome{Original: path, Final: path, Status: Skipped, group: pairKey(file.Source)}
+		outcome := Outcome{Original: path, Final: path, Status: Skipped, group: photofile.PairKey(file.Source)}
 		if !isJPEG(file.Source) && !isRAW(file.Source) {
 			plan.Files[index] = outcome
 			continue
@@ -256,14 +256,14 @@ func newLayoutPlan(ctx context.Context, root string, files []File, layout string
 		var captured time.Time
 		if isJPEG(file.Source) {
 			source = "JPG EXIF"
-			captured = jpegDates[pairKey(file.Source)]
-		} else if jpeg, ok := jpegByStem[pairKey(file.Source)]; ok {
+			captured = jpegDates[photofile.PairKey(file.Source)]
+		} else if jpeg, ok := jpegByStem[photofile.PairKey(file.Source)]; ok {
 			datePath, source = jpeg, "sidecar JPG EXIF"
-			captured = jpegDates[pairKey(file.Source)]
+			captured = jpegDates[photofile.PairKey(file.Source)]
 		}
 		var err error
 		if isJPEG(file.Source) || datePath != path {
-			err = jpegErrors[pairKey(file.Source)]
+			err = jpegErrors[photofile.PairKey(file.Source)]
 		} else {
 			captured, err = captureDate(datePath)
 		}
@@ -414,7 +414,7 @@ func ApplyWithProgress(ctx context.Context, plan Plan, report func(Progress)) Re
 		reportProgress(report, "Rechecking existing copies", item.Path, index, len(plan.existing))
 		checked, err := verifiedcopy.Check(ctx, plan.Root, item.Path, nil, nil)
 		if err != nil || checked.Size != item.Size || checked.Digest != item.Digest {
-			failedGroups[pairKey(item.Source)] = "existing shot counterpart changed before organizing"
+			failedGroups[photofile.PairKey(item.Source)] = "existing shot counterpart changed before organizing"
 		}
 	}
 	if err := ctx.Err(); err != nil {
@@ -542,38 +542,11 @@ func captureDate(path string) (time.Time, error) {
 	return captureDateReader(file)
 }
 
-var errNoCaptureDate = errors.New("no readable capture date")
-
-// The EXIF decoder formats reader errors without wrapping them. Keep the
-// underlying non-EOF error so a disconnected mount is not treated as missing
-// metadata or an unsupported container.
-type captureReader struct {
-	io.Reader
-	err error
-}
-
-func (r *captureReader) Read(p []byte) (int, error) {
-	n, err := r.Reader.Read(p)
-	if err != nil && !errors.Is(err, io.EOF) {
-		r.err = err
-	}
-	return n, err
-}
+var errNoCaptureDate = imaging.ErrNoCaptureTime
 
 func captureDateReader(input io.Reader) (time.Time, error) {
-	reader := &captureReader{Reader: input}
-	metadata, err := exif.Decode(reader)
-	if reader.err != nil {
-		return time.Time{}, reader.err
-	}
-	if err != nil && metadata == nil {
-		return time.Time{}, fmt.Errorf("%w: %v", errNoCaptureDate, err)
-	}
-	date, err := metadata.DateTime()
-	if err != nil {
-		return time.Time{}, fmt.Errorf("%w: %v", errNoCaptureDate, err)
-	}
-	return date, nil
+	captured, err := imaging.ReadCaptureTime(input)
+	return captured.Time, err
 }
 
 func isJPEG(path string) bool {
@@ -584,11 +557,6 @@ func isJPEG(path string) bool {
 func isRAW(path string) bool {
 	_, ok := rawExtensions[photofile.ExtensionKey(filepath.Ext(path))]
 	return ok
-}
-
-func pairKey(path string) string {
-	extension := filepath.Ext(path)
-	return strings.ToLower(filepath.Join(filepath.Dir(path), filepath.Base(path)[:len(filepath.Base(path))-len(extension)]))
 }
 
 func samePath(left, right string) bool {

@@ -4,6 +4,7 @@ package web
 
 import (
 	"context"
+	docsettings "dgs-toolbox/internal/apps/doc/settings"
 	"embed"
 	"encoding/json"
 	"errors"
@@ -70,12 +71,12 @@ type Tree struct {
 
 // SettingsFrom reads the server settings out of the configuration.
 func SettingsFrom(global config.Config) Settings {
-	settings := Settings{KeepOriginal: global.Doc.KeepOriginal, Addr: global.DocWebAddr(), Root: global.DocRoot(), DateOrder: global.DocDateOrder(), ExpiringWithin: global.DocExpiringWithin()}
-	if dir, err := global.DocCacheDir(); err == nil {
+	settings := Settings{KeepOriginal: docsettings.Part.Get(global).KeepOriginal, Addr: docsettings.Of(global).DocWebAddr(), Root: docsettings.Of(global).DocRoot(), DateOrder: docsettings.Of(global).DocDateOrder(), ExpiringWithin: docsettings.Of(global).DocExpiringWithin()}
+	if dir, err := docsettings.Of(global).DocCacheDir(); err == nil {
 		settings.CacheDir = dir
 	}
-	if len(global.Doc.Trees) > 1 {
-		for _, t := range global.DocTrees() {
+	if len(docsettings.Part.Get(global).Trees) > 1 {
+		for _, t := range docsettings.Of(global).DocTrees() {
 			settings.Trees = append(settings.Trees, Tree{Name: t.Name, Root: t.Root})
 		}
 	}
@@ -199,10 +200,7 @@ func Handler(settings Settings) http.Handler {
 		if s.documents != nil {
 			allowCheckRename(t.Root)
 		}
-		s.items = itemcache.New(s.documents, settings.CacheDir)
-		if s.documents != nil {
-			s.documents.UseForChecks(s.items.Items)
-		}
+		s.bindItemChanges(settings.CacheDir)
 		apis[t.Name] = s.apiWhenReady(settings.CacheDir)
 	}
 	first := trees[0].Name
@@ -214,7 +212,7 @@ func Handler(settings Settings) http.Handler {
 		}
 		api, ok := apis[name]
 		if !ok {
-			writeJSON(w, http.StatusNotFound, map[string]string{"error": "no tree named " + name})
+			webui.WriteJSON(w, http.StatusNotFound, map[string]string{"error": "no tree named " + name})
 			return
 		}
 		api.ServeHTTP(w, r)
@@ -249,7 +247,7 @@ func (s server) api() http.Handler {
 	mux.HandleFunc("POST /api/defs/{kind}", s.definitionHandler)
 	mux.HandleFunc("POST /api/defs/{kind}/{action}", func(w http.ResponseWriter, r *http.Request) {
 		if r.PathValue("action") != "trash" {
-			writeJSON(w, http.StatusNotFound, map[string]string{"error": "no definition action " + r.PathValue("action")})
+			webui.WriteJSON(w, http.StatusNotFound, map[string]string{"error": "no definition action " + r.PathValue("action")})
 			return
 		}
 		s.definitionHandler(w, r)
@@ -346,7 +344,7 @@ func (s server) state(w http.ResponseWriter, _ *http.Request) {
 		out.Expiry[item.ID] = expiry.Of(item.CurrentFields(), now, s.soon, s.dateOrder)
 	}
 	out.Error = strings.Join(problems, "; ")
-	writeJSON(w, http.StatusOK, out)
+	webui.WriteJSON(w, http.StatusOK, out)
 }
 
 // sourceList is every PDF under an opened folder, each marked with the Item
@@ -355,12 +353,12 @@ func (s server) state(w http.ResponseWriter, _ *http.Request) {
 func (s server) sourceList(w http.ResponseWriter, r *http.Request) {
 	dir := r.URL.Query().Get("dir")
 	if !filepath.IsAbs(dir) {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "open a folder by its full path"})
+		webui.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "open a folder by its full path"})
 		return
 	}
 	files, err := s.documents.ImportFiles(dir)
 	if err != nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
 		return
 	}
 	metadataOnly := r.URL.Query().Get("metadata") == "1"
@@ -396,7 +394,7 @@ func (s server) sourceList(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, entry)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"dir": dir, "files": out})
+	webui.WriteJSON(w, http.StatusOK, map[string]any{"dir": dir, "files": out})
 }
 
 func within(parent, path string) bool {
@@ -507,7 +505,7 @@ func (s server) reveal(w http.ResponseWriter, r *http.Request) {
 		Path     string `json:"path"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
 	var path string
@@ -526,10 +524,10 @@ func (s server) reveal(w http.ResponseWriter, r *http.Request) {
 		status = http.StatusInternalServerError
 	}
 	if err != nil {
-		writeJSON(w, status, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, status, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	webui.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 type textJSON struct {
@@ -563,13 +561,13 @@ func (s server) text(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	path, err := s.pdfPath(r.Context(), query)
 	if err != nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
 		return
 	}
 	n, _ := strconv.Atoi(query.Get("page"))
 	digest, err := tree.FileDigest(path)
 	if err != nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
 		return
 	}
 	out := textJSON{Available: true, MaxPages: s.reader.MaxPages(), Page: ocr.Page{Lines: []ocr.Line{}},
@@ -578,7 +576,7 @@ func (s server) text(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		out.Available = !errors.Is(err, ocr.ErrUnavailable)
 		out.Error = err.Error()
-		writeJSON(w, http.StatusOK, out)
+		webui.WriteJSON(w, http.StatusOK, out)
 		return
 	}
 	out.Page, out.Count = page, count
@@ -601,7 +599,7 @@ func (s server) text(w http.ResponseWriter, r *http.Request) {
 			out.Type, _ = classify.Best(out.Types, classify.DefaultThreshold)
 		}
 	}
-	writeJSON(w, http.StatusOK, out)
+	webui.WriteJSON(w, http.StatusOK, out)
 }
 
 // ahead reads PDFs in an opened folder in advance, in the order given: the
@@ -661,7 +659,7 @@ func (s server) ahead(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}()
-	writeJSON(w, http.StatusOK, map[string]int{"queued": len(paths)})
+	webui.WriteJSON(w, http.StatusOK, map[string]int{"queued": len(paths)})
 }
 
 // pdfPath is the PDF a query names, as a preview names it: a file under an
@@ -729,7 +727,7 @@ type importJSON struct {
 func (s server) importPDF(w http.ResponseWriter, r *http.Request) {
 	var request importJSON
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
 	s.writing.Lock()
@@ -748,7 +746,7 @@ func (s server) importPDF(w http.ResponseWriter, r *http.Request) {
 	}
 	templates, err := s.templates()
 	if err != nil {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return
 	}
 	for _, t := range templates {
@@ -774,29 +772,29 @@ func (s server) importPDF(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			var offer *tree.ReuseFile
 			if errors.As(err, &offer) {
-				writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "reuse": offer})
+				webui.WriteJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "reuse": offer})
 			} else {
-				writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+				webui.WriteJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 			}
 			return
 		}
 		if request.Replaces != "" {
 			if _, err := s.documents.Supersede(request.Replaces, item.ID, s.now()); err != nil {
-				writeJSON(w, http.StatusOK, map[string]any{"item": item, "warning": "New visa saved, but replacement failed: " + err.Error()})
+				webui.WriteJSON(w, http.StatusOK, map[string]any{"item": item, "warning": "New visa saved, but replacement failed: " + err.Error()})
 				return
 			}
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"item": item})
+		webui.WriteJSON(w, http.StatusOK, map[string]any{"item": item})
 		return
 	}
-	writeJSON(w, http.StatusNotFound, map[string]string{"error": "no Template for type " + request.Type})
+	webui.WriteJSON(w, http.StatusNotFound, map[string]string{"error": "no Template for type " + request.Type})
 }
 
 // source is the PDF an import names, or false with the response written.
 func (s server) source(w http.ResponseWriter, dir, path string) (string, bool) {
 	full, err := s.documents.ImportSource(dir, path)
 	if err != nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
 		return "", false
 	}
 	return full, true
@@ -843,7 +841,7 @@ func sourcePaths(query url.Values) ([]string, error) {
 
 func decode(w http.ResponseWriter, r *http.Request, into any) bool {
 	if err := json.NewDecoder(r.Body).Decode(into); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return false
 	}
 	return true
@@ -855,10 +853,10 @@ func answer(w http.ResponseWriter, item tree.Item, err error) {
 		if errors.Is(err, tree.ErrNoItem) {
 			status = http.StatusNotFound
 		}
-		writeJSON(w, status, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, status, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"item": item})
+	webui.WriteJSON(w, http.StatusOK, map[string]any{"item": item})
 }
 
 // addRevision adds a loose PDF to a document, with its per_revision fields,
@@ -961,7 +959,7 @@ func (s server) deleteRevision(w http.ResponseWriter, r *http.Request) {
 		answer(w, tree.Item{}, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"item": item, "trash": to})
+	webui.WriteJSON(w, http.StatusOK, map[string]any{"item": item, "trash": to})
 }
 
 // makeRevision and makeCorrection put right which snapshots begin a
@@ -1053,19 +1051,19 @@ func (s server) changeType(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	writeJSON(w, http.StatusBadRequest, map[string]string{"error": "no Template for type " + request.Type})
+	webui.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "no Template for type " + request.Type})
 }
 
 // historyLog is what was done to the tree's Items, newest first: every Item's,
 // or with ?item= one Item's.
 func (s server) historyLog(w http.ResponseWriter, r *http.Request) {
 	if err := s.requireTree(); err != nil {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return
 	}
 	items, err := s.items.Items()
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
 	if id := r.URL.Query().Get("item"); id != "" {
@@ -1075,7 +1073,7 @@ func (s server) historyLog(w http.ResponseWriter, r *http.Request) {
 	if entries == nil {
 		entries = []tree.LogEntry{}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"entries": entries})
+	webui.WriteJSON(w, http.StatusOK, map[string]any{"entries": entries})
 }
 
 // deleteItem moves an Item's folder into the tree's trash. The page asks
@@ -1099,13 +1097,7 @@ func (s server) deleteItem(w http.ResponseWriter, r *http.Request) {
 		answer(w, tree.Item{}, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"item": item, "trash": to})
-}
-
-func writeJSON(w http.ResponseWriter, status int, value any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(value)
+	webui.WriteJSON(w, http.StatusOK, map[string]any{"item": item, "trash": to})
 }
 
 var pageServer webui.Server
@@ -1187,19 +1179,19 @@ func (s server) supersessionCandidates(w http.ResponseWriter, r *http.Request) {
 			result = append(result, it)
 		}
 	}
-	writeJSON(w, http.StatusOK, result)
+	webui.WriteJSON(w, http.StatusOK, result)
 }
 
 // values returns the values Items of a type have saved for a key.
 func (s server) values(w http.ResponseWriter, r *http.Request) {
 	items, err := s.items.Items()
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
 	templates, err := s.templates()
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
 	typ, key := r.URL.Query().Get("type"), r.URL.Query().Get("key")
@@ -1209,22 +1201,22 @@ func (s server) values(w http.ResponseWriter, r *http.Request) {
 		}
 		for _, field := range template.Fields {
 			if field.Key == key {
-				writeJSON(w, http.StatusOK, tree.TypeFieldValues(items, typ, field))
+				webui.WriteJSON(w, http.StatusOK, tree.TypeFieldValues(items, typ, field))
 				return
 			}
 		}
 	}
-	writeJSON(w, http.StatusOK, tree.TypeValues(items, typ, key))
+	webui.WriteJSON(w, http.StatusOK, tree.TypeValues(items, typ, key))
 }
 
 // issuers returns suggestions only for the requested type and country.
 func (s server) issuers(w http.ResponseWriter, r *http.Request) {
 	items, err := s.items.Items()
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, tree.FieldValues(items, r.URL.Query().Get("type"), r.URL.Query().Get("country"), "issuer"))
+	webui.WriteJSON(w, http.StatusOK, tree.FieldValues(items, r.URL.Query().Get("type"), r.URL.Query().Get("country"), "issuer"))
 }
 
 func (s server) keepImage(override *bool) bool {

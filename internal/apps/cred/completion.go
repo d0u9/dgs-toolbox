@@ -1,6 +1,7 @@
 package cred
 
 import (
+	credsettings "dgs-toolbox/internal/apps/cred/settings"
 	"fmt"
 	"strings"
 
@@ -17,7 +18,7 @@ func completeGroups(prefix string, global config.Config) ([]string, error) {
 }
 
 func completeRecipients(prefix string, global config.Config, groups bool) ([]string, error) {
-	settings, _, err := config.LoadCredentials(global.CredentialsPath())
+	settings, _, err := credsettings.LoadCredentials(credsettings.Part.Path(global))
 	if err != nil {
 		return nil, err
 	}

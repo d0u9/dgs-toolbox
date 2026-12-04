@@ -2,13 +2,11 @@ package capture
 
 import (
 	"dgs-toolbox/internal/desktop"
-	"dgs-toolbox/internal/tui/text"
-	"errors"
+	"dgs-toolbox/internal/text"
 	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
-	"sort"
 	"strings"
 	"time"
 
@@ -776,7 +774,7 @@ func (m model) rejectedPane(width int) string {
 		// the list above, and that is what it was called there.
 		row := entry.name + string(filepath.Separator)
 		if focused && index == m.rejectedCursor {
-			lines = append(lines, scrolllist.SelectedRowStyle().Width(inner).Render(truncate("› "+row, inner)))
+			lines = append(lines, scrolllist.SelectedRowStyle().Width(inner).Render(text.Truncate("› "+row, inner)))
 			continue
 		}
 		lines = append(lines, truncateStyled("  "+row, inner))
@@ -1350,62 +1348,22 @@ func loadCaptures(root, indexFile string) tea.Cmd {
 	}
 }
 
-// scanCaptures reads one directory of Captures. It is the whole of what makes a
-// folder a Capture — an index file that validates — and it is shared rather
-// than repeated, because Archive reads the folders it files into with the same
-// rule the Capture root is read by: a Capture is a Capture wherever it sits.
-//
-// A folder that is not a Capture — no index file, or one that does not
-// validate — is returned as invalid, with why, rather than left out unsaid: a
-// Capture that vanishes from the list is one nobody knows to fix.
 func scanCaptures(root, indexFile string) ([]captureEntry, []invalidCapture, error) {
-	entries, err := os.ReadDir(root)
+	scanned, rejected, err := organizer.ScanCaptures(root, indexFile)
 	if err != nil {
 		return nil, nil, err
 	}
-	captures := make([]captureEntry, 0)
-	var invalid []invalidCapture
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			continue
-		}
-		// A hidden folder is the system's or a sync client's, not a Capture
-		// someone lost, so it is never reported.
-		report := func(reason string) {
-			if !strings.HasPrefix(entry.Name(), ".") {
-				invalid = append(invalid, invalidCapture{name: entry.Name(), reason: reason})
-			}
-		}
-		manifest := filepath.Join(root, entry.Name(), indexFile)
-		info, err := os.Lstat(manifest)
-		if errors.Is(err, os.ErrNotExist) {
-			report("no " + indexFile)
-			continue
-		}
-		if err != nil {
-			report(err.Error())
-			continue
-		}
-		if !info.Mode().IsRegular() {
-			report(indexFile + " is not a regular file")
-			continue
-		}
-		index, err := indexschema.ReadFile(manifest)
-		if err != nil {
-			report(strings.TrimPrefix(err.Error(), "validate index: "))
-			continue
-		}
-		capturePath := filepath.Join(root, entry.Name())
-		record, _, err := organizer.ReadRecord(capturePath)
-		if err != nil {
-			return nil, nil, fmt.Errorf("%s: %w", entry.Name(), err)
-		}
+	captures := make([]captureEntry, 0, len(scanned))
+	for _, entry := range scanned {
 		captures = append(captures, captureEntry{
-			path: capturePath, name: entry.Name(), files: captureFiles(capturePath, indexFile, index.Attachments), index: index,
-			record: record, organized: record.Organized(),
+			path: entry.Path, name: entry.Name, files: entry.Files, index: entry.Index,
+			record: entry.Record, organized: entry.Record.Organized(),
 		})
 	}
-	sort.Slice(captures, func(i, j int) bool { return strings.ToLower(captures[i].name) < strings.ToLower(captures[j].name) })
+	var invalid []invalidCapture
+	for _, entry := range rejected {
+		invalid = append(invalid, invalidCapture{name: entry.Name, reason: entry.Reason})
+	}
 	return captures, invalid, nil
 }
 
@@ -1428,8 +1386,8 @@ func invalidCaptureLines(invalid []invalidCapture, width int) []string {
 	lines := []string{divider.Labelled(fmt.Sprintf("%d INVALID", len(invalid)), width)}
 	for _, capture := range invalid[:min(len(invalid), invalidCaptureShown)] {
 		lines = append(lines,
-			runFailedStyle.Render(truncate("! "+capture.name, width)),
-			scanMutedStyle.Render(truncate("  "+capture.reason, width)))
+			runFailedStyle.Render(text.Truncate("! "+capture.name, width)),
+			scanMutedStyle.Render(text.Truncate("  "+capture.reason, width)))
 	}
 	return lines
 }
@@ -1453,36 +1411,6 @@ func capturesWithInvalid(list scrolllist.Model, focused bool, invalid []invalidC
 		return content
 	}
 	return content + "\n" + strings.Join(foot, "\n")
-}
-
-func captureFiles(capturePath, indexFile string, attachments []indexschema.Attachment) []string {
-	files := []string{indexFile}
-	seen := map[string]struct{}{filepath.Clean(indexFile): struct{}{}}
-	// The organizer's own record is a real file in the directory and belongs in
-	// the tree beside the index, even though no attachment refers to it.
-	if info, err := os.Lstat(filepath.Join(capturePath, organizer.RecordFilename)); err == nil && info.Mode().IsRegular() {
-		files = append(files, organizer.RecordFilename)
-		seen[organizer.RecordFilename] = struct{}{}
-	}
-	for _, attachment := range attachments {
-		if attachment.Kind == "null" || attachment.Name == "" {
-			continue
-		}
-		name := filepath.Clean(attachment.Name)
-		if filepath.IsAbs(name) || filepath.Base(name) != name || name == "." || name == ".." {
-			continue
-		}
-		if _, duplicate := seen[name]; duplicate {
-			continue
-		}
-		info, err := os.Lstat(filepath.Join(capturePath, name))
-		if err != nil || !info.Mode().IsRegular() {
-			continue
-		}
-		seen[name] = struct{}{}
-		files = append(files, name)
-	}
-	return files
 }
 
 func displayPath(path string) string {

@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"dgs-toolbox/internal/cred/record"
-	"github.com/charmbracelet/bubbles/textinput"
+	"dgs-toolbox/internal/tui/textedit"
 	tea "github.com/charmbracelet/bubbletea"
 )
 
@@ -21,7 +21,7 @@ func TestAddOnlyRemoteRecipientIgnoresUnrelatedLocalIdentities(t *testing.T) {
 	m := newVaultModel()
 	m.root = root
 	m.snap = snap
-	m.add = &addFlow{source: source, directory: root, name: textinput.New(), choose: newRecipientPicker(snap.folder, snap.held, map[string]bool{f.stranger: true}, nil)}
+	m.add = &addFlow{source: source, directory: root, name: textedit.New(), choose: newRecipientPicker(snap.folder, snap.held, map[string]bool{f.stranger: true}, nil)}
 	m.add.name.SetValue("remote.age")
 	msg := m.runSeal()().(sealedMsg)
 	if msg.err != nil || msg.result.Verified {

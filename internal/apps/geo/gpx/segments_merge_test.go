@@ -30,7 +30,7 @@ func TestSegmentAdditionSeparateAndMergedPersistence(t *testing.T) {
 			{"merge preserves recorded break", true, []int{1, 0}, [][2]int{{0, 2}, {3, 4}}, true},
 		} {
 			t.Run(map[bool]string{false: "saved", true: "draft"}[draft]+"/"+tc.name, func(t *testing.T) {
-				server := httptest.NewServer(Handler(Settings{}))
+				server := httptest.NewServer(testHandler(t, Settings{}))
 				defer server.Close()
 				points := make([]gpxfile.Point, 9)
 				for i := range points {
@@ -43,9 +43,9 @@ func TestSegmentAdditionSeparateAndMergedPersistence(t *testing.T) {
 				var path string
 				var before []byte
 				if draft {
-					path = drafts.create("Current")
-					defer drafts.remove(path)
-					if err := addTracks(path, "synthetic.gpx", []gpxfile.Track{original}); err != nil {
+					path = testSession(t).drafts.create("Current")
+					defer testSession(t).drafts.remove(path)
+					if err := testSession(t).addTracks(path, "synthetic.gpx", []gpxfile.Track{original}); err != nil {
 						t.Fatal(err)
 					}
 				} else {
@@ -59,7 +59,7 @@ func TestSegmentAdditionSeparateAndMergedPersistence(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				defer pending.drop(path)
+				defer testSession(t).pending.drop(path)
 				if code, result := send(t, server, http.MethodPut, "/api/segments", map[string]any{"path": path, "cuts": []int{2, 4, 6}}); code != http.StatusOK {
 					t.Fatalf("cuts = %d %v", code, result)
 				}
@@ -126,10 +126,10 @@ func TestSegmentAdditionSeparateAndMergedPersistence(t *testing.T) {
 }
 
 func TestMergedSegmentAdditionRequiresNameAndValidRanges(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	path := ownRenameGPX(t)
-	defer pending.drop(path)
+	defer testSession(t).pending.drop(path)
 	before, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -143,7 +143,7 @@ func TestMergedSegmentAdditionRequiresNameAndValidRanges(t *testing.T) {
 		if code, result := send(t, server, http.MethodPost, "/api/segments/write", map[string]any{"path": path, "segments": []map[string]any{{"first": tc.first, "last": tc.last}}, "target": map[string]any{"mode": "add", "path": path, "merge": true, "name": tc.name}}); code != tc.status {
 			t.Fatalf("invalid merge = %d %v", code, result)
 		}
-		if pending.has(path) {
+		if testSession(t).pending.has(path) {
 			t.Fatal("rejected merge added pending tracks")
 		}
 	}

@@ -1,10 +1,10 @@
 package tui
 
 import (
+	sharedtext "dgs-toolbox/internal/text"
 	"fmt"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	"dgs-toolbox/internal/tui/overlay"
 
@@ -179,14 +179,14 @@ func (m Model) topBarMetadata(width int) string {
 			break
 		}
 	}
-	return truncate(strings.Join(parts, separator), width)
+	return sharedtext.Truncate(strings.Join(parts, separator), width)
 }
 
 func fixedMetricValue(value string, ready bool) string {
 	if !ready {
 		return "--"
 	}
-	return truncate(value, 8)
+	return sharedtext.Truncate(value, 8)
 }
 
 func formatCPU(metrics shellMetrics) string {
@@ -242,7 +242,7 @@ func (m Model) pickerView(width, height int) string {
 		b.WriteString(mutedStyle.Render("No commands available."))
 	}
 	for i, choice := range choices {
-		label := truncate(m.choiceLabel(choice), max(1, width-6))
+		label := sharedtext.Truncate(m.choiceLabel(choice), max(1, width-6))
 		if i == m.selected {
 			fmt.Fprintf(&b, "› %s", selectedStyle.Render(label))
 		} else {
@@ -305,7 +305,7 @@ func fitHints(hints string, width int) string {
 			return fitted
 		}
 	}
-	return truncate(parts[0], width)
+	return sharedtext.Truncate(parts[0], width)
 }
 
 // statusCell gives every status region a small horizontal inset. At extreme
@@ -331,7 +331,7 @@ func statusCenterCell(style lipgloss.Style, text string, width, leftWidth, total
 		return renderStatusContent(style, placeText(text, width, lipgloss.Center))
 	}
 	innerWidth := width - 2
-	text = truncate(text, innerWidth)
+	text = sharedtext.Truncate(text, innerWidth)
 	textWidth := lipgloss.Width(text)
 	desiredX := (totalWidth - textWidth) / 2
 	localX := desiredX - leftWidth - 1
@@ -446,12 +446,12 @@ func joinLeftRight(left, right string, width int) string {
 	if width <= 0 {
 		return ""
 	}
-	right = truncate(right, width)
+	right = sharedtext.Truncate(right, width)
 	rightWidth := lipgloss.Width(right)
 	if rightWidth >= width {
 		return placeText(right, width, lipgloss.Right)
 	}
-	left = truncate(left, width-rightWidth-1)
+	left = sharedtext.Truncate(left, width-rightWidth-1)
 	gap := width - lipgloss.Width(left) - rightWidth
 	return left + strings.Repeat(" ", gap) + right
 }
@@ -460,7 +460,7 @@ func placeText(text string, width int, position lipgloss.Position) string {
 	if width <= 0 {
 		return ""
 	}
-	text = truncate(text, width)
+	text = sharedtext.Truncate(text, width)
 	padding := width - lipgloss.Width(text)
 	switch position {
 	case lipgloss.Right:
@@ -471,30 +471,4 @@ func placeText(text string, width int, position lipgloss.Position) string {
 	default:
 		return text + strings.Repeat(" ", padding)
 	}
-}
-
-func truncate(text string, width int) string {
-	if width <= 0 {
-		return ""
-	}
-	if lipgloss.Width(text) <= width {
-		return text
-	}
-	if width == 1 {
-		return "…"
-	}
-
-	var b strings.Builder
-	used := 0
-	for len(text) > 0 {
-		r, size := utf8.DecodeRuneInString(text)
-		runeWidth := lipgloss.Width(string(r))
-		if used+runeWidth > width-1 {
-			break
-		}
-		b.WriteRune(r)
-		used += runeWidth
-		text = text[size:]
-	}
-	return b.String() + "…"
 }

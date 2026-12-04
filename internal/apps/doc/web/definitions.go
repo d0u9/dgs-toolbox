@@ -3,6 +3,7 @@ package web
 import (
 	"dgs-toolbox/internal/doc/cases"
 	"dgs-toolbox/internal/doc/tree"
+	"dgs-toolbox/internal/webui"
 	"net/http"
 )
 
@@ -57,7 +58,7 @@ func (s server) definitionHandler(w http.ResponseWriter, r *http.Request) {
 			handler = s.caseChange
 		}
 	default:
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "no definition kind " + r.PathValue("kind")})
+		webui.WriteJSON(w, http.StatusNotFound, map[string]string{"error": "no definition kind " + r.PathValue("kind")})
 		return
 	}
 	handler(w, r)
@@ -74,10 +75,10 @@ func (s server) caseTrash(w http.ResponseWriter, r *http.Request) {
 	defer s.writing.Unlock()
 	to, err := cases.Trash(s.documents, request.Name, s.now())
 	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"trash": to})
+	webui.WriteJSON(w, http.StatusOK, map[string]string{"trash": to})
 }
 
 type Metadata = tree.Metadata

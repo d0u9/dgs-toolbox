@@ -18,7 +18,7 @@ func TestImportProgressShowsConcurrentWorkersWithoutFalseCompletion(t *testing.T
 	p.update(0, importer.Event{Worker: 1, Index: 0, Phase: importer.PhaseCopying, Bytes: 512, Total: 1024, Source: "a.JPG"})
 	p.update(0, importer.Event{Worker: 2, Index: 1, Phase: importer.PhaseVerifying, Bytes: 1024, Total: 1024, Source: "photo\n.JPG"})
 	frame := ansi.Strip(strings.Join(p.frame(120, 24), "\n"))
-	for _, want := range []string{"0/3 files", "0%", "#1", "copying", "512 B / 1.0 KB", "a.JPG", "#2", "verifying", "1.0 KB / 1.0 KB", "photo .JPG"} {
+	for _, want := range []string{"0/3 files", "0%", "#1", "copying", "512 B / 1.0 KiB", "a.JPG", "#2", "verifying", "1.0 KiB / 1.0 KiB", "photo .JPG"} {
 		if !strings.Contains(frame, want) {
 			t.Fatalf("missing %q: %s", want, frame)
 		}
@@ -117,7 +117,7 @@ func TestImportProgressShowsEachDestinationUnderItsWorker(t *testing.T) {
 	if !strings.Contains(first, "#1") || !strings.Contains(first, "a.JPG") || !strings.Contains(first, "1  copying") {
 		t.Fatal("first destination row", first)
 	}
-	if strings.Contains(second, "#1") || strings.Contains(second, "a.JPG") || !strings.Contains(second, "2  verifying") || !strings.Contains(second, "256 B / 1.0 KB") {
+	if strings.Contains(second, "#1") || strings.Contains(second, "a.JPG") || !strings.Contains(second, "2  verifying") || !strings.Contains(second, "256 B / 1.0 KiB") {
 		t.Fatal("second destination row", second)
 	}
 	p.update(0, importer.Event{Worker: 1, Index: 0, Phase: importer.PhaseComplete})
@@ -191,7 +191,7 @@ func TestTUIProgressPreservesNewFileOnLateCompletion(t *testing.T) {
 	if !strings.Contains(rows, "next.JPG") || strings.Contains(rows, "previous.JPG") {
 		t.Fatal(rows)
 	}
-	if !strings.Contains(rows, "512 B / 1.0 KB") {
+	if !strings.Contains(rows, "512 B / 1.0 KiB") {
 		t.Fatal("single destination lost byte progress", rows)
 	}
 }

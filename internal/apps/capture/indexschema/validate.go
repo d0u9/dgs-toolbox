@@ -3,6 +3,7 @@ package indexschema
 
 import (
 	"bytes"
+	"dgs-toolbox/internal/geo"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -45,12 +46,7 @@ type Coordinates struct {
 // coordinates with no place at all. There is no free-form address field: a
 // place is described by its structured parts, and anything that reads as one
 // name is composed from them.
-type Place struct {
-	Locality string `json:"locality"`
-	City     string `json:"city"`
-	Region   string `json:"region"`
-	Country  string `json:"country"`
-}
+type Place = geo.Place
 
 // Index is the typed subset used by Capture Scan after validation. Payload is
 // deliberately dynamic because its fields are defined by the workflow.

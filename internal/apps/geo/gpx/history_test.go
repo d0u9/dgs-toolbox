@@ -2,6 +2,7 @@ package gpx
 
 import (
 	"bytes"
+	"dgs-toolbox/internal/geo/gpxedit"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -37,16 +38,16 @@ func TestHistoryRestoresExactSidecarBytesAndPrivateMode(t *testing.T) {
 func TestSaveDraftReleasesHistoryOnlyOnSuccess(t *testing.T) {
 	for _, saved := range []bool{false, true} {
 		t.Run(map[bool]string{false: "failed", true: "saved"}[saved], func(t *testing.T) {
-			path := drafts.create("Synthetic")
-			defer drafts.remove(path)
+			path := testSession(t).drafts.create("Synthetic")
+			defer testSession(t).drafts.remove(path)
 			for _, name := range []string{"One", "Two"} {
-				file, _ := drafts.get(path)
-				file.Names = map[string]string{fileNameKey: name}
-				if err := saveSidecar(path, file); err != nil {
+				file, _ := testSession(t).drafts.get(path)
+				file.Names = map[string]string{gpxedit.FileNameKey: name}
+				if err := testSession(t).saveSidecar(path, file); err != nil {
 					t.Fatal(err)
 				}
 			}
-			if moved, err := history.step(path, true); !moved || err != nil {
+			if moved, err := testSession(t).history.step(path, true); !moved || err != nil {
 				t.Fatalf("undo = %v, %v", moved, err)
 			}
 			target := filepath.Join(t.TempDir(), "saved.gpx")
@@ -60,18 +61,18 @@ func TestSaveDraftReleasesHistoryOnlyOnSuccess(t *testing.T) {
 			request := localRequest(http.MethodPost, "/api/save-as", bytes.NewReader(body))
 			request.Header.Set("Content-Type", "application/json")
 			response := httptest.NewRecorder()
-			Handler(Settings{}).ServeHTTP(response, request)
+			testHandler(t, Settings{}).ServeHTTP(response, request)
 			if (response.Code == http.StatusOK) != saved {
 				t.Fatalf("save-as = %d %s", response.Code, response.Body)
 			}
-			if _, exists := drafts.get(path); exists == saved {
+			if _, exists := testSession(t).drafts.get(path); exists == saved {
 				t.Fatalf("draft exists = %v after saved = %v", exists, saved)
 			}
 			want := 1
 			if saved {
 				want = 0
 			}
-			if undo, redo := history.counts(path); undo != want || redo != want {
+			if undo, redo := testSession(t).history.counts(path); undo != want || redo != want {
 				t.Fatalf("history = (%d, %d), want (%d, %d)", undo, redo, want, want)
 			}
 		})
@@ -79,10 +80,10 @@ func TestSaveDraftReleasesHistoryOnlyOnSuccess(t *testing.T) {
 }
 
 func TestUndoRedoUnsavedEdits(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	path := ownRenameGPX(t)
-	defer pending.forget(path)
+	defer testSession(t).pending.forget(path)
 	track := func() trackJSON {
 		var got trackJSON
 		get(t, server, "/api/track?path="+url.QueryEscape(path), &got)

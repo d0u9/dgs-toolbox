@@ -15,7 +15,7 @@ import (
 )
 
 func TestWaypointPhotosAreSavedIntoTheGPXAndFollowARename(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	folder := t.TempDir()
 	path := filepath.Join(folder, "trip.gpx")

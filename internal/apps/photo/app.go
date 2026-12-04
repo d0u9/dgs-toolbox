@@ -3,6 +3,7 @@ package photo
 import (
 	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/apps/photo/postprocess"
+	photosettings "dgs-toolbox/internal/apps/photo/settings"
 	"dgs-toolbox/internal/config"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -12,6 +13,7 @@ import (
 // its own, so the same app can be embedded in the toolbox or launched alone.
 func New() dgsapp.App {
 	return dgsapp.App{
+		ConfigPart:  photosettings.Part.Registration(),
 		ID:          "photo",
 		Help:        appHelp,
 		Name:        "Photo",
@@ -26,8 +28,8 @@ func New() dgsapp.App {
 					return newImportModel()
 				},
 				NewWithConfig: func(global config.Config) tea.Model {
-					source, destinations := global.PhotoImportPaths()
-					return newImportModelWithSettings(global.PhotoImportStateFile(), source, destinations...).(importModel).withProfiles(global)
+					source, destinations := photosettings.Of(global).PhotoImportPaths()
+					return newImportModelWithSettings(photosettings.Of(global).PhotoImportStateFile(), source, destinations...).(importModel).withProfiles(global)
 				},
 			},
 			{
@@ -36,9 +38,9 @@ func New() dgsapp.App {
 				Description: "Encode photos as JPEG with verified publication.",
 				Help:        encodeHelp,
 				New: func() tea.Model {
-					return newEncodeModel(config.Default().Photo.Encode)
+					return newEncodeModel(photosettings.Part.Get(config.Default()).Encode)
 				},
-				NewWithConfig: func(global config.Config) tea.Model { return newEncodeModel(global.Photo.Encode) },
+				NewWithConfig: func(global config.Config) tea.Model { return newEncodeModel(photosettings.Part.Get(global).Encode) },
 			},
 		},
 		Actions: []dgsapp.Action{

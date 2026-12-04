@@ -1,6 +1,7 @@
-package config
+package settings
 
 import (
+	"dgs-toolbox/internal/config"
 	"dgs-toolbox/internal/doc/dates"
 	"fmt"
 	"os"
@@ -20,10 +21,10 @@ type Doc struct {
 	// papers, books. Empty means one tree, the command's working directory.
 	Trees map[string]string `json:"trees"`
 	// Web lists the servers by use; the only one is "pages", the doc pages.
-	Web []Web `json:"web"`
+	Web []config.Web `json:"web"`
 	// Cache is where the discardable cache lives: the text read off PDFs, by
 	// digest.
-	Cache Cache `json:"cache"`
+	Cache config.Cache `json:"cache"`
 	// DateOrder is how a date like 03/04/2026 is read: DMY or MDY. Empty is
 	// dates.DefaultOrder.
 	DateOrder string `json:"date_order"`
@@ -37,7 +38,7 @@ type Doc struct {
 const DefaultDocExpiringWithinDays = 90
 
 // DocExpiringWithin is doc.expiring_within_days as a duration.
-func (c Config) DocExpiringWithin() time.Duration {
+func (c View) DocExpiringWithin() time.Duration {
 	days := c.Doc.ExpiringWithinDays
 	if days <= 0 {
 		days = DefaultDocExpiringWithinDays
@@ -56,11 +57,11 @@ const (
 	DefaultDocWebPort = 8767
 )
 
-var docServers = []server{{name: DocPagesServer, host: DefaultDocWebHost, port: DefaultDocWebPort}}
+var docServers = []config.WebServer{{Name: DocPagesServer, Host: DefaultDocWebHost, Port: DefaultDocWebPort}}
 
 // DocRoot is the folder of the only tree, or empty — the working directory —
 // when there is none or more than one.
-func (c Config) DocRoot() string {
+func (c View) DocRoot() string {
 	if len(c.Doc.Trees) != 1 {
 		return ""
 	}
@@ -79,7 +80,7 @@ type DocTree struct {
 
 // DocTrees is trees sorted by name, or the working directory when there are
 // none.
-func (c Config) DocTrees() []DocTree {
+func (c View) DocTrees() []DocTree {
 	if len(c.Doc.Trees) == 0 {
 		return []DocTree{{}}
 	}
@@ -93,7 +94,7 @@ func (c Config) DocTrees() []DocTree {
 
 // DocTreeNamed is the tree name picks: the only one when name is empty and
 // there is one, else the one of that name.
-func (c Config) DocTreeNamed(name string) (DocTree, error) {
+func (c View) DocTreeNamed(name string) (DocTree, error) {
 	trees := c.DocTrees()
 	if name == "" {
 		if len(trees) == 1 {
@@ -114,12 +115,12 @@ func (c Config) DocTreeNamed(name string) (DocTree, error) {
 }
 
 // DocWebAddr is the loopback address the doc pages listen on.
-func (c Config) DocWebAddr() string { return webAddr(c.Doc.Web, docServers, DocPagesServer) }
+func (c View) DocWebAddr() string { return config.WebAddr(c.Doc.Web, docServers, DocPagesServer) }
 
 // DocCacheDir is cache.dir, or dgs/doc under the user cache directory. It
 // is one cache for every tree: what is kept is keyed by content, so two trees
 // holding the same PDF share its text.
-func (c Config) DocCacheDir() (string, error) {
+func (c View) DocCacheDir() (string, error) {
 	if c.Doc.Cache.Dir != "" {
 		return c.Doc.Cache.Dir, nil
 	}
@@ -132,7 +133,7 @@ func (c Config) DocCacheDir() (string, error) {
 
 // DocDateOrder is date_order. LoadDir has refused anything else, so a
 // bad value here is only a Config built by hand, and it reads as the default.
-func (c Config) DocDateOrder() dates.Order {
+func (c View) DocDateOrder() dates.Order {
 	order, err := dates.ParseOrder(c.Doc.DateOrder)
 	if err != nil {
 		return dates.DefaultOrder
@@ -145,32 +146,44 @@ var docName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 
 // checkDoc refuses a bad date order, a negative day count, a badly named tree
 // and a bad web entry, and expands the paths.
-func checkDoc(c *Config) error {
-	if c.Doc.ExpiringWithinDays < 0 {
-		return fmt.Errorf("expiring_within_days: %d is negative", c.Doc.ExpiringWithinDays)
+func checkDoc(c *Doc) error {
+	if c.ExpiringWithinDays < 0 {
+		return fmt.Errorf("expiring_within_days: %d is negative", c.ExpiringWithinDays)
 	}
-	if _, err := dates.ParseOrder(c.Doc.DateOrder); err != nil {
+	if _, err := dates.ParseOrder(c.DateOrder); err != nil {
 		return fmt.Errorf("date_order: %w", err)
 	}
-	if err := checkWeb(c.Doc.Web, docServers); err != nil {
+	if err := config.CheckWeb(c.Web, docServers); err != nil {
 		return err
 	}
-	fields := map[string]*string{"cache.dir": &c.Doc.Cache.Dir}
-	for name := range c.Doc.Trees {
-		if !docName.MatchString(name) || c.Doc.Trees[name] == "" {
+	fields := map[string]*string{"cache.dir": &c.Cache.Dir}
+	for name := range c.Trees {
+		if !docName.MatchString(name) || c.Trees[name] == "" {
 			return fmt.Errorf("trees: a tree needs a name of lowercase letters, digits, _ and -, and a folder")
 		}
 	}
-	if err := expandAll(fields); err != nil {
+	if err := config.ExpandAll(fields); err != nil {
 		return err
 	}
 	home, _ := os.UserHomeDir()
-	for name, root := range c.Doc.Trees {
-		expanded, err := ExpandPath(root, os.LookupEnv, home)
+	for name, root := range c.Trees {
+		expanded, err := config.ExpandPath(root, os.LookupEnv, home)
 		if err != nil {
 			return fmt.Errorf("trees.%s: %w", name, err)
 		}
-		c.Doc.Trees[name] = expanded
+		c.Trees[name] = expanded
 	}
 	return nil
 }
+
+// Part is the configuration descriptor declared by this app.
+var Part = config.NewPart("doc", func() Doc {
+	return Doc{Trees: map[string]string{}, Web: config.DefaultWeb(docServers)}
+}, checkDoc)
+
+type View struct {
+	config.Config
+	Doc
+}
+
+func Of(global config.Config) View { return View{Config: global, Doc: Part.Get(global)} }

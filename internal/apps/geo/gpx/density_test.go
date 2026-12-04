@@ -10,7 +10,7 @@ import (
 )
 
 func TestGPXCompactStyles(t *testing.T) {
-	h := Handler(Settings{})
+	h := testHandler(t, Settings{})
 	for _, item := range []struct{ path, want string }{
 		{"/app.css", "font-size: 10.8px"}, {"/ui/controls.css", ""}, {"/vendor/maplibre-gl.css", ""},
 	} {

@@ -4,14 +4,13 @@ import (
 	"fmt"
 
 	dgsapp "dgs-toolbox/internal/app"
-	"dgs-toolbox/internal/config"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
 
 // Run starts the one and only top-level Bubble Tea program.
 func Run(apps []dgsapp.App, launch dgsapp.Launch) error {
-	global, err := config.LoadFor(launch.ConfigPath, launch.App)
+	global, err := dgsapp.ConfigRegistry(apps).LoadFor(launch.ConfigPath, launch.App)
 	if err != nil {
 		return err
 	}

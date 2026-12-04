@@ -3,6 +3,7 @@ package photoencode
 import (
 	"bytes"
 	"compress/zlib"
+	"dgs-toolbox/internal/imaging"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -14,9 +15,9 @@ import (
 const maxMetadata = 4 << 20
 
 type metadata struct {
-	icc, exif   []byte
-	orientation int
-	date        string
+	icc, exif    []byte
+	orientation  int
+	date, offset string
 }
 
 // Read only container framing here, not ICC internals. Profiles remain opaque.
@@ -181,16 +182,15 @@ func (m *metadata) readExif() error {
 				return errors.New("invalid EXIF orientation")
 			}
 		}
-		if tag == 0x9003 && typ == 2 && count >= 19 && count <= 64 {
-			off := int(order.Uint32(e[8:]))
-			if off < 0 || off+int(count) > len(m.exif) {
-				return errors.New("invalid EXIF date")
-			}
-			m.date = string(bytes.TrimRight(m.exif[off:off+int(count)], "\x00"))
-		}
 		return nil
 	})
-	return err
+	if err != nil {
+		return err
+	}
+	if captured, err := imaging.ReadCaptureTime(bytes.NewReader(m.exif)); err == nil {
+		m.date, m.offset = captured.EXIF()
+	}
+	return nil
 }
 
 // walkExif validates directory bounds and follows only EXIF/GPS/interop pointers.
@@ -325,7 +325,7 @@ func (m metadata) outputExif(gps bool, w, h, ppi int) ([]byte, error) {
 		order.PutUint32(out[end:], 0)
 		if len(out)+6 > maxSegment {
 			// Large maker notes cannot fit one APP1 segment; keep what was asked for.
-			return compactExif(order, m.date, ifdEntries(out, order, order.Uint32(out[4:]), 0x8825)), nil
+			return compactExif(order, m.date, m.offset, ifdEntries(out, order, order.Uint32(out[4:]), 0x8825)), nil
 		}
 		return append([]byte("Exif\x00\x00"), out...), nil
 	}
@@ -333,7 +333,7 @@ func (m metadata) outputExif(gps bool, w, h, ppi int) ([]byte, error) {
 	if m.date == "" {
 		return nil, nil
 	}
-	return compactExif(binary.LittleEndian, m.date, nil), nil
+	return compactExif(binary.LittleEndian, m.date, m.offset, nil), nil
 }
 
 const maxSegment = 65533
@@ -414,7 +414,7 @@ func ifdEntries(data []byte, order binary.ByteOrder, off uint32, pointer uint16)
 }
 
 // compactExif builds IFD0 → Exif IFD (capture date) and GPS IFD, in order.
-func compactExif(order binary.ByteOrder, date string, gps []exifEntry) []byte {
+func compactExif(order binary.ByteOrder, date, offset string, gps []exifEntry) []byte {
 	var a binary.AppendByteOrder = binary.LittleEndian
 	if order == binary.BigEndian {
 		a = binary.BigEndian
@@ -423,6 +423,10 @@ func compactExif(order binary.ByteOrder, date string, gps []exifEntry) []byte {
 	if date != "" {
 		v := append([]byte(date), 0)
 		exif = append(exif, exifEntry{0x9003, 2, uint32(len(v)), v})
+	}
+	if offset != "" && date != "" {
+		v := append([]byte(offset), 0)
+		exif = append(exif, exifEntry{0x9011, 2, uint32(len(v)), v})
 	}
 	if exif == nil && gps == nil {
 		return nil

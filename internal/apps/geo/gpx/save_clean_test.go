@@ -21,9 +21,9 @@ type stepper struct {
 }
 
 func newStepper(t *testing.T, path string) stepper {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	t.Cleanup(server.Close)
-	t.Cleanup(func() { pending.forget(path) })
+	t.Cleanup(func() { testSession(t).pending.forget(path) })
 	return stepper{t, server, path}
 }
 

@@ -1,3 +1,4 @@
+import { getJSON, postJSON } from "/ui/api.js";
 import { textInput } from "/ui/dialog.js";
 
 // The file dialog every dgs page opens and saves through: one folder browser,
@@ -94,24 +95,6 @@ export async function listFolder(path, { extensions = [], hidden = false, base =
 export async function loadPlaces({ endpoint = ENDPOINT } = {}) {
   const body = await getJSON(`${endpoint}places`);
   return body.places || [];
-}
-
-async function postJSON(url, body) {
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const answer = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(answer.error || `${response.status} ${response.statusText}`);
-  return answer;
-}
-
-async function getJSON(url) {
-  const response = await fetch(url);
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.error || `${response.status} ${response.statusText}`);
-  return body;
 }
 
 // dialog builds the browser both modes share. The only differences are what

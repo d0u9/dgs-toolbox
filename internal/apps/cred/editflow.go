@@ -1,7 +1,7 @@
 package cred
 
 import (
-	"dgs-toolbox/internal/tui/text"
+	"dgs-toolbox/internal/text"
 	"errors"
 	"fmt"
 	"path"
@@ -16,8 +16,8 @@ import (
 	"dgs-toolbox/internal/tui/confirm"
 	"dgs-toolbox/internal/tui/pageactions"
 
+	"dgs-toolbox/internal/tui/textedit"
 	"filippo.io/age"
-	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 )
 
@@ -40,7 +40,7 @@ type editFlow struct {
 	// rekey is changing a passphrase; fields are the current, new and repeated
 	// passphrases and field the one focused.
 	rekey  bool
-	fields [3]textinput.Model
+	fields [3]textedit.Model
 	field  int
 	file   vault.File
 	path   string
@@ -48,7 +48,7 @@ type editFlow struct {
 	// passphrase opened; both nil for a file this machine opens as it is.
 	identity *identities.Identity
 	unlocked age.Identity
-	input    textinput.Model
+	input    textedit.Model
 	// recorded is the file's record, nil when it has none; before are the keys
 	// it lists.
 	recorded *record.Record
@@ -90,23 +90,23 @@ func (m *vaultModel) startEdit() tea.Cmd {
 			return nil
 		}
 		flow.stage = editPassphrase
-		flow.input = textinput.New()
+		flow.input = textedit.New()
 		flow.input.Prompt = ""
-		flow.input.EchoMode = textinput.EchoPassword
+		flow.input.EchoMode = textedit.EchoPassword
 		flow.input.EchoCharacter = '•'
 		flow.input.Focus()
 	case vault.Passphrase:
 		flow.rekey = true
 		flow.stage = editChangePassphrase
 		for i := range flow.fields {
-			flow.fields[i] = textinput.New()
+			flow.fields[i] = textedit.New()
 			flow.fields[i].Prompt = ""
-			flow.fields[i].EchoMode = textinput.EchoPassword
+			flow.fields[i].EchoMode = textedit.EchoPassword
 			flow.fields[i].EchoCharacter = '•'
 		}
 		flow.fields[0].Focus()
 		m.edit = flow
-		return textinput.Blink
+		return textedit.Blink
 	case vault.Unchecked:
 		m.notice = "Still checking this file"
 		return nil
@@ -132,7 +132,7 @@ func (m *vaultModel) startEdit() tea.Cmd {
 	flow.choose = newRecipientPicker(m.snap.folder, m.snap.held, initial, outside)
 	m.edit = flow
 	if flow.stage == editPassphrase {
-		return textinput.Blink
+		return textedit.Blink
 	}
 	return nil
 }

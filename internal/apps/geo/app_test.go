@@ -1,6 +1,7 @@
 package geo
 
 import (
+	geosettings "dgs-toolbox/internal/apps/geo/settings"
 	"testing"
 
 	dgsapp "dgs-toolbox/internal/app"
@@ -29,10 +30,10 @@ func TestGPXFlagsRejectBadValues(t *testing.T) {
 			}
 		}
 	}
-	if got := global.GeoGPXAddr(); got != "0.0.0.0:9000" {
+	if got := geosettings.Of(global).GeoGPXAddr(); got != "0.0.0.0:9000" {
 		t.Fatalf("addr = %q", got)
 	}
-	if got := config.Default().GeoGPXAddr(); got != "127.0.0.1:8765" {
+	if got := geosettings.Of(config.Default()).GeoGPXAddr(); got != "127.0.0.1:8765" {
 		t.Fatalf("default addr = %q", got)
 	}
 }

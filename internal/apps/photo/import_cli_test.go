@@ -3,6 +3,7 @@ package photo
 import (
 	"bytes"
 	"context"
+	photosettings "dgs-toolbox/internal/apps/photo/settings"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -179,7 +180,7 @@ func TestCLIImportStateCleanupRequiresFullSuccess(t *testing.T) {
 				t.Fatalf("unexpected result: %v", err)
 			}
 			for _, target := range targets {
-				_, err := os.Stat(filepath.Join(target, config.Default().PhotoImportStateFile()))
+				_, err := os.Stat(filepath.Join(target, photosettings.Of(config.Default()).PhotoImportStateFile()))
 				if conflict && err != nil {
 					t.Fatal("unfinished state removed", err)
 				}
@@ -206,7 +207,7 @@ func TestCLIImportCleanupKeepsEarlierUnfinishedMove(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	statePath := filepath.Join(target, config.Default().PhotoImportStateFile())
+	statePath := filepath.Join(target, photosettings.Of(config.Default()).PhotoImportStateFile())
 	if err := os.WriteFile(statePath, encoded, 0o600); err != nil {
 		t.Fatal(err)
 	}

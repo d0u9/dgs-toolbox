@@ -1,6 +1,7 @@
 package cred
 
 import (
+	"dgs-toolbox/internal/cred/diag"
 	"fmt"
 	"path/filepath"
 	"strconv"
@@ -9,13 +10,13 @@ import (
 	"dgs-toolbox/internal/cred/identities"
 	"dgs-toolbox/internal/cred/recipients"
 	"dgs-toolbox/internal/desktop"
+	"dgs-toolbox/internal/text"
 	"dgs-toolbox/internal/tui"
 	"dgs-toolbox/internal/tui/clipboard"
 	"dgs-toolbox/internal/tui/datafield"
 	"dgs-toolbox/internal/tui/fieldset"
 	"dgs-toolbox/internal/tui/overlay"
 	"dgs-toolbox/internal/tui/scrolllist"
-	"dgs-toolbox/internal/tui/text"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -54,13 +55,6 @@ type copiedMsg struct {
 	err  error
 }
 
-// problem is a list entry that belongs to no loaded identity, host or group.
-type problem struct {
-	severity string
-	path     string
-	message  string
-}
-
 // keysModel manages this machine's identities and the recipient folder.
 type keysModel struct {
 	width, height int
@@ -71,7 +65,7 @@ type keysModel struct {
 
 	tab      int
 	lists    [tabCount]scrolllist.Model
-	problems [tabCount][]problem
+	problems [tabCount][]diag.Problem
 	// messages replaces a tab's list when there is nothing to list, saying why.
 	messages [tabCount]string
 	keys     scrolllist.Model
@@ -360,7 +354,7 @@ func (m keysModel) copySelected() tea.Cmd {
 // rebuild turns a snapshot into the three lists.
 func (m *keysModel) rebuild() {
 	snap := m.snap
-	m.problems = [tabCount][]problem{}
+	m.problems = [tabCount][]diag.Problem{}
 	m.messages = [tabCount]string{}
 	// A reload keeps each tab's cursor on the entry it was on.
 	var previous [tabCount]string
@@ -387,7 +381,7 @@ func (m *keysModel) rebuild() {
 		items = append(items, scrolllist.Item{ID: "identity:" + strconv.Itoa(i), Label: identityLabel(identity), Detail: m.identitySummary(identity)})
 	}
 	for _, p := range snap.scan.Problems {
-		m.problems[tabIdentities] = append(m.problems[tabIdentities], problem{severity: "warning", path: tilde(p.Path), message: p.Message})
+		m.problems[tabIdentities] = append(m.problems[tabIdentities], diag.Problem{Severity: p.Severity, Path: tilde(p.Path), Message: p.Message})
 	}
 	if m.messages[tabIdentities] == "" && len(items) == 0 && len(m.problems[tabIdentities]) == 0 {
 		if len(snap.settings.Identities) == 0 {
@@ -407,14 +401,14 @@ func (m *keysModel) rebuild() {
 		attached[group.File] = true
 	}
 	for _, p := range snap.folder.Problems {
-		if attached[p.File] {
+		if attached[p.Path] {
 			continue
 		}
 		tab := tabHosts
-		if strings.HasPrefix(filepath.ToSlash(p.File), recipients.GroupsDir+"/") || filepath.ToSlash(p.File) == recipients.GroupsDir {
+		if strings.HasPrefix(filepath.ToSlash(p.Path), recipients.GroupsDir+"/") || filepath.ToSlash(p.Path) == recipients.GroupsDir {
 			tab = tabGroups
 		}
-		m.problems[tab] = append(m.problems[tab], problem{severity: p.Severity.String(), path: p.File, message: p.Message})
+		m.problems[tab] = append(m.problems[tab], p)
 	}
 	folderMessage := ""
 	switch {
@@ -488,9 +482,9 @@ func (m *keysModel) setItems(tab int, items []scrolllist.Item) {
 	entries := len(items)
 	twoRow := tab == tabIdentities
 	for i, p := range m.problems[tab] {
-		item := scrolllist.Item{ID: "problem:" + strconv.Itoa(i), Label: "! " + filepath.Base(p.path)}
+		item := scrolllist.Item{ID: "problem:" + strconv.Itoa(i), Label: "! " + filepath.Base(p.Path)}
 		if twoRow {
-			item.Detail = p.message
+			item.Detail = p.Message
 		}
 		items = append(items, item)
 	}
@@ -501,7 +495,7 @@ func (m *keysModel) setItems(tab int, items []scrolllist.Item) {
 func (m keysModel) warningsFor(file string) []recipients.Problem {
 	var found []recipients.Problem
 	for _, p := range m.snap.folder.Problems {
-		if p.File == file {
+		if p.Path == file {
 			found = append(found, p)
 		}
 	}
@@ -733,9 +727,9 @@ func (m keysModel) rightColumn(width int) string {
 	}
 	if kind == "problem" {
 		p := m.problems[m.tab][index]
-		lines := append([]string{property("Severity", p.severity)}, text.Wrapped(property("Path", p.path), inner)...)
+		lines := append([]string{property("Severity", p.Severity.String())}, text.Wrapped(property("Path", p.Path), inner)...)
 		lines = append(lines, "")
-		lines = append(lines, text.Wrapped(p.message, inner)...)
+		lines = append(lines, text.Wrapped(p.Message, inner)...)
 		return fieldset.View("PROBLEM", text.Fit(strings.Join(lines, "\n"), m.height-2, inner), width)
 	}
 	switch m.tab {

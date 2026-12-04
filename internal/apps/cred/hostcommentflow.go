@@ -1,7 +1,7 @@
 package cred
 
 import (
-	"dgs-toolbox/internal/tui/text"
+	"dgs-toolbox/internal/text"
 	"fmt"
 	"strings"
 
@@ -10,7 +10,7 @@ import (
 	"dgs-toolbox/internal/tui/confirm"
 	"dgs-toolbox/internal/tui/pageactions"
 
-	"github.com/charmbracelet/bubbles/textinput"
+	"dgs-toolbox/internal/tui/textedit"
 	tea "github.com/charmbracelet/bubbletea"
 )
 
@@ -19,7 +19,7 @@ import (
 // comment field of the host file.
 type hostCommentFlow struct {
 	host       recipients.Host
-	input      textinput.Model
+	input      textedit.Model
 	dialog     confirm.Model
 	confirming bool
 	err        string
@@ -41,7 +41,7 @@ func (m *keysModel) startHostComment() {
 	if !ok {
 		return
 	}
-	input := textinput.New()
+	input := textedit.New()
 	input.Prompt = ""
 	input.CharLimit = 200
 	input.SetValue(host.Comment)

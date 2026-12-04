@@ -2,7 +2,7 @@ package photo
 
 import (
 	"context"
-	"dgs-toolbox/internal/config"
+	photosettings "dgs-toolbox/internal/apps/photo/settings"
 	"dgs-toolbox/internal/photoencode"
 	"dgs-toolbox/internal/tui"
 	"dgs-toolbox/internal/tui/confirm"
@@ -40,7 +40,7 @@ type encodeModel struct {
 	session       uint64
 	finished      chan struct{}
 	controls      form.Model
-	settings      config.PhotoEncode
+	settings      photosettings.PhotoEncode
 	width, height int
 	picker        fileexplorer.Model
 	picking       string
@@ -58,7 +58,7 @@ type encodeModel struct {
 	confirmation  confirm.Model
 }
 
-func newEncodeModel(c config.PhotoEncode) encodeModel {
+func newEncodeModel(c photosettings.PhotoEncode) encodeModel {
 	m := encodeModel{session: encodeSession.Add(1), settings: c, stage: "parameters", width: 100, height: 30, report: viewport.New(92, 15), controls: form.New(
 		form.Field{ID: "input", Kind: form.Path, Label: "Source", Value: c.Source}, form.Field{ID: "output", Kind: form.Path, Label: "Destination", Value: c.Destination},
 		form.Field{ID: "quality", Kind: form.Number, Label: "JPEG quality", Value: strconv.Itoa(c.Quality), Min: 1, Max: 100, Step: 1},

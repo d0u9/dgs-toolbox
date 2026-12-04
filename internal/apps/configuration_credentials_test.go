@@ -1,6 +1,8 @@
-package config
+package apps_test
 
 import (
+	credsettings "dgs-toolbox/internal/apps/cred/settings"
+	"dgs-toolbox/internal/config"
 	"os"
 	"path/filepath"
 	"strings"
@@ -22,7 +24,7 @@ func TestExpandPath(t *testing.T) {
 		"${DOT}conf":           "/Users/d/.dotconf",
 		"/a/../b/":             "/b",
 	} {
-		got, err := ExpandPath(input, lookup, "/home/d")
+		got, err := config.ExpandPath(input, lookup, "/home/d")
 		if err != nil || got != want {
 			t.Errorf("%q: got %q, %v; want %q", input, got, err, want)
 		}
@@ -38,7 +40,7 @@ func TestExpandPath(t *testing.T) {
 		"/a/$/b":       "variable name",
 		"/a/${1x}":     "variable name",
 	} {
-		if _, err := ExpandPath(input, lookup, "/home/d"); err == nil || !strings.Contains(err.Error(), fragment) {
+		if _, err := config.ExpandPath(input, lookup, "/home/d"); err == nil || !strings.Contains(err.Error(), fragment) {
 			t.Errorf("%q: want error containing %q, got %v", input, fragment, err)
 		}
 	}
@@ -46,17 +48,17 @@ func TestExpandPath(t *testing.T) {
 
 func TestExpandPathRequiresHomeForTilde(t *testing.T) {
 	for _, path := range []string{"~", "~/records"} {
-		if _, err := ExpandPath(path, nil, ""); err == nil || !strings.Contains(err.Error(), "no home directory") {
-			t.Errorf("ExpandPath(%q) error = %v, want missing home error", path, err)
+		if _, err := config.ExpandPath(path, nil, ""); err == nil || !strings.Contains(err.Error(), "no home directory") {
+			t.Errorf("config.ExpandPath(%q) error = %v, want missing home error", path, err)
 		}
 	}
 }
 
 func TestLoadCredentials(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, PartFile)
+	path := filepath.Join(dir, config.PartFile)
 
-	if _, found, err := LoadCredentials(path); found || err != nil {
+	if _, found, err := credsettings.LoadCredentials(path); found || err != nil {
 		t.Fatalf("missing file: found %v, %v", found, err)
 	}
 
@@ -69,14 +71,14 @@ func TestLoadCredentials(t *testing.T) {
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	credentials, found, err := LoadCredentials(path)
+	credentials, found, err := credsettings.LoadCredentials(path)
 	if err != nil || !found {
 		t.Fatalf("load: found %v, %v", found, err)
 	}
 	if strings.Join(credentials.Identities, ",") != filepath.Join(home, ".ssh")+",/opt/keys" {
 		t.Errorf("identities %q", credentials.Identities)
 	}
-	if credentials.NewIdentityDir != DefaultNewIdentityDir() {
+	if credentials.NewIdentityDir != credsettings.DefaultNewIdentityDir() {
 		t.Errorf("new identity dir %q", credentials.NewIdentityDir)
 	}
 	if credentials.Vault != filepath.Join(home, "vault") {
@@ -98,7 +100,7 @@ func TestLoadCredentials(t *testing.T) {
 		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := LoadCredentials(path); err == nil || !strings.Contains(err.Error(), fragment) {
+		if _, _, err := credsettings.LoadCredentials(path); err == nil || !strings.Contains(err.Error(), fragment) {
 			t.Errorf("%s: want error containing %q, got %v", body, fragment, err)
 		}
 	}
@@ -106,14 +108,14 @@ func TestLoadCredentials(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if credentials, found, err := LoadCredentials(path); err != nil || !found || len(credentials.Identities) != 0 || credentials.Recipients != "" || credentials.NewIdentityDir != DefaultNewIdentityDir() {
+	if credentials, found, err := credsettings.LoadCredentials(path); err != nil || !found || len(credentials.Identities) != 0 || credentials.Recipients != "" || credentials.NewIdentityDir != credsettings.DefaultNewIdentityDir() {
 		t.Errorf("empty file: %+v %v %v", credentials, found, err)
 	}
 }
 
 func TestIdleClose(t *testing.T) {
-	for value, want := range map[string]time.Duration{"": DefaultCloseAfter, "0": 0, "90s": 90 * time.Second} {
-		if got := (Credentials{CloseAfter: value}).IdleClose(); got != want {
+	for value, want := range map[string]time.Duration{"": credsettings.DefaultCloseAfter, "0": 0, "90s": 90 * time.Second} {
+		if got := (credsettings.Credentials{CloseAfter: value}).IdleClose(); got != want {
 			t.Errorf("%q: %v, want %v", value, got, want)
 		}
 	}
@@ -123,13 +125,13 @@ func TestIdleClose(t *testing.T) {
 // package's own default, a list replaces it, and [] skips nothing.
 func TestArchiveSkip(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, PartFile)
-	load := func(body string) Credentials {
+	path := filepath.Join(dir, config.PartFile)
+	load := func(body string) credsettings.Credentials {
 		t.Helper()
 		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		credentials, _, err := LoadCredentials(path)
+		credentials, _, err := credsettings.LoadCredentials(path)
 		if err != nil {
 			t.Fatal(err)
 		}

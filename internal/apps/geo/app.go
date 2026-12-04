@@ -1,6 +1,7 @@
 package geo
 
 import (
+	geosettings "dgs-toolbox/internal/apps/geo/settings"
 	"fmt"
 	"net"
 	"strconv"
@@ -16,6 +17,7 @@ import (
 // served by each command's local web page; the TUI stays the entry point.
 func New() dgsapp.App {
 	return dgsapp.App{
+		ConfigPart:  geosettings.Part.Registration(),
 		ID:          "geo",
 		Help:        appHelp,
 		Name:        "Geo",
@@ -37,7 +39,7 @@ func New() dgsapp.App {
 						Name:  "dir",
 						Usage: "folder the GPX browser opens at (default: home directory)",
 						Apply: func(global *config.Config, value string) error {
-							global.Geo.GPX.Root = value
+							geosettings.Part.Update(global, func(part *geosettings.Geo) { part.GPX.Root = value })
 							return nil
 						},
 					},
@@ -48,19 +50,23 @@ func New() dgsapp.App {
 							if value != "" && value != "localhost" && net.ParseIP(value) == nil {
 								return fmt.Errorf("%q is not an IP address", value)
 							}
-							global.Geo.Web = config.SetWeb(global.Geo.Web, config.GeoGPXServer, func(w *config.Web) { w.Host = value })
+							geosettings.Part.Update(global, func(part *geosettings.Geo) {
+								part.Web = config.SetWeb(part.Web, geosettings.GeoGPXServer, func(w *config.Web) { w.Host = value })
+							})
 							return nil
 						},
 					},
 					{
 						Name:  "port",
-						Usage: fmt.Sprintf("web server port (default %d)", config.DefaultGeoGPXPort),
+						Usage: fmt.Sprintf("web server port (default %d)", geosettings.DefaultGeoGPXPort),
 						Apply: func(global *config.Config, value string) error {
 							port, err := strconv.Atoi(value)
 							if err != nil || port < 1 || port > 65535 {
 								return fmt.Errorf("%q is not a port between 1 and 65535", value)
 							}
-							global.Geo.Web = config.SetWeb(global.Geo.Web, config.GeoGPXServer, func(w *config.Web) { w.Port = port })
+							geosettings.Part.Update(global, func(part *geosettings.Geo) {
+								part.Web = config.SetWeb(part.Web, geosettings.GeoGPXServer, func(w *config.Web) { w.Port = port })
+							})
 							return nil
 						},
 					},

@@ -1,6 +1,8 @@
 package gpx
 
 import (
+	"dgs-toolbox/internal/geo/gpxedit"
+	"dgs-toolbox/internal/webui"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -23,14 +25,12 @@ import (
 const draftPrefix = "draft:"
 
 type draftStore struct {
-	mu     sync.Mutex
-	next   int
-	drafts map[string]sidecar.File
-	photos map[string]map[string][]byte
+	session *session
+	mu      sync.Mutex
+	next    int
+	drafts  map[string]sidecar.File
+	photos  map[string]map[string][]byte
 }
-
-// drafts are this process's drafts; they go when dgs exits.
-var drafts = &draftStore{drafts: map[string]sidecar.File{}}
 
 var errNoDraft = fmt.Errorf("the new GPX is gone — it was never saved, and dgs has restarted since: %w", os.ErrNotExist)
 
@@ -67,17 +67,17 @@ func (s *draftStore) remove(path string) {
 	delete(s.drafts, path)
 	delete(s.photos, path)
 	s.mu.Unlock()
-	history.forget(path)
+	s.session.history.forget(path)
 }
 
 // checkGPX says whether a path is a GPX the server can read: a .gpx file on
 // disk, or a draft.
-func checkGPX(path string) error {
+func (state *session) checkGPX(path string) error {
 	if !strings.EqualFold(filepath.Ext(path), ".gpx") {
 		return errNotGPX
 	}
 	if isDraft(path) {
-		if _, ok := drafts.get(path); !ok {
+		if _, ok := state.drafts.get(path); !ok {
 			return errNoDraft
 		}
 		return nil
@@ -87,9 +87,9 @@ func checkGPX(path string) error {
 }
 
 // openGPX reads a GPX file, or a draft's empty one.
-func openGPX(path string) (*gpxfile.File, error) {
+func (state *session) openGPX(path string) (*gpxfile.File, error) {
 	if isDraft(path) {
-		if _, ok := drafts.get(path); !ok {
+		if _, ok := state.drafts.get(path); !ok {
 			return nil, errNoDraft
 		}
 		// A draft has nothing on disk: the waypoints and routes held for it
@@ -100,13 +100,13 @@ func openGPX(path string) (*gpxfile.File, error) {
 }
 
 // loadSidecar reads what was done to a GPX: its sidecar, or a draft's record.
-func loadSidecar(path string) (sidecar.File, bool, error) {
+func (state *session) loadSidecar(path string) (sidecar.File, bool, error) {
 	// Edits not saved yet are what the file reads as, over what is on disk.
-	if file, ok := pending.get(path); ok {
+	if file, ok := state.pending.get(path); ok {
 		return file, true, nil
 	}
 	if isDraft(path) {
-		file, ok := drafts.get(path)
+		file, ok := state.drafts.get(path)
 		if !ok {
 			return file, false, errNoDraft
 		}
@@ -136,15 +136,15 @@ func loadSidecar(path string) (sidecar.File, bool, error) {
 // saveSidecar records what was done to a GPX. Nothing reaches disk here: the
 // edits are held in memory until they are saved, as pending.go describes. A
 // draft has no disk of its own, so it keeps its own record as before.
-func saveSidecar(path string, file sidecar.File) error {
-	history.record(path, heldState(path))
+func (state *session) saveSidecar(path string, file sidecar.File) error {
+	state.history.record(path, state.heldState(path))
 	if isDraft(path) {
-		return drafts.set(path, file)
+		return state.drafts.set(path, file)
 	}
-	if err := checkGPX(path); err != nil {
+	if err := state.checkGPX(path); err != nil {
 		return err
 	}
-	pending.set(path, file)
+	state.pending.set(path, file)
 	return nil
 }
 
@@ -152,9 +152,9 @@ func saveSidecar(path string, file sidecar.File) error {
 // GPX itself when dgs wrote it, and into the sidecar beside it otherwise.
 // Only saving calls this, and the file it writes for a GPX dgs did not write
 // is the sidecar, never the recording.
-func writeSidecarNow(path string, file sidecar.File) error {
+func (state *session) writeSidecarNow(path string, file sidecar.File) error {
 	if isDraft(path) {
-		return drafts.set(path, file)
+		return state.drafts.set(path, file)
 	}
 	parsed, err := gpxfile.Open(path)
 	if err != nil || !parsed.IsOurs() {
@@ -167,7 +167,7 @@ func writeSidecarNow(path string, file sidecar.File) error {
 	cleaned := file.Clean.Active() || len(file.Tracks) > 0 || len(file.Fills) > 0
 	var shown analysis
 	if cleaned {
-		if shown, err = analyseWith(path, stops.Defaults(), file, true, nil); err != nil {
+		if shown, err = state.analyseWith(path, stops.Defaults(), file, true, nil); err != nil {
 			return err
 		}
 		if shown.sidecarErr != nil {
@@ -175,7 +175,7 @@ func writeSidecarNow(path string, file sidecar.File) error {
 		}
 	}
 	return gpxfile.Update(path, func(staged string) error {
-		remaining, err := writeParts(staged, photoDir(path), parsed, file)
+		remaining, err := gpxedit.WriteParts(staged, photoDir(path), parsed, file)
 		if err != nil {
 			return err
 		}
@@ -209,34 +209,34 @@ func (a api) discardSidecar(w http.ResponseWriter, r *http.Request) {
 		Path string `json:"path"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, errors.New("invalid JSON"))
+		webui.WriteError(w, http.StatusBadRequest, errors.New("invalid JSON"))
 		return
 	}
 	if isDraft(body.Path) {
-		writeError(w, http.StatusBadRequest, errors.New("a new GPX has no sidecar; remove it from the workspace instead"))
+		webui.WriteError(w, http.StatusBadRequest, errors.New("a new GPX has no sidecar; remove it from the workspace instead"))
 		return
 	}
-	if err := checkGPX(body.Path); err != nil {
-		writeError(w, statusFor(err), err)
+	if err := a.checkGPX(body.Path); err != nil {
+		webui.WriteError(w, statusFor(err), err)
 		return
 	}
 	// Everything done to the file goes, saved or not.
-	pending.forget(body.Path)
+	a.pending.forget(body.Path)
 	if _, err := os.Stat(sidecar.PathFor(body.Path)); errors.Is(err, os.ErrNotExist) {
 		if parsed, err := gpxfile.Open(body.Path); err == nil && parsed.IsOurs() {
 			if err := gpxfile.WriteState(body.Path, nil); err != nil {
-				writeError(w, statusFor(err), err)
+				webui.WriteError(w, statusFor(err), err)
 				return
 			}
-			writeJSON(w, map[string]bool{"ok": true})
+			webui.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 			return
 		}
 	}
 	if err := os.Remove(sidecar.PathFor(body.Path)); err != nil && !errors.Is(err, os.ErrNotExist) {
-		writeError(w, statusFor(err), err)
+		webui.WriteError(w, statusFor(err), err)
 		return
 	}
-	writeJSON(w, map[string]bool{"ok": true})
+	webui.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 // newDraft starts a new, empty GPX in memory.
@@ -245,15 +245,15 @@ func (a api) newDraft(w http.ResponseWriter, r *http.Request) {
 		Name string `json:"name"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, errors.New("invalid JSON"))
+		webui.WriteError(w, http.StatusBadRequest, errors.New("invalid JSON"))
 		return
 	}
 	name, err := gpxName(body.Name)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err)
+		webui.WriteError(w, http.StatusBadRequest, err)
 		return
 	}
-	writeJSON(w, map[string]any{"path": drafts.create(strings.TrimSuffix(name, ".gpx"))})
+	webui.WriteJSON(w, http.StatusOK, map[string]any{"path": a.drafts.create(strings.TrimSuffix(name, ".gpx"))})
 }
 
 func (a api) discardDraft(w http.ResponseWriter, r *http.Request) {
@@ -261,15 +261,15 @@ func (a api) discardDraft(w http.ResponseWriter, r *http.Request) {
 		Path string `json:"path"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, errors.New("invalid JSON"))
+		webui.WriteError(w, http.StatusBadRequest, errors.New("invalid JSON"))
 		return
 	}
 	if !isDraft(body.Path) {
-		writeError(w, http.StatusBadRequest, errors.New("only an unsaved draft can be discarded"))
+		webui.WriteError(w, http.StatusBadRequest, errors.New("only an unsaved draft can be discarded"))
 		return
 	}
-	drafts.remove(body.Path)
-	writeJSON(w, map[string]bool{"ok": true})
+	a.drafts.remove(body.Path)
+	webui.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 // replaceTracks puts tracks in place of every <trk> of a GPX dgs wrote.

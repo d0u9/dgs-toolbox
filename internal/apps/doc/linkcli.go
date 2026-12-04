@@ -1,6 +1,7 @@
 package doc
 
 import (
+	docsettings "dgs-toolbox/internal/apps/doc/settings"
 	"fmt"
 	"io"
 	"os"
@@ -22,7 +23,7 @@ func linkAction(_ io.Reader, out io.Writer, args []string, flags dgsapp.Flags, g
 	if len(args) > 0 {
 		root = args[0]
 	} else {
-		chosen, err := global.DocTreeNamed(flags.String("tree"))
+		chosen, err := docsettings.Of(global).DocTreeNamed(flags.String("tree"))
 		if err != nil {
 			return err
 		}

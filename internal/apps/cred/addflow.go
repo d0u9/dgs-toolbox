@@ -1,7 +1,7 @@
 package cred
 
 import (
-	"dgs-toolbox/internal/tui/text"
+	"dgs-toolbox/internal/text"
 	"errors"
 	"fmt"
 	"os"
@@ -17,8 +17,8 @@ import (
 	"dgs-toolbox/internal/tui/fileexplorer"
 	"dgs-toolbox/internal/tui/pageactions"
 
+	"dgs-toolbox/internal/tui/textedit"
 	"filippo.io/age"
-	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 )
@@ -54,13 +54,13 @@ type addFlow struct {
 	// withPassphrase encrypts with the passphrase typed twice instead of to
 	// the checked keys.
 	withPassphrase bool
-	passphrase     [2]textinput.Model
+	passphrase     [2]textedit.Model
 	onRepeat       bool
 
 	// replace is set when the destination, or its record, already exists and
 	// the confirmation asks to overwrite it.
 	replace     bool
-	name        textinput.Model
+	name        textedit.Model
 	onDirectory bool
 	dialog      confirm.Model
 	err         string
@@ -184,16 +184,16 @@ func (m vaultModel) updateAddRecipients(key string) (tea.Model, tea.Cmd) {
 	case "p":
 		flow.err = ""
 		for i := range flow.passphrase {
-			input := textinput.New()
+			input := textedit.New()
 			input.Prompt = ""
-			input.EchoMode = textinput.EchoPassword
+			input.EchoMode = textedit.EchoPassword
 			input.EchoCharacter = '•'
 			flow.passphrase[i] = input
 		}
 		flow.passphrase[0].Focus()
 		flow.onRepeat = false
 		flow.stage = addPassphrase
-		return m, textinput.Blink
+		return m, textedit.Blink
 	case "enter":
 		switch {
 		case m.snap.folder.Errors():
@@ -212,14 +212,14 @@ func (m vaultModel) updateAddRecipients(key string) (tea.Model, tea.Cmd) {
 
 func (flow *addFlow) toName() tea.Cmd {
 	flow.err = ""
-	flow.name = textinput.New()
+	flow.name = textedit.New()
 	flow.name.SetValue(seal.DestinationName(flow.source, flow.folder))
 	flow.name.CharLimit = 255
 	flow.name.Focus()
 	flow.name.CursorEnd()
 	flow.onDirectory = false
 	flow.stage = addName
-	return textinput.Blink
+	return textedit.Blink
 }
 
 func (m vaultModel) updateAddPassphrase(key tea.KeyMsg) (tea.Model, tea.Cmd) {
@@ -227,7 +227,7 @@ func (m vaultModel) updateAddPassphrase(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch key.String() {
 	case "esc":
 		flow.withPassphrase = false
-		flow.passphrase = [2]textinput.Model{}
+		flow.passphrase = [2]textedit.Model{}
 		flow.err = ""
 		flow.stage = addRecipients
 		return m, nil

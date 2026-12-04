@@ -10,7 +10,11 @@ function model(graph, view = 'network') {
     layout(input) { return this.engine.layout(JSON.parse(JSON.stringify(input))); }
   }, console, setTimeout, clearTimeout, setInterval, clearInterval});
   vm.runInContext(fs.readFileSync(path.join(__dirname, 'web/vendor/d3.min.js'), 'utf8'), context);
-  const helpers = source.slice(0, source.indexOf('let graph, all'));
+  for (const name of ['api', 'html', 'statusbar']) {
+    const shared=fs.readFileSync(path.join(__dirname, '../webui/assets', name+'.js'), 'utf8');
+    vm.runInContext(shared.replace(/^export /gm,''),context);
+  }
+  const helpers = source.slice(0, source.indexOf('let graph, all')).replace(/^import .*;\n/gm, '');
   const geometry = source.slice(source.indexOf('function visibleTags'), source.indexOf('async function render('));
   context.input = graph;
   context.mode = view;

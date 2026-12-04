@@ -1,6 +1,13 @@
-package config
+package apps_test
 
 import (
+	dgsapp "dgs-toolbox/internal/app"
+	capturesettings "dgs-toolbox/internal/apps/capture/settings"
+	confsettings "dgs-toolbox/internal/apps/conf/settings"
+	credsettings "dgs-toolbox/internal/apps/cred/settings"
+	geosettings "dgs-toolbox/internal/apps/geo/settings"
+	photosettings "dgs-toolbox/internal/apps/photo/settings"
+	"dgs-toolbox/internal/config"
 	"errors"
 	"os"
 	"path/filepath"
@@ -10,37 +17,37 @@ import (
 )
 
 func TestMissingConfigUsesAllTopBarMetrics(t *testing.T) {
-	t.Setenv(EnvPath, filepath.Join(t.TempDir(), "missing"))
-	config, err := Load()
+	t.Setenv(config.EnvPath, filepath.Join(t.TempDir(), "missing"))
+	loaded, err := registry().Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := config.TopBarVisibility(); !got.Disk || !got.Network || !got.CPU || !got.Time {
+	if got := dgsapp.ShellPart.Get(loaded).Visibility(); !got.Disk || !got.Network || !got.CPU || !got.Time {
 		t.Fatalf("visibility = %#v", got)
 	}
 }
 
 func TestPartialConfigOnlyOverridesNamedMetrics(t *testing.T) {
-	t.Setenv(EnvPath, writeConfig(t, `{"shell":{"top_bar":{"network":false,"time":false}}}`))
-	config, err := Load()
+	t.Setenv(config.EnvPath, writeConfig(t, `{"shell":{"top_bar":{"network":false,"time":false}}}`))
+	loaded, err := registry().Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := config.TopBarVisibility()
+	got := dgsapp.ShellPart.Get(loaded).Visibility()
 	if !got.Disk || got.Network || !got.CPU || got.Time {
 		t.Fatalf("visibility = %#v", got)
 	}
 }
 
 func TestPhotoImportStateFileDefaultsAndCanBeConfigured(t *testing.T) {
-	if got := (Config{}).PhotoImportStateFile(); got != "_dgs-state" {
+	if got := photosettings.Of(config.Config{}).PhotoImportStateFile(); got != "_dgs-state" {
 		t.Fatalf("default state file = %q", got)
 	}
 	loaded, err := LoadPath(writeConfig(t, `{"photo":{"import":{"state_file":".photo-import-state"}}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := loaded.PhotoImportStateFile(); got != ".photo-import-state" {
+	if got := photosettings.Of(loaded).PhotoImportStateFile(); got != ".photo-import-state" {
 		t.Fatalf("configured state file = %q", got)
 	}
 	if _, err := LoadPath(writeConfig(t, `{"photo":{"import":{"state_file":"_photo-state"}}}`)); err != nil {
@@ -57,31 +64,31 @@ func TestPhotoImportStateFileRejectsPaths(t *testing.T) {
 }
 
 func TestCaptureScanSettingsDefaultAndCanBeConfigured(t *testing.T) {
-	root, indexFile := (Config{}).CaptureScanSettings()
+	root, indexFile := capturesettings.Of(config.Config{}).CaptureScanSettings()
 	if root != "" || indexFile != "index.json" {
-		t.Fatalf("default Capture Scan settings = %q, %q", root, indexFile)
+		t.Fatalf("default capturesettings.Capture Scan settings = %q, %q", root, indexFile)
 	}
 	loaded, err := LoadPath(writeConfig(t, `{"capture":{"scan":{"root":"/captures","index_file":"capture.json"}}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	root, indexFile = loaded.CaptureScanSettings()
+	root, indexFile = capturesettings.Of(loaded).CaptureScanSettings()
 	if root != "/captures" || indexFile != "capture.json" {
-		t.Fatalf("configured Capture Scan settings = %q, %q", root, indexFile)
+		t.Fatalf("configured capturesettings.Capture Scan settings = %q, %q", root, indexFile)
 	}
 }
 
 // The two Archive folders are configuration and nothing else — there is no
 // picker for them in the session — so the key names are the whole interface.
 func TestCaptureArchiveFoldersDefaultAndCanBeConfigured(t *testing.T) {
-	if archive, reject := (Config{}).CaptureArchiveFolders(); archive != "" || reject != "" {
+	if archive, reject := capturesettings.Of(config.Config{}).CaptureArchiveFolders(); archive != "" || reject != "" {
 		t.Fatalf("default Archive folders = %q, %q; want neither set", archive, reject)
 	}
 	loaded, err := LoadPath(writeConfig(t, `{"capture":{"archive":{"root":"/filed","reject":"/set-aside"}}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if archive, reject := loaded.CaptureArchiveFolders(); archive != "/filed" || reject != "/set-aside" {
+	if archive, reject := capturesettings.Of(loaded).CaptureArchiveFolders(); archive != "/filed" || reject != "/set-aside" {
 		t.Fatalf("configured Archive folders = %q, %q", archive, reject)
 	}
 }
@@ -93,7 +100,7 @@ func TestCaptureObsidianIsOneObjectPerNote(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	o := loaded.CaptureObsidian()
+	o := capturesettings.Of(loaded).CaptureObsidian()
 	if o.Daily.Note != "D/{{.Date}}.md" || o.Daily.Section != "S" || o.Daily.Images.MaxSide != 100 ||
 		o.Timelines != "T/timelines.json" {
 		t.Fatalf("obsidian = %+v", o)
@@ -105,17 +112,17 @@ func TestCaptureObsidianIsOneObjectPerNote(t *testing.T) {
 
 func TestCaptureIndexFileRejectsPaths(t *testing.T) {
 	if _, err := LoadPath(writeConfig(t, `{"capture":{"scan":{"index_file":"metadata/index.json"}}}`)); err == nil {
-		t.Fatal("Capture index file path was accepted; only a filename is safe")
+		t.Fatal("capturesettings.Capture index file path was accepted; only a filename is safe")
 	}
 }
 
 func TestLoadDirOverridesEnvironmentConfig(t *testing.T) {
-	t.Setenv(EnvPath, writeConfig(t, `{"photo":{"import":{"source":"/environment/source"}}}`))
+	t.Setenv(config.EnvPath, writeConfig(t, `{"photo":{"import":{"source":"/environment/source"}}}`))
 	loaded, err := LoadPath(writeConfig(t, `{"photo":{"import":{"source":"/explicit/source","destination":"/explicit/destination"}}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	source, destination := loaded.PhotoImportPaths()
+	source, destination := photosettings.Of(loaded).PhotoImportPaths()
 	if source != "/explicit/source" || (len(destination) != 1 || destination[0] != "/explicit/destination") {
 		t.Fatalf("paths = %q, %q", source, destination)
 	}
@@ -124,35 +131,35 @@ func TestLoadDirOverridesEnvironmentConfig(t *testing.T) {
 // A broken file refuses only the command it belongs to: the commands are
 // independent, and a typo in one should not take the others down.
 func TestABrokenPartRefusesOnlyItsCommand(t *testing.T) {
-	loaded, err := LoadDir(writeConfig(t, `{"doc":{"nope":1},"photo":{"import":{"source":"/s"}}}`))
+	loaded, err := registry().LoadDir(writeConfig(t, `{"doc":{"nope":1},"photo":{"import":{"source":"/s"}}}`))
 	if err != nil {
 		t.Fatalf("LoadDir failed as a whole: %v", err)
 	}
-	if err := loaded.PartErr("doc"); err == nil || !strings.Contains(err.Error(), filepath.Join("doc", PartFile)) {
+	if err := loaded.PartErr("doc"); err == nil || !strings.Contains(err.Error(), filepath.Join("doc", config.PartFile)) {
 		t.Fatalf("doc error = %v, want it to name doc/config.json", err)
 	}
 	if err := loaded.PartErr("photo"); err != nil {
 		t.Fatalf("photo refused for doc's mistake: %v", err)
 	}
-	if source, _ := loaded.PhotoImportPaths(); source != "/s" {
+	if source, _ := photosettings.Of(loaded).PhotoImportPaths(); source != "/s" {
 		t.Fatalf("photo source = %q", source)
 	}
 }
 
 // The shell's file is read by the shell itself, so a broken one stops dgs.
 func TestABrokenShellPartStopsEverything(t *testing.T) {
-	if _, err := LoadDir(writeConfig(t, `{"shell":{"tui":{}}}`)); err == nil {
+	if _, err := registry().LoadDir(writeConfig(t, `{"shell":{"tui":{}}}`)); err == nil {
 		t.Fatal("a broken shell file was accepted")
 	}
 }
 
 func TestCredentialsPartIsReadWhenTheAppRequestsIt(t *testing.T) {
 	dir := writeConfig(t, `{"cred":{"unknown":true}}`)
-	loaded, err := LoadDir(dir)
+	loaded, err := registry().LoadDir(dir)
 	if err != nil || loaded.PartErr("cred") != nil {
 		t.Fatalf("global load handled the deferred cred part: %v, %v", err, loaded.PartErr("cred"))
 	}
-	if _, found, err := LoadCredentials(loaded.CredentialsPath()); !found || err == nil {
+	if _, found, err := credsettings.LoadCredentials(credsettings.Part.Path(loaded)); !found || err == nil {
 		t.Fatalf("cred load found = %t, error = %v; want invalid file error", found, err)
 	}
 }
@@ -165,7 +172,7 @@ func TestTheOldSingleFileIsRefused(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(`{}`), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := LoadDir(dir); err == nil || !strings.Contains(err.Error(), name) {
+		if _, err := registry().LoadDir(dir); err == nil || !strings.Contains(err.Error(), name) {
 			t.Errorf("%s: err = %v, want it refused by name", name, err)
 		}
 	}
@@ -176,40 +183,40 @@ func TestConfigNamesADirectoryNotAFile(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := LoadDir(path); err == nil {
+	if _, err := registry().LoadDir(path); err == nil {
 		t.Fatal("a file was accepted as the configuration directory")
 	}
 }
 
 func TestExportDefaultWritesEveryPartWithoutOverwrite(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "nested")
-	written, skipped, err := ExportDefault(dir)
-	if err != nil || len(skipped) != 0 || len(written) != len(parts) {
+	written, skipped, err := registry().ExportDefault(dir)
+	if err != nil || len(skipped) != 0 || len(written) != len(registry()) {
 		t.Fatalf("written=%v skipped=%v err=%v", written, skipped, err)
 	}
 	loaded, err := LoadPath(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	visibility := loaded.TopBarVisibility()
+	visibility := dgsapp.ShellPart.Get(loaded).Visibility()
 	if !visibility.Disk || !visibility.Network || !visibility.CPU || !visibility.Time {
 		t.Fatalf("visibility = %#v", visibility)
 	}
-	if loaded.PhotoImportStateFile() != "_dgs-state" {
-		t.Fatalf("exported state file = %q", loaded.PhotoImportStateFile())
+	if photosettings.Of(loaded).PhotoImportStateFile() != "_dgs-state" {
+		t.Fatalf("exported state file = %q", photosettings.Of(loaded).PhotoImportStateFile())
 	}
 	if _, err := os.Stat(filepath.Join(dir, "box")); !os.IsNotExist(err) {
 		t.Fatalf("export created a Box configuration: %v", err)
 	}
-	if _, _, err := LoadCredentials(loaded.CredentialsPath()); err != nil {
+	if _, _, err := credsettings.LoadCredentials(credsettings.Part.Path(loaded)); err != nil {
 		t.Fatalf("exported cred file: %v", err)
 	}
-	doc := filepath.Join(dir, "doc", PartFile)
+	doc := filepath.Join(dir, "doc", config.PartFile)
 	if err := os.WriteFile(doc, []byte(`{"trees": {}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	written, skipped, err = ExportDefault(dir)
-	if err != nil || len(written) != 0 || len(skipped) != len(parts) {
+	written, skipped, err = registry().ExportDefault(dir)
+	if err != nil || len(written) != 0 || len(skipped) != len(registry()) {
 		t.Fatalf("second export: written=%v skipped=%v err=%v", written, skipped, err)
 	}
 	if data, _ := os.ReadFile(doc); string(data) != `{"trees": {}}` {
@@ -223,17 +230,17 @@ func TestExportDefaultWritesEveryPartWithoutOverwrite(t *testing.T) {
 // it leaves.
 func TestTheConfigurationIsLaidOutByCommand(t *testing.T) {
 	dir := writeConfig(t, `{"capture": {"scan": {"index_file": "index.json"}}}`)
-	t.Setenv(EnvPath, filepath.Join(t.TempDir(), "elsewhere"))
+	t.Setenv(config.EnvPath, filepath.Join(t.TempDir(), "elsewhere"))
 
 	loaded, err := LoadPath(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for got, want := range map[string]string{
-		loaded.CaptureRecipesDir():   filepath.Join(dir, "capture", "recipes"),
-		loaded.CaptureWorkflowsDir(): filepath.Join(dir, "capture", "workflows"),
-		loaded.AppDir("photo"):       filepath.Join(dir, "photo"),
-		loaded.CredentialsPath():     filepath.Join(dir, "cred", PartFile),
+		capturesettings.Of(loaded).CaptureRecipesDir():   filepath.Join(dir, "capture", "recipes"),
+		capturesettings.Of(loaded).CaptureWorkflowsDir(): filepath.Join(dir, "capture", "workflows"),
+		loaded.AppDir("photo"):                           filepath.Join(dir, "photo"),
+		credsettings.Part.Path(loaded):                   filepath.Join(dir, "cred", config.PartFile),
 	} {
 		if got != want {
 			t.Errorf("got %q, want %q", got, want)
@@ -252,31 +259,31 @@ func TestTheConfigurationIsLaidOutByCommand(t *testing.T) {
 // that depends on which files exist.
 func TestTheDefaultLocationIsTheXDGOne(t *testing.T) {
 	xdg := t.TempDir()
-	t.Setenv(EnvPath, "")
-	t.Setenv(EnvXDGConfigHome, xdg)
+	t.Setenv(config.EnvPath, "")
+	t.Setenv(config.EnvXDGConfigHome, xdg)
 
-	wanted := filepath.Join(xdg, XDGDirName)
-	if got, err := Dir(); err != nil || got != wanted {
+	wanted := filepath.Join(xdg, config.XDGDirName)
+	if got, err := config.Dir(); err != nil || got != wanted {
 		t.Fatalf("dir = %q, %v, want %q even before it exists", got, err, wanted)
 	}
-	shell := filepath.Join(wanted, "shell", PartFile)
+	shell := filepath.Join(wanted, "shell", config.PartFile)
 	if err := os.MkdirAll(filepath.Dir(shell), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(shell, []byte(`{"top_bar":{"cpu":false}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	config, err := Load()
+	loaded, err := registry().Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if config.TopBarVisibility().CPU {
+	if dgsapp.ShellPart.Get(loaded).Visibility().CPU {
 		t.Fatal("the XDG configuration was not the one loaded")
 	}
-	if config.Dir() != wanted {
-		t.Fatalf("config dir = %q, want %q", config.Dir(), wanted)
+	if loaded.Dir() != wanted {
+		t.Fatalf("config dir = %q, want %q", loaded.Dir(), wanted)
 	}
-	if path, err := CredentialsPath(); err != nil || path != filepath.Join(wanted, "cred", PartFile) {
+	if path, err := credsettings.CredentialsPath(); err != nil || path != filepath.Join(wanted, "cred", config.PartFile) {
 		t.Fatalf("credentials path = %q, %v", path, err)
 	}
 }
@@ -284,18 +291,18 @@ func TestTheDefaultLocationIsTheXDGOne(t *testing.T) {
 // With no XDG_CONFIG_HOME the default is the same path under ~/.config, which
 // is what that variable means when it is unset.
 func TestTheDefaultLocationFallsBackToHomeConfig(t *testing.T) {
-	t.Setenv(EnvPath, "")
-	t.Setenv(EnvXDGConfigHome, "")
+	t.Setenv(config.EnvPath, "")
+	t.Setenv(config.EnvXDGConfigHome, "")
 
 	home, err := os.UserHomeDir()
 	if err != nil {
 		t.Skip("no home directory")
 	}
-	got, err := Dir()
+	got, err := config.Dir()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := filepath.Join(home, ".config", XDGDirName); got != want {
+	if want := filepath.Join(home, ".config", config.XDGDirName); got != want {
 		t.Fatalf("dir = %q, want %q", got, want)
 	}
 }
@@ -320,13 +327,13 @@ func TestExampleConfigurationsLoad(t *testing.T) {
 		}
 		dir := filepath.Join(root, entry.Name())
 		held := false
-		for _, p := range parts {
-			if _, err := os.Stat(filepath.Join(dir, p.name, PartFile)); err == nil {
+		for _, p := range registry() {
+			if _, err := os.Stat(filepath.Join(dir, p.Name(), config.PartFile)); err == nil {
 				held = true
 			}
 		}
 		if !held {
-			t.Errorf("examples/%s holds no <command>/%s", entry.Name(), PartFile)
+			t.Errorf("examples/%s holds no <command>/%s", entry.Name(), config.PartFile)
 			continue
 		}
 		loaded, err := LoadPath(dir)
@@ -334,7 +341,7 @@ func TestExampleConfigurationsLoad(t *testing.T) {
 			t.Errorf("examples/%s: %v", entry.Name(), err)
 			continue
 		}
-		if _, _, err := LoadCredentials(loaded.CredentialsPath()); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if _, _, err := credsettings.LoadCredentials(credsettings.Part.Path(loaded)); err != nil && !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("examples/%s: %v", entry.Name(), err)
 		}
 		found++
@@ -358,22 +365,23 @@ func TestGeoGPXTilesAreValidated(t *testing.T) {
 
 func TestGeoGPXTilesFileAddsTiles(t *testing.T) {
 	dir := t.TempDir()
-	config := Config{dir: dir, Geo: Geo{GPX: GeoGPX{Tiles: []GeoGPXTile{{Name: "inline", URL: "https://i/{z}/{x}/{y}.png"}}}}}
-	if tiles, err := config.GeoGPXTiles(); err != nil || len(tiles) != 1 {
+	config := config.At(dir)
+	geosettings.Part.Set(&config, geosettings.Geo{GPX: geosettings.GeoGPX{Tiles: []geosettings.GeoGPXTile{{Name: "inline", URL: "https://i/{z}/{x}/{y}.png"}}}})
+	if tiles, err := geosettings.Of(config).GeoGPXTiles(); err != nil || len(tiles) != 1 {
 		t.Fatalf("without a file: %v %v", tiles, err)
 	}
 	path := filepath.Join(dir, "geo", "gpx", "tiles.json")
-	if config.GeoGPXTilesPath() != path {
-		t.Fatalf("path = %q", config.GeoGPXTilesPath())
+	if geosettings.Of(config).GeoGPXTilesPath() != path {
+		t.Fatalf("path = %q", geosettings.Of(config).GeoGPXTilesPath())
 	}
 	os.MkdirAll(filepath.Dir(path), 0o755)
 	os.WriteFile(path, []byte(`{"tiles":[{"name":"file","url":"https://f/{z}/{x}/{y}.png","coordinates":"gcj02"}]}`), 0o600)
-	tiles, err := config.GeoGPXTiles()
+	tiles, err := geosettings.Of(config).GeoGPXTiles()
 	if err != nil || len(tiles) != 2 || tiles[1].Name != "file" || tiles[1].Coordinates != "gcj02" {
 		t.Fatalf("with a file: %v %v", tiles, err)
 	}
 	os.WriteFile(path, []byte(`{"tiles":[{"name":"bad","url":"https://f/{z}.png"}]}`), 0o600)
-	if _, err := config.GeoGPXTiles(); err == nil || !strings.Contains(err.Error(), path) {
+	if _, err := geosettings.Of(config).GeoGPXTiles(); err == nil || !strings.Contains(err.Error(), path) {
 		t.Fatalf("invalid file: %v", err)
 	}
 }
@@ -383,8 +391,9 @@ func TestGeoGPXRootExpandsHome(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 	for input, want := range map[string]string{"": home, "~": home, "~/tracks": filepath.Join(home, "tracks"), "~alice/tracks": "~alice/tracks"} {
-		config := Config{Geo: Geo{GPX: GeoGPX{Root: input}}}
-		if got := config.GeoGPXRoot(); got != want {
+		var config config.Config
+		geosettings.Part.Set(&config, geosettings.Geo{GPX: geosettings.GeoGPX{Root: input}})
+		if got := geosettings.Of(config).GeoGPXRoot(); got != want {
 			t.Errorf("root %q = %q, want %q", input, got, want)
 		}
 	}
@@ -395,12 +404,12 @@ func TestPhotoImportDestinationArray(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	source, roots := c.PhotoImportPaths()
+	source, roots := photosettings.Of(c).PhotoImportPaths()
 	if source != "/card" || len(roots) != 2 || roots[0] != "/library-a" || roots[1] != "/library-b" {
 		t.Fatalf("paths = %q, %q", source, roots)
 	}
 	roots[0] = "changed"
-	if c.Photo.Import.Dest[0] != "/library-a" {
+	if photosettings.Part.Get(c).Import.Dest[0] != "/library-a" {
 		t.Fatal("accessor mutated configured destinations")
 	}
 	for _, input := range []string{`{"dest":"/library"}`, `{"dest":[""]}`, `{"dest":["  "]}`, `{"dest":["/library"],"destination":"/legacy"}`} {
@@ -413,7 +422,7 @@ func TestPhotoImportDestinationArray(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, roots := c.PhotoImportPaths()
+		_, roots := photosettings.Of(c).PhotoImportPaths()
 		if len(roots) != 0 {
 			t.Fatalf("default destinations = %q", roots)
 		}
@@ -421,7 +430,7 @@ func TestPhotoImportDestinationArray(t *testing.T) {
 }
 
 func TestRemovedBoxConfigIsIgnored(t *testing.T) {
-	loaded, err := LoadDir(writeConfig(t, `{"box":{"nope":1},"conf":{"root":"/synthetic/generator"}}`))
+	loaded, err := registry().LoadDir(writeConfig(t, `{"box":{"nope":1},"conf":{"root":"/synthetic/generator"}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -431,29 +440,33 @@ func TestRemovedBoxConfigIsIgnored(t *testing.T) {
 	if err := loaded.PartErr("conf"); err != nil {
 		t.Fatal(err)
 	}
-	if loaded.Conf.Root != "/synthetic/generator" {
-		t.Fatalf("conf root = %q", loaded.Conf.Root)
+	if confsettings.Part.Get(loaded).Root != "/synthetic/generator" {
+		t.Fatalf("conf root = %q", confsettings.Part.Get(loaded).Root)
 	}
 }
 
 func TestPhotoImportProfilesAreChecked(t *testing.T) {
-	valid := PhotoImportProfile{Source: "/card", Dest: []string{"/library"}}
-	for name, profile := range map[string]PhotoImportProfile{
+	valid := photosettings.PhotoImportProfile{Source: "/card", Dest: []string{"/library"}}
+	for name, profile := range map[string]photosettings.PhotoImportProfile{
 		"bad name":   valid,
 		"no-source":  {Dest: []string{"/library"}},
 		"no-dest":    {Source: "/card"},
 		"duplicates": {Source: "/card", Dest: []string{"/library"}, Duplicates: "replace"},
 		"workers":    {Source: "/card", Dest: []string{"/library"}, Workers: 9},
 	} {
-		c := Default()
-		c.Photo.Import.Profiles = map[string]PhotoImportProfile{name: profile}
-		if err := checkPhoto(&c); err == nil {
+		c := config.Default()
+		photosettings.Part.Update(&c, func(part *photosettings.Photo) {
+			part.Import.Profiles = map[string]photosettings.PhotoImportProfile{name: profile}
+		})
+		if err := photosettings.Validate(photosettings.Part.Get(c)); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
 	}
-	c := Default()
-	c.Photo.Import.Profiles = map[string]PhotoImportProfile{"card_1": valid}
-	if err := checkPhoto(&c); err != nil {
+	c := config.Default()
+	photosettings.Part.Update(&c, func(part *photosettings.Photo) {
+		part.Import.Profiles = map[string]photosettings.PhotoImportProfile{"card_1": valid}
+	})
+	if err := photosettings.Validate(photosettings.Part.Get(c)); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -465,14 +478,14 @@ func TestCaptureEntryTemplatesAreInTheVault(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := loaded.CaptureObsidian().Templates; got != DefaultCaptureObsidianTemplates {
+	if got := capturesettings.Of(loaded).CaptureObsidian().Templates; got != capturesettings.DefaultCaptureObsidianTemplates {
 		t.Errorf("default templates = %q", got)
 	}
 	loaded, err = LoadPath(writeConfig(t, `{"capture": {"obsidian": {"vault": "/v", "templates": "Elsewhere/Entries"}}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := loaded.CaptureObsidian().Templates; got != "Elsewhere/Entries" {
+	if got := capturesettings.Of(loaded).CaptureObsidian().Templates; got != "Elsewhere/Entries" {
 		t.Errorf("configured templates = %q", got)
 	}
 }

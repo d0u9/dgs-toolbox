@@ -73,8 +73,8 @@ type App struct {
 	ID          string
 	Name        string
 	Description string
-	// NoConfigPart declares that the app has no configuration part named by ID.
-	NoConfigPart bool
+	// ConfigPart describes the app configuration file, when it has one.
+	ConfigPart config.Registration
 	// Direct exposes an app with one command as `dgs <app>` and launches that
 	// command immediately instead of opening an app-scoped picker.
 	Direct   bool
@@ -107,6 +107,9 @@ type Runner func(Launch) error
 // one of Run and RunWithConfig, a direct app without exactly one command, a group that runs or takes flags, and a report
 // flag a workspace flag of the same command also names.
 func (a App) Check() error {
+	if name := a.ConfigPart.Name(); name != "" && name != a.ID {
+		return fmt.Errorf("dgs %s: configuration part has name %s", a.ID, name)
+	}
 	if a.Direct && len(a.Commands) != 1 {
 		return fmt.Errorf("dgs %s: a direct app has exactly one command", a.ID)
 	}

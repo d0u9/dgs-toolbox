@@ -2,7 +2,9 @@ package photo
 
 import (
 	"context"
+	photosettings "dgs-toolbox/internal/apps/photo/settings"
 	"dgs-toolbox/internal/desktop"
+	"dgs-toolbox/internal/text"
 	"errors"
 	"fmt"
 	"io"
@@ -18,7 +20,6 @@ import (
 	"dgs-toolbox/internal/apps/photo/photofile"
 	"dgs-toolbox/internal/apps/photo/postprocess"
 	"dgs-toolbox/internal/apps/photo/skipdirs"
-	"dgs-toolbox/internal/config"
 	"dgs-toolbox/internal/homepath"
 	"dgs-toolbox/internal/tui"
 	"dgs-toolbox/internal/tui/confirm"
@@ -110,7 +111,7 @@ type scanSummary struct {
 	// creates it. It is shown, because the empty mount point of an unmounted
 	// disk looks the same and would receive the photos on the local disk.
 	destinationMissing bool
-	// days are each Source shot's capture day, by pairKey, for Range.
+	// days are each Source shot's capture day, by photofile.PairKey, for Range.
 	days map[string]string
 }
 
@@ -284,7 +285,7 @@ type importModel struct {
 	pendingExit          bool
 	pendingReturn        bool
 	profileNames         []string // the configured profiles, in name order
-	profiles             map[string]config.PhotoImportProfile
+	profiles             map[string]photosettings.PhotoImportProfile
 	profileIndex         int               // the profile under the cursor; len(profileNames) is Manual
 	profileFocus         bool              // Setup's cursor is in Profiles
 	activeProfile        string            // the profile the scan ran with, "" for Manual
@@ -520,13 +521,6 @@ func photoKind(path string) mediaKind {
 	return mediaOther
 }
 
-func pairKey(path string) string {
-	directory := filepath.ToSlash(filepath.Dir(filepath.FromSlash(path)))
-	name := filepath.Base(filepath.FromSlash(path))
-	extension := filepath.Ext(name)
-	return strings.ToLower(filepath.ToSlash(filepath.Join(directory, name[:len(name)-len(extension)])))
-}
-
 // classifySidecars is filename-only inventory work. EXIF inspection and
 // capture-date destination planning are deliberately outside the current UI
 // change.
@@ -536,9 +530,9 @@ func classifySidecars(files []scannedFile) {
 	for index := range files {
 		files[index].mediaKind = photoKind(files[index].path)
 		if files[index].mediaKind == mediaJPEG {
-			jpegByStem[pairKey(files[index].path)] = index
+			jpegByStem[photofile.PairKey(files[index].path)] = index
 		} else if files[index].mediaKind == mediaRAW {
-			key := pairKey(files[index].path)
+			key := photofile.PairKey(files[index].path)
 			rawByStem[key] = append(rawByStem[key], index)
 		}
 	}
@@ -1370,7 +1364,7 @@ func (m importModel) filteredSource() []scannedFile {
 		}
 	}
 	// An invalid Range filters nothing here; Processing refuses it.
-	if within, err := parseDateRange(m.controls.Value(rangeID)); err == nil && within.set() {
+	if within, err := photofile.ParseDateRange(m.controls.Value(rangeID)); err == nil && within.Set() {
 		files, _ = withinRange(files, m.scan.days, within)
 	}
 	return files
@@ -1471,7 +1465,7 @@ func (m importModel) startProcessing() (tea.Model, tea.Cmd) {
 		m.actionNotice = "Replace is unavailable until atomic backup and rollback are implemented"
 		return m, nil
 	}
-	if _, err := parseDateRange(m.controls.Value(rangeID)); err != nil {
+	if _, err := photofile.ParseDateRange(m.controls.Value(rangeID)); err != nil {
 		m.actionNotice = err.Error()
 		return m, nil
 	}
@@ -1679,9 +1673,9 @@ func (m *importModel) openResult() {
 	}
 	items := make([]scrolllist.Item, 0, len(m.processing.results))
 	for _, result := range m.processing.results {
-		label := fmt.Sprintf("✓  %s  ·  %s  ·  SHA-256 MATCH", filepath.Base(result.Destination), formatBytes(result.Size))
+		label := fmt.Sprintf("✓  %s  ·  %s  ·  SHA-256 MATCH", filepath.Base(result.Destination), text.Bytes(result.Size))
 		if outcome, ok := organized[result.Destination]; ok && outcome.Status == postprocess.Moved {
-			label = fmt.Sprintf("✓  %s/%s  ·  %s  ·  SHA-256 MATCH", outcome.Date, filepath.Base(result.Destination), formatBytes(result.Size))
+			label = fmt.Sprintf("✓  %s/%s  ·  %s  ·  SHA-256 MATCH", outcome.Date, filepath.Base(result.Destination), text.Bytes(result.Size))
 		}
 		if result.Phase == importer.PhaseSkipped {
 			label = fmt.Sprintf("–  %s  ·  conflict skipped", filepath.Base(result.Destination))
@@ -2000,7 +1994,7 @@ func (m importModel) resultView() string {
 	actionsFocused := m.resultFields.Current() == "result-actions"
 	results := m.resultList
 	results.SetSize(rightWidth-4, lowerHeight-3)
-	leftContent := importNoteStyle.Render(fmt.Sprintf("%d verified files · %s", len(m.processing.verified), formatBytes(bytes))) + "\n" +
+	leftContent := importNoteStyle.Render(fmt.Sprintf("%d verified files · %s", len(m.processing.verified), text.Bytes(bytes))) + "\n" +
 		results.View(filesFocused, importSectionStyle, importNoteStyle)
 	filesPane := fieldset.ViewFocused("Verified files", leftContent, rightWidth, filesFocused)
 
@@ -2182,7 +2176,7 @@ func imported(phase importer.Phase) bool {
 }
 
 func (m importModel) publishedLine() string {
-	line := fmt.Sprintf("Published %s   Skipped %d   Failed %d", formatBytes(m.publishedBytes()), m.processing.skipped, m.processing.failed)
+	line := fmt.Sprintf("Published %s   Skipped %d   Failed %d", text.Bytes(m.publishedBytes()), m.processing.skipped, m.processing.failed)
 	if m.processing.existing > 0 {
 		line += fmt.Sprintf("   Already present %d", m.processing.existing)
 	}
@@ -2648,7 +2642,7 @@ func (m importModel) importSummaryView(width int) string {
 		}
 		lines = []string{
 			fmt.Sprintf("Eligible       %s", fileCount(plan.eligible)),
-			fmt.Sprintf("Source bytes   %s", formatBytes(bytes)),
+			fmt.Sprintf("Source bytes   %s", text.Bytes(bytes)),
 			fmt.Sprintf("Name conflicts %s", fileCount(plan.duplicates)),
 			fmt.Sprintf("To check       %s", fileCount(plan.checks)),
 			"Copy count after content checks",
@@ -2713,20 +2707,7 @@ func inventorySummary(files []scannedFile) string {
 	for _, file := range files {
 		bytes += file.size
 	}
-	return fileCount(len(files)) + " · " + formatBytes(bytes)
-}
-
-func formatBytes(bytes int64) string {
-	if bytes < 1024 {
-		return fmt.Sprintf("%d B", bytes)
-	}
-	if bytes < 1024*1024 {
-		return fmt.Sprintf("%.1f KB", float64(bytes)/1024)
-	}
-	if bytes < 1024*1024*1024 {
-		return fmt.Sprintf("%.1f MB", float64(bytes)/(1024*1024))
-	}
-	return fmt.Sprintf("%.1f GB", float64(bytes)/(1024*1024*1024))
+	return fileCount(len(files)) + " · " + text.Bytes(bytes)
 }
 
 func (m importModel) parametersView(width int, focused bool) string {

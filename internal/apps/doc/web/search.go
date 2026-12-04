@@ -1,6 +1,7 @@
 package web
 
 import (
+	"dgs-toolbox/internal/webui"
 	"net/http"
 	"strings"
 
@@ -52,20 +53,20 @@ func (s server) texts() ([]search.Doc, []tree.Item, error) {
 func (s server) search(w http.ResponseWriter, r *http.Request) {
 	docs, unread, err := s.texts()
 	if err != nil {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, searchJSON{Hits: search.Find(docs, r.URL.Query().Get("q"), search.DefaultSnippet), Unread: len(unread)})
+	webui.WriteJSON(w, http.StatusOK, searchJSON{Hits: search.Find(docs, r.URL.Query().Get("q"), search.DefaultSnippet), Unread: len(unread)})
 }
 
 func (s server) similar(w http.ResponseWriter, r *http.Request) {
 	docs, unread, err := s.texts()
 	if err != nil {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return
 	}
 	hits := search.More(docs, r.URL.Query().Get("item"), search.DefaultSimilar, DefaultSimilarLimit)
-	writeJSON(w, http.StatusOK, searchJSON{Hits: hits, Unread: len(unread)})
+	webui.WriteJSON(w, http.StatusOK, searchJSON{Hits: hits, Unread: len(unread)})
 }
 
 // readAll has the text of every Item not yet read queued, behind whatever
@@ -73,11 +74,11 @@ func (s server) similar(w http.ResponseWriter, r *http.Request) {
 func (s server) readAll(w http.ResponseWriter, _ *http.Request) {
 	_, unread, err := s.texts()
 	if err != nil {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return
 	}
 	for _, item := range unread {
 		s.reader.Ahead(s.documents.PDF(item, item.CurrentDigest()), item.CurrentDigest())
 	}
-	writeJSON(w, http.StatusOK, map[string]int{"queued": len(unread)})
+	webui.WriteJSON(w, http.StatusOK, map[string]int{"queued": len(unread)})
 }

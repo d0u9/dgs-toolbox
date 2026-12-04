@@ -21,6 +21,8 @@ test('Open and Save expose the folder path through a keyboard-accessible button'
       listTable:()=>({draw(){}}),iconSvg:()=>'',closeMenu(){},textInput:()=>document.createElement('input'),
       fetch:async()=>({ok:true,json:async()=>({path:'/data',parent:'/',dirs:[{path:'/data/folder-a',name:'folder-a'}],files:[]})}),
     });
+    const requester=readFileSync(new URL('./assets/api.js',import.meta.url),'utf8');
+    vm.runInContext(requester.replace(/^export /gm,''),context);
     const api=vm.runInContext(`(()=>{${code.replace(/^import .*;\n/gm,'').replace(/^export /gm,'')}return {openFile,saveFile};})()`,context);
     const pending=api[mode]({folder:'/data',places:[],name:'Synthetic.gpx'});
     await new Promise(setImmediate);

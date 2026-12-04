@@ -82,7 +82,7 @@ func buildGraph(l InspectData, title string) webgraph.Graph {
 		}
 		seenGroup[group] = true
 		detail := ""
-		if _, isUser := l.Inv.Users[group]; isUser {
+		if l.Inv.IsUser(group) {
 			detail = "devices"
 		}
 		g.Groups = append(g.Groups, webgraph.Group{
@@ -236,19 +236,11 @@ func buildGraph(l InspectData, title string) webgraph.Graph {
 	for _, sh := range t.Shapes {
 		container[sh.Instance] = sh.Container
 	}
-	authored := map[string]bool{}
-	for _, n := range l.Inv.Nodes {
-		if n.Broken != "" {
-			continue
-		}
-		for inst := range l.Resolved.Programs(n) {
-			authored[inst.ID] = true
-		}
-	}
 	for _, e := range t.Edges {
 		kind := kindHop
+		_, _, authored := l.Resolved.Program(e.From, resolve.SkipBroken)
 		switch {
-		case !authored[e.From]:
+		case !authored:
 			kind = kindEntry
 		case container[e.From] != "" && container[e.From] == container[e.To]:
 			kind = kindLocal
@@ -287,21 +279,11 @@ const (
 // one switch, since the name is what a reader picks by.
 func graphFilters(l InspectData) []webgraph.Filter {
 	var out []webgraph.Filter
-	for _, name := range l.Inv.Networks {
-		out = append(out, webgraph.Filter{ID: filterNetwork + name, Label: name, Detail: l.Inv.NetworkInfo[name].Subnet})
+	for name := range l.Inv.NetworkNames() {
+		out = append(out, webgraph.Filter{ID: filterNetwork + name, Label: name, Detail: l.Inv.Network(name).Subnet})
 	}
-	seen := map[string]bool{}
-	for _, n := range l.Inv.Nodes {
-		if n.Broken != "" {
-			continue
-		}
-		for _, c := range n.Containers {
-			if seen[c.Name] {
-				continue
-			}
-			seen[c.Name] = true
-			out = append(out, webgraph.Filter{ID: filterBridge + c.Name, Label: c.Name + " (container)", Detail: c.Subnet})
-		}
+	for c := range l.Inv.ContainerNetworks() {
+		out = append(out, webgraph.Filter{ID: filterBridge + c.Name, Label: c.Name + " (container)", Detail: c.Subnet})
 	}
 	return append(out, webgraph.Filter{ID: filterLoopback, Label: "loopback", Detail: "two processes on one machine"})
 }
@@ -336,38 +318,19 @@ func addJoins(g *webgraph.Graph, from, node string, inst inventory.Program, join
 
 // bridgeUsed reports whether any instance on nodeID joins network.
 func bridgeUsed(l InspectData, nodeID, network string) bool {
-	for _, n := range l.Inv.Nodes {
-		if n.ID != nodeID || n.Broken != "" {
-			continue
-		}
-		for inst := range l.Resolved.Programs(n) {
-			if _, ok := inst.Containers[network]; ok {
-				return true
-			}
-		}
-	}
-	return false
+	return l.Resolved.ContainerUsed(nodeID, network)
 }
 
 // nodeContainers is one node's container networks, in its order.
 func nodeContainers(l InspectData, nodeID string) []inventory.ContainerNetwork {
-	for _, n := range l.Inv.Nodes {
-		if n.ID == nodeID && n.Broken == "" {
-			return n.Containers
-		}
-	}
-	return nil
+	node, _ := l.Resolved.Node(nodeID, resolve.SkipBroken)
+	return node.Containers
 }
 
-// containersOf is the container networks inst joins on its node, in the
-// node's order.
+// containersOf is the container networks inst joins on its node, in the node's order.
 func containersOf(l InspectData, nodeID string, inst inventory.Program) []inventory.ContainerNetwork {
-	for _, n := range l.Inv.Nodes {
-		if n.ID == nodeID && n.Broken == "" {
-			return n.JoinedContainers(inst)
-		}
-	}
-	return nil
+	node, _ := l.Resolved.Node(nodeID, resolve.SkipBroken)
+	return node.JoinedContainers(inst)
 }
 
 // joinedLabels says, for a process box, what its container box does not: a
@@ -393,30 +356,14 @@ func joinedLabels(inst inventory.Program, joined []inventory.ContainerNetwork) [
 // their own, tagged with the network their address is on. They run no
 // instance, so no line reaches them.
 func addHosts(l InspectData, g *webgraph.Graph) {
-	if len(l.Inv.Hosts) == 0 {
-		return
-	}
-	ids := make([]string, 0, len(l.Inv.Hosts))
-	bound := map[string]bool{}
-	for _, n := range l.Inv.Nodes {
-		if n.Host != "" {
-			bound[n.Host] = true
-		}
-	}
-	for id := range l.Inv.Hosts {
-		if bound[id] {
-			continue
-		}
-		ids = append(ids, id)
-	}
+	ids := l.Inv.StandaloneHosts()
 	if len(ids) == 0 {
 		return
 	}
-	sort.Strings(ids)
 	const box = "hosts:"
 	tags := map[string]bool{}
 	for _, id := range ids {
-		h := l.Inv.Hosts[id]
+		h, _ := l.Inv.Host(id)
 		hostTags := hostNetworkTags(h)
 		for _, tag := range hostTags {
 			tags[tag] = true
@@ -533,13 +480,12 @@ func principalOn(l InspectData, e topology.Edge) string {
 			return u.Account(key, ci.Credential)
 		}
 		if ci.User != "" {
-			return name(l.Inv.Users[ci.User], ci.User)
+			user, _ := l.Inv.User(ci.User)
+			return name(user, ci.User)
 		}
-		for _, n := range l.Inv.Nodes {
-			if n.ID != ci.Node || n.Broken != "" {
-				continue
-			}
-			return name(l.Inv.Users[n.Owner], n.Owner)
+		if n, ok := l.Resolved.Node(ci.Node, resolve.SkipBroken); ok {
+			user, _ := l.Inv.User(n.Owner)
+			return name(user, n.Owner)
 		}
 		return ci.ID
 	}
@@ -551,31 +497,29 @@ func principalOn(l InspectData, e topology.Edge) string {
 // connection. NAT is why they cannot be one field, and why both belong on the
 // picture.
 func nodeNetworks(l InspectData, nodeID string) []string {
-	for _, n := range l.Inv.Nodes {
-		if n.ID != nodeID || n.Broken != "" {
-			continue
-		}
-		names := make([]string, 0, len(n.Networks))
-		for name := range n.Networks {
-			names = append(names, name)
-		}
-		sort.Strings(names)
-		var out []string
-		for _, name := range names {
-			out = append(out, name+" "+n.Networks[name])
-		}
-		if len(n.Reaches) > 0 {
-			out = append(out, "reaches "+strings.Join(n.Reaches, ", "))
-		}
-		if n.Host != "" {
-			out = append(out, "host "+n.Host)
-			if h, ok := l.Inv.Hosts[n.Host]; ok {
-				out = append(out, hostInventoryLines(h)...)
-			}
-		}
-		return out
+	n, ok := l.Resolved.Node(nodeID, resolve.SkipBroken)
+	if !ok {
+		return nil
 	}
-	return nil
+	names := make([]string, 0, len(n.Networks))
+	for name := range n.Networks {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	var out []string
+	for _, name := range names {
+		out = append(out, name+" "+n.Networks[name])
+	}
+	if len(n.Reaches) > 0 {
+		out = append(out, "reaches "+strings.Join(n.Reaches, ", "))
+	}
+	if n.Host != "" {
+		out = append(out, "host "+n.Host)
+		if h, ok := l.Inv.Host(n.Host); ok {
+			out = append(out, hostInventoryLines(h)...)
+		}
+	}
+	return out
 }
 
 // hostNetworks lists every network scope a host's interfaces, endpoints and
@@ -610,7 +554,8 @@ func nodeNetworkTags(l InspectData, id string) []string {
 	if n.Host == "" {
 		return nil
 	}
-	return hostNetworkTags(l.Inv.Hosts[n.Host])
+	host, _ := l.Inv.Host(n.Host)
+	return hostNetworkTags(host)
 }
 
 // portTooltip is what hovering one port shows: the machine it listens on and
@@ -641,22 +586,17 @@ func instanceTooltip(l InspectData, sh topology.Shape) string {
 	case sh.Owner != "":
 		lines = append(lines, "for "+sh.Owner+" (unmanaged)")
 	}
-	for _, n := range l.Inv.Nodes {
-		for inst := range l.Resolved.Programs(n) {
-			if inst.ID != sh.Instance {
-				continue
+	if inst, _, ok := l.Resolved.Program(sh.Instance, resolve.IncludeBroken); ok {
+		for _, port := range sortedPortNames(inst.Ports) {
+			var who []string
+			for _, p := range l.Derived.Principals(sh.Instance, port) {
+				who = append(who, p.Name)
 			}
-			for _, port := range sortedPortNames(inst.Ports) {
-				var who []string
-				for _, p := range l.Derived.Principals(sh.Instance, port) {
-					who = append(who, p.Name)
-				}
-				line := portLabel(port, inst.Ports[port])
-				if len(who) > 0 {
-					line += ": " + strings.Join(who, ", ")
-				}
-				lines = append(lines, line)
+			line := portLabel(port, inst.Ports[port])
+			if len(who) > 0 {
+				line += ": " + strings.Join(who, ", ")
 			}
+			lines = append(lines, line)
 		}
 	}
 	return strings.Join(lines, "\n")

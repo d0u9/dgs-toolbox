@@ -19,12 +19,12 @@ import (
 	"unicode/utf8"
 
 	"dgs-toolbox/internal/homepath"
+	"dgs-toolbox/internal/text"
 	"dgs-toolbox/internal/tui/clipboard"
 	tuiconfirm "dgs-toolbox/internal/tui/confirm"
 	"dgs-toolbox/internal/tui/fileexplorer"
 	"dgs-toolbox/internal/tui/form"
 	"dgs-toolbox/internal/tui/scrolllist"
-	"dgs-toolbox/internal/tui/text"
 	"dgs-toolbox/internal/tui/tristate"
 	"github.com/d0u9/rhumb/target"
 

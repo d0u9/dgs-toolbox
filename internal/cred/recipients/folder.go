@@ -9,6 +9,7 @@ package recipients
 
 import (
 	"bytes"
+	"dgs-toolbox/internal/cred/diag"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -79,30 +80,14 @@ type Group struct {
 	Hosts []string
 }
 
-// Severity says whether a problem left its file out.
-type Severity int
+type Severity = diag.Severity
 
 const (
-	// Warning leaves the file loaded.
-	Warning Severity = iota
-	// Error leaves the file out.
-	Error
+	Warning = diag.Warning
+	Error   = diag.Error
 )
 
-func (s Severity) String() string {
-	if s == Error {
-		return "error"
-	}
-	return "warning"
-}
-
-// Problem is something wrong in the folder.
-type Problem struct {
-	Severity Severity
-	// File is relative to the folder.
-	File    string
-	Message string
-}
+type Problem = diag.Problem
 
 // Folder is a loaded recipient folder.
 type Folder struct {
@@ -217,7 +202,7 @@ func Load(root string) (Folder, error) {
 		return strings.ToLower(folder.Groups[i].Name) < strings.ToLower(folder.Groups[j].Name)
 	})
 	sort.SliceStable(folder.Problems, func(i, j int) bool {
-		return folder.Problems[i].File < folder.Problems[j].File
+		return folder.Problems[i].Path < folder.Problems[j].Path
 	})
 	return folder, nil
 }
@@ -227,7 +212,7 @@ type loader struct {
 }
 
 func (l *loader) report(severity Severity, file, format string, args ...any) {
-	l.folder.Problems = append(l.folder.Problems, Problem{Severity: severity, File: file, Message: fmt.Sprintf(format, args...)})
+	l.folder.Problems = append(l.folder.Problems, Problem{Severity: severity, Path: file, Message: fmt.Sprintf(format, args...)})
 }
 
 // list returns the .json files of one subdirectory, relative to the root. A

@@ -24,28 +24,28 @@ func ownRenameGPX(t *testing.T) string {
 }
 
 func TestRenameDraftKeepsItsContents(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
-	path := drafts.create("Original")
-	state, _ := drafts.get(path)
+	path := testSession(t).drafts.create("Original")
+	state, _ := testSession(t).drafts.get(path)
 	state.Names = map[string]string{"t0": "Held name"}
-	if err := drafts.set(path, state); err != nil {
+	if err := testSession(t).drafts.set(path, state); err != nil {
 		t.Fatal(err)
 	}
-	defer drafts.remove(path)
+	defer testSession(t).drafts.remove(path)
 	code, result := send(t, server, http.MethodPut, "/api/file-name", map[string]any{"path": path, "name": "Renamed"})
 	if code != http.StatusOK {
 		t.Fatalf("rename = %d %v", code, result)
 	}
 	target := result["path"].(string)
-	defer drafts.remove(target)
+	defer testSession(t).drafts.remove(target)
 	if draftName(target) != "Renamed" {
 		t.Fatalf("target = %q", target)
 	}
-	if _, ok := drafts.get(path); ok {
+	if _, ok := testSession(t).drafts.get(path); ok {
 		t.Fatal("old draft remains")
 	}
-	held, ok := drafts.get(target)
+	held, ok := testSession(t).drafts.get(target)
 	if !ok || held.Names["t0"] != "Held name" {
 		t.Fatal("draft edits lost")
 	}
@@ -57,12 +57,12 @@ func TestRenameDraftKeepsItsContents(t *testing.T) {
 }
 
 func TestRenameOwnFilePreservesBytesAndPendingEdits(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	path := ownRenameGPX(t)
 	target := filepath.Join(filepath.Dir(path), "Renamed.gpx")
-	defer pending.drop(path)
-	defer pending.drop(target)
+	defer testSession(t).pending.drop(path)
+	defer testSession(t).pending.drop(target)
 	if code, _ := send(t, server, http.MethodPut, "/api/part-name", map[string]any{"path": path, "key": "t0", "name": "Edited walk"}); code != http.StatusOK {
 		t.Fatalf("part-name = %d", code)
 	}
@@ -83,7 +83,7 @@ func TestRenameOwnFilePreservesBytesAndPendingEdits(t *testing.T) {
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatalf("old file exists: %v", err)
 	}
-	if pending.has(path) || !pending.has(target) {
+	if testSession(t).pending.has(path) || !testSession(t).pending.has(target) {
 		t.Fatal("pending edits did not follow rename")
 	}
 	var track trackJSON
@@ -95,13 +95,13 @@ func TestRenameOwnFilePreservesBytesAndPendingEdits(t *testing.T) {
 		t.Fatalf("save = %d %v", code, result)
 	}
 	parsed, err := gpxfile.Open(target)
-	if err != nil || parsed.Tracks[0].Name != "Edited walk" || pending.has(target) {
+	if err != nil || parsed.Tracks[0].Name != "Edited walk" || testSession(t).pending.has(target) {
 		t.Fatalf("saved renamed file = %+v %v", parsed, err)
 	}
 }
 
 func TestRenameOwnFileMovesCompanionSidecar(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	path := ownRenameGPX(t)
 	if err := os.WriteFile(sidecar.PathFor(path), []byte("synthetic companion"), 0600); err != nil {
@@ -121,7 +121,7 @@ func TestRenameOwnFileMovesCompanionSidecar(t *testing.T) {
 }
 
 func TestRenameRejectsInvalidNamesAndOccupiedTargets(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	source := ownRenameGPX(t)
 	original, err := os.ReadFile(source)
@@ -175,7 +175,7 @@ func TestRenameRejectsInvalidNamesAndOccupiedTargets(t *testing.T) {
 }
 
 func TestDraftNamesKeepDotsAndRejectInvalidNames(t *testing.T) {
-	handler := Handler(Settings{})
+	handler := testHandler(t, Settings{})
 	for _, name := range []string{"Trip.v2", "Trip.v2.GPX", " Trip.v2 "} {
 		body, err := json.Marshal(map[string]string{"name": name})
 		if err != nil {
@@ -194,7 +194,7 @@ func TestDraftNamesKeepDotsAndRejectInvalidNames(t *testing.T) {
 		if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 			t.Fatal(err)
 		}
-		defer drafts.remove(result.Path)
+		defer testSession(t).drafts.remove(result.Path)
 		if draftName(result.Path) != "Trip.v2" {
 			t.Fatalf("name truncated: %s", draftName(result.Path))
 		}
@@ -225,12 +225,12 @@ func TestNamedGPXRejectsBareExtension(t *testing.T) {
 }
 
 func TestFileNameIsHeldThenWrittenAndSurvivesFileRename(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	path := ownRenameGPX(t)
 	target := filepath.Join(filepath.Dir(path), "Other file.gpx")
-	defer pending.drop(path)
-	defer pending.drop(target)
+	defer testSession(t).pending.drop(path)
+	defer testSession(t).pending.drop(target)
 	if code, _ := send(t, server, http.MethodPut, "/api/part-name", map[string]any{"path": path, "key": "f", "name": "Hike"}); code != http.StatusOK {
 		t.Fatalf("part-name = %d", code)
 	}
@@ -258,13 +258,13 @@ func TestFileNameIsHeldThenWrittenAndSurvivesFileRename(t *testing.T) {
 }
 
 func TestRestoreNameOfRecording(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	path := filepath.Join(t.TempDir(), "rec.gpx")
 	if err := os.WriteFile(path, []byte(`<gpx version="1.1" creator="device"><metadata><name>Recorded</name></metadata><trk><trkseg><trkpt lat="1" lon="1"/></trkseg></trk></gpx>`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	defer pending.drop(path)
+	defer testSession(t).pending.drop(path)
 	send(t, server, http.MethodPut, "/api/part-name", map[string]any{"path": path, "key": "f", "name": "Given"})
 	send(t, server, http.MethodPost, "/api/save", map[string]any{"path": path})
 	var track trackJSON
@@ -283,7 +283,7 @@ func TestRestoreNameOfRecording(t *testing.T) {
 }
 
 func TestRenameRecordingWithPhotos(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "rec.gpx")

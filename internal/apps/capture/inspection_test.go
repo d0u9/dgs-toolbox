@@ -2,6 +2,7 @@ package capture
 
 import (
 	"bytes"
+	"dgs-toolbox/internal/text"
 	"encoding/binary"
 	"image"
 	"image/color"
@@ -148,7 +149,7 @@ func TestWAVDuration(t *testing.T) {
 		t.Fatal(err)
 	}
 	duration, ok := audioDuration(path)
-	if !ok || formatDuration(duration) != "0:01" {
+	if !ok || text.ClockDuration(duration) != "0:01" {
 		t.Fatalf("WAV duration = %v, %v", duration, ok)
 	}
 }

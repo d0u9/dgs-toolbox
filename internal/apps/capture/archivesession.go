@@ -2,7 +2,7 @@ package capture
 
 import (
 	"dgs-toolbox/internal/entrytemplate"
-	"dgs-toolbox/internal/tui/text"
+	"dgs-toolbox/internal/text"
 	"encoding/json"
 	"fmt"
 	"path/filepath"
@@ -967,7 +967,7 @@ func (m archiveModel) detail(width int) string {
 		}
 	}
 	if mark := entry.record.Discard; mark != nil {
-		lines = append(lines, runFailedStyle.Render(truncate("✕ Marked to discard "+entrytemplate.FormatTimestampDay(mark.DiscardedAt)+" — reject it", width)))
+		lines = append(lines, runFailedStyle.Render(text.Truncate("✕ Marked to discard "+entrytemplate.FormatTimestampDay(mark.DiscardedAt)+" — reject it", width)))
 	}
 	lines = append(lines, "", divider.Labelled("PAYLOAD", width))
 	if len(entry.index.Payload) == 0 {
@@ -987,7 +987,7 @@ func (m archiveModel) detail(width int) string {
 		// The run is headed by when it happened and what it ran. Both are
 		// longer than a key column, so they head the block rather than sitting
 		// either side of one.
-		lines = append(lines, scanMutedStyle.Render(truncate(entrytemplate.FormatTimestampDay(run.OrganizedAt)+"  ·  "+run.RecipeName, width)))
+		lines = append(lines, scanMutedStyle.Render(text.Truncate(entrytemplate.FormatTimestampDay(run.OrganizedAt)+"  ·  "+run.RecipeName, width)))
 		for _, action := range run.Actions {
 			marker := "✓"
 			if !action.Executed {

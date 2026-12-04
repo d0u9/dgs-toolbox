@@ -66,6 +66,7 @@ type directoryReadMsg struct {
 // Nodes are read only when expanded and retained until the popup is closed.
 type Model struct {
 	id              int64
+	trash           func(string) (string, error)
 	root            *directoryNode
 	visible         []*directoryNode
 	selected        int
@@ -97,6 +98,7 @@ func New(root string, width, height int, options ...Option) Model {
 	}
 	tree := Model{
 		id:         explorerID.Add(1),
+		trash:      desktop.Trash,
 		root:       node,
 		viewport:   viewport.New(max(1, width), max(1, height)),
 		filter:     configuration.filter,
@@ -390,7 +392,7 @@ func (t Model) updateAction(msg tea.KeyMsg) (Model, string, tea.Cmd) {
 		case "y", "Y":
 			path := t.target.path
 			t.action = actionNone
-			return t, "", runOperation(t.id, deleteEntry, path, "")
+			return t, "", runOperation(t.id, deleteEntry, path, "", t.trash)
 		case "n", "N":
 			t.action = actionNone
 			t.target = nil
@@ -475,7 +477,7 @@ func (t Model) updateAction(msg tea.KeyMsg) (Model, string, tea.Cmd) {
 		}
 		t.action = actionNone
 		t.editor.Blur()
-		return t, "", runOperation(t.id, kind, source, destination)
+		return t, "", runOperation(t.id, kind, source, destination, t.trash)
 	}
 	var cmd tea.Cmd
 	t.editor, cmd = t.editor.Update(msg)

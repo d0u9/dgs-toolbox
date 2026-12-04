@@ -1,6 +1,7 @@
 package doc
 
 import (
+	docsettings "dgs-toolbox/internal/apps/doc/settings"
 	"fmt"
 	"io"
 	"os"
@@ -19,7 +20,7 @@ import (
 // PDFs, or why it does not: every condition asked, the branch taken, and
 // what each part of the layout wrote. It changes nothing.
 func explainAction(_ io.Reader, out io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
-	named, err := global.DocTreeNamed(flags.String("tree"))
+	named, err := docsettings.Of(global).DocTreeNamed(flags.String("tree"))
 	if err != nil {
 		return err
 	}

@@ -1,6 +1,7 @@
 package gpx
 
 import (
+	"dgs-toolbox/internal/webui"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -29,11 +30,10 @@ import (
 // planned route, which belongs to the new file and not to an edit of an open
 // one.
 type pendingStore struct {
-	mu    sync.Mutex
-	edits map[string]sidecar.File
+	session *session
+	mu      sync.Mutex
+	edits   map[string]sidecar.File
 }
-
-var pending = &pendingStore{edits: map[string]sidecar.File{}}
 
 // key is what a path is held under: the same file reached by two spellings is
 // one entry.
@@ -72,7 +72,7 @@ func (s *pendingStore) drop(path string) {
 // reverted or discarded is not undone.
 func (s *pendingStore) forget(path string) {
 	s.drop(path)
-	history.forget(path)
+	s.session.history.forget(path)
 }
 
 func (s *pendingStore) has(path string) bool {
@@ -94,8 +94,8 @@ func (s *pendingStore) paths() []string {
 
 // flush writes one file's unsaved edits where they belong and forgets them.
 // A file with nothing unsaved is not written.
-func flush(path string) error {
-	file, ok := pending.get(path)
+func (state *session) flush(path string) error {
+	file, ok := state.pending.get(path)
 	if !ok {
 		return nil
 	}
@@ -108,19 +108,19 @@ func flush(path string) error {
 			return err
 		}
 	}
-	if err := writeSidecarNow(path, file); err != nil {
+	if err := state.writeSidecarNow(path, file); err != nil {
 		return err
 	}
-	pending.drop(path)
+	state.pending.drop(path)
 	if target == "" {
-		history.forget(path)
+		state.history.forget(path)
 	} else if after, err := readDisk(target); err != nil {
-		history.forget(path)
+		state.history.forget(path)
 	} else {
 		before.expect = after.fingerprint()
-		history.record(path, snapshot{file: cloneSidecar(file), held: true, disk: &before})
+		state.history.record(path, snapshot{file: cloneSidecar(file), held: true, disk: &before})
 	}
-	if err := trashUnlinked(path); err != nil {
+	if err := state.trashUnlinked(path); err != nil {
 		return fmt.Errorf("saved %s; photo cleanup failed: %w", path, err)
 	}
 	return nil
@@ -134,7 +134,7 @@ func (a api) saveFiles(w http.ResponseWriter, r *http.Request) {
 		Paths []string `json:"paths"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, errors.New("invalid JSON"))
+		webui.WriteError(w, http.StatusBadRequest, errors.New("invalid JSON"))
 		return
 	}
 	paths := body.Paths
@@ -142,24 +142,24 @@ func (a api) saveFiles(w http.ResponseWriter, r *http.Request) {
 		paths = append(paths, body.Path)
 	}
 	if len(paths) == 0 {
-		paths = pending.paths()
+		paths = a.pending.paths()
 	}
 	saved := []string{}
 	warnings := []string{}
 	for _, path := range paths {
-		if !pending.has(path) {
+		if !a.pending.has(path) {
 			continue
 		}
-		if err := flush(path); err != nil {
-			if pending.has(path) {
-				writeError(w, statusFor(err), err)
+		if err := a.flush(path); err != nil {
+			if a.pending.has(path) {
+				webui.WriteError(w, statusFor(err), err)
 				return
 			}
 			warnings = append(warnings, err.Error())
 		}
 		saved = append(saved, path)
 	}
-	writeJSON(w, map[string]any{"ok": true, "saved": saved, "warnings": warnings})
+	webui.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "saved": saved, "warnings": warnings})
 }
 
 // revertFiles drops unsaved edits: the files read as they are on disk again.
@@ -171,7 +171,7 @@ func (a api) revertFiles(w http.ResponseWriter, r *http.Request) {
 		Paths []string `json:"paths"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, errors.New("invalid JSON"))
+		webui.WriteError(w, http.StatusBadRequest, errors.New("invalid JSON"))
 		return
 	}
 	paths := body.Paths
@@ -179,16 +179,16 @@ func (a api) revertFiles(w http.ResponseWriter, r *http.Request) {
 		paths = append(paths, body.Path)
 	}
 	if len(paths) == 0 {
-		paths = pending.paths()
+		paths = a.pending.paths()
 	}
 	for _, path := range paths {
 		if isDraft(path) {
-			writeError(w, http.StatusBadRequest, errors.New("a new GPX has nothing on disk to go back to; remove it from the workspace instead"))
+			webui.WriteError(w, http.StatusBadRequest, errors.New("a new GPX has nothing on disk to go back to; remove it from the workspace instead"))
 			return
 		}
-		pending.forget(path)
+		a.pending.forget(path)
 	}
-	writeJSON(w, map[string]any{"ok": true})
+	webui.WriteJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
 // closeFiles forgets the undo history, saves included, of files taken out of
@@ -200,21 +200,21 @@ func (a api) closeFiles(w http.ResponseWriter, r *http.Request) {
 		Paths []string `json:"paths"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, errors.New("invalid JSON"))
+		webui.WriteError(w, http.StatusBadRequest, errors.New("invalid JSON"))
 		return
 	}
 	for _, path := range body.Paths {
-		if !pending.has(path) {
-			history.forget(path)
+		if !a.pending.has(path) {
+			a.history.forget(path)
 		}
 	}
-	writeJSON(w, map[string]any{"ok": true})
+	webui.WriteJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
 // unsaved lists the files holding edits that are not on disk, so the page
 // shows the same marks again after it is reloaded.
 func (a api) unsaved(w http.ResponseWriter, _ *http.Request) {
-	paths := pending.paths()
+	paths := a.pending.paths()
 	here := make([]string, 0, len(paths))
 	for _, path := range paths {
 		if isDraft(path) {
@@ -225,5 +225,5 @@ func (a api) unsaved(w http.ResponseWriter, _ *http.Request) {
 			here = append(here, path)
 		}
 	}
-	writeJSON(w, map[string]any{"paths": here})
+	webui.WriteJSON(w, http.StatusOK, map[string]any{"paths": here})
 }

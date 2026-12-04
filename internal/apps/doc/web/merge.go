@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"dgs-toolbox/internal/webui"
 	"errors"
 	"net/http"
 	"os"
@@ -55,15 +56,15 @@ func (s server) mergePlan(w http.ResponseWriter, r *http.Request) {
 	}
 	src, from, err := s.mergeSource(request.Dir)
 	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
 	plan, err := merge.Compute(s.documents, src)
 	if err != nil {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, mergePlanJSON{Plan: plan, Dir: request.Dir, From: from})
+	webui.WriteJSON(w, http.StatusOK, mergePlanJSON{Plan: plan, Dir: request.Dir, From: from})
 }
 
 // mergeRun plans again from what both sides hold now, and applies that with
@@ -78,18 +79,18 @@ func (s server) mergeRun(w http.ResponseWriter, r *http.Request) {
 	defer s.writing.Unlock()
 	src, _, err := s.mergeSource(request.Dir)
 	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
 	plan, err := merge.Compute(s.documents, src)
 	if err != nil {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return
 	}
 	result, err := merge.Apply(context.WithoutCancel(r.Context()), s.documents, src, plan, request.Choices, s.now())
 	if err != nil {
-		writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "result": result})
+		webui.WriteJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "result": result})
 		return
 	}
-	writeJSON(w, http.StatusOK, result)
+	webui.WriteJSON(w, http.StatusOK, result)
 }

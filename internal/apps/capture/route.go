@@ -1,7 +1,7 @@
 package capture
 
 import (
-	"dgs-toolbox/internal/tui/text"
+	sharedtext "dgs-toolbox/internal/text"
 	"encoding/json"
 	"fmt"
 	"path/filepath"
@@ -18,8 +18,8 @@ import (
 	"dgs-toolbox/internal/tui/pageactions"
 	"dgs-toolbox/internal/tui/scrolllist"
 
+	"dgs-toolbox/internal/tui/textedit"
 	"github.com/charmbracelet/bubbles/textarea"
-	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
@@ -78,7 +78,7 @@ type routeModel struct {
 	selections map[string]organizer.Selection
 	fieldRows  []routeFieldRow
 	fieldIndex int
-	editor     textinput.Model
+	editor     textedit.Model
 	editing    bool
 	// note is the multiline editor. A quarter-width column cannot hold a
 	// paragraph, so a multiline field is edited in an overlay over the
@@ -179,7 +179,7 @@ func newRouteModelWithRecipes(root, indexFile string, set organizer.Set) routeMo
 }
 
 func newRouteModelWithSettings(root, indexFile string, set organizer.Set, settings organizer.Settings) routeModel {
-	editor := textinput.New()
+	editor := textedit.New()
 	editor.Prompt = ""
 	note := textarea.New()
 	note.ShowLineNumbers = false
@@ -695,9 +695,9 @@ func dialogGroup(group string, items [][2]string, width int) []string {
 // sentence is not something anyone can agree to.
 func dialogRow(group, key, value string, keyed bool, width int) []string {
 	prefix := strings.Repeat(" ", dialogIndent) +
-		fmt.Sprintf("%-*s", dialogGroupWide, truncate(group, dialogGroupWide-1))
+		fmt.Sprintf("%-*s", dialogGroupWide, sharedtext.Truncate(group, dialogGroupWide-1))
 	if keyed {
-		prefix += fmt.Sprintf("%-*s", dialogKeyWide, truncate(key, dialogKeyWide-1))
+		prefix += fmt.Sprintf("%-*s", dialogKeyWide, sharedtext.Truncate(key, dialogKeyWide-1))
 	}
 	pad := strings.Repeat(" ", lipgloss.Width(prefix))
 	// A bulleted line indents its continuation under the text, not under the
@@ -1086,7 +1086,7 @@ func (m routeModel) beginEdit() (tea.Model, tea.Cmd) {
 	m.editor.SetValue(row.value)
 	m.editor.CursorEnd()
 	m.editor.Focus()
-	return m, textinput.Blink
+	return m, textedit.Blink
 }
 
 func (m routeModel) updateEditor(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
@@ -1815,7 +1815,7 @@ func (m routeModel) fieldRowText(index int, row routeFieldRow, width int) []stri
 		label = shortAction(row.action) + " · " + row.requirement.Label
 		keyWidth = 0
 	} else {
-		label = fmt.Sprintf("%-*s", keyWidth, truncate(label, keyWidth-1))
+		label = fmt.Sprintf("%-*s", keyWidth, sharedtext.Truncate(label, keyWidth-1))
 	}
 
 	value := row.value
@@ -1833,7 +1833,7 @@ func (m routeModel) fieldRowText(index int, row routeFieldRow, width int) []stri
 	}
 	paint := func(line string) string {
 		if selected {
-			return scrolllist.SelectedRowStyle().Width(width).Render(truncate(line, width))
+			return scrolllist.SelectedRowStyle().Width(width).Render(sharedtext.Truncate(line, width))
 		}
 		return truncateStyled(line, width)
 	}
@@ -1848,7 +1848,7 @@ func (m routeModel) fieldRowText(index int, row routeFieldRow, width int) []stri
 	}
 
 	if row.parameter {
-		lines := []string{paint(cursor + scanMutedStyle.Render(truncate(label, width-2)))}
+		lines := []string{paint(cursor + scanMutedStyle.Render(sharedtext.Truncate(label, width-2)))}
 		if editing {
 			return append(lines, paint("    "+value))
 		}
@@ -1894,7 +1894,7 @@ func foldValue(value string, width, limit int) []string {
 	}
 	if len(folded) > limit {
 		folded = folded[:limit]
-		folded[limit-1] = truncate(folded[limit-1], max(1, width-1)) + "…"
+		folded[limit-1] = sharedtext.Truncate(folded[limit-1], max(1, width-1)) + "…"
 	}
 	return folded
 }
@@ -2077,9 +2077,9 @@ func (m routeModel) leftColumn(width int) string {
 	listHeight := m.captureListHeight()
 	content := capturesWithInvalid(m.captures, m.fields.Current() == routeCapturesField, m.invalid, listHeight-2, width-4)
 	if m.loadError != "" {
-		content = text.Fit(scanMutedStyle.Render("! "+m.loadError), listHeight-2, width-4)
+		content = sharedtext.Fit(scanMutedStyle.Render("! "+m.loadError), listHeight-2, width-4)
 	} else if len(m.entries) == 0 && len(m.invalid) == 0 {
-		content = text.Fit(scanMutedStyle.Render("· No captures found"), listHeight-2, width-4)
+		content = sharedtext.Fit(scanMutedStyle.Render("· No captures found"), listHeight-2, width-4)
 	}
 	list := fieldset.ViewFocused(capturesLegend(m.entries, width), content, width, m.fields.Current() == routeCapturesField)
 	return list + "\n" + m.rootControl.Fieldset(width, m.fields.Current() == routeRootField)
@@ -2105,8 +2105,8 @@ func (m routeModel) recipesColumn(width int) string {
 	} else if len(m.candidates()) == 0 {
 		content = scanMutedStyle.Render("· No recipe matches this capture")
 	}
-	body := text.Fit(content, m.recipeListHeight(), inner) + "\n" + m.recipeDetail(inner)
-	return fieldset.ViewFocused("RECIPES", text.Fit(body, m.middleHeight()-2, inner), width, focused)
+	body := sharedtext.Fit(content, m.recipeListHeight(), inner) + "\n" + m.recipeDetail(inner)
+	return fieldset.ViewFocused("RECIPES", sharedtext.Fit(body, m.middleHeight()-2, inner), width, focused)
 }
 
 func (m routeModel) actionsColumn(width int) string {
@@ -2118,8 +2118,8 @@ func (m routeModel) actionsColumn(width int) string {
 	if _, _, ok := m.currentSelection(); !ok {
 		content = scanMutedStyle.Render("· Choose a recipe")
 	}
-	body := text.Fit(content, m.actionListHeight(), inner) + "\n" + m.actionDetail(inner)
-	return fieldset.ViewFocused("ACTIONS", text.Fit(body, m.middleHeight()-2, inner), width, focused)
+	body := sharedtext.Fit(content, m.actionListHeight(), inner) + "\n" + m.actionDetail(inner)
+	return fieldset.ViewFocused("ACTIONS", sharedtext.Fit(body, m.middleHeight()-2, inner), width, focused)
 }
 
 // routeDetailHeight is fixed so a list does not resize as the cursor moves
@@ -2163,8 +2163,8 @@ func (m routeModel) attachmentsPane(width int) string {
 	} else if len(m.captureAttachments()) == 0 {
 		list = scanMutedStyle.Render("· No attachments")
 	}
-	body := text.Fit(list, routeAttachmentListHeight, inner) + "\n\n" + divider.Anchored(inner) + "\n" + m.attachmentDetailPage(inner)
-	return fieldset.ViewFocused("ATTACHMENTS", text.Fit(body, m.bottomHeight()-2, inner), width, focused)
+	body := sharedtext.Fit(list, routeAttachmentListHeight, inner) + "\n\n" + divider.Anchored(inner) + "\n" + m.attachmentDetailPage(inner)
+	return fieldset.ViewFocused("ATTACHMENTS", sharedtext.Fit(body, m.bottomHeight()-2, inner), width, focused)
 }
 
 func (m routeModel) payloadLines(width int) []string {
@@ -2195,7 +2195,7 @@ func (m routeModel) payloadPane(width int) string {
 	if len(lines) > m.bottomHeight()-2 {
 		legend += fmt.Sprintf(" %d/%d", offset+1, len(lines))
 	}
-	return fieldset.ViewFocused(legend, text.Fit(strings.Join(lines[offset:], "\n"), m.bottomHeight()-2, inner), width, m.fields.Current() == routePayloadField)
+	return fieldset.ViewFocused(legend, sharedtext.Fit(strings.Join(lines[offset:], "\n"), m.bottomHeight()-2, inner), width, m.fields.Current() == routePayloadField)
 }
 
 // attachmentDetail is the file beside its name: what the index calls it, and
@@ -2335,7 +2335,7 @@ func detailHeader(text string) string { return scanMutedStyle.Render(text) }
 
 // detailItem is one line under a header.
 func detailItem(text string, width int) string {
-	return truncateStyled("  "+truncate(text, max(1, width-2)), width)
+	return truncateStyled("  "+sharedtext.Truncate(text, max(1, width-2)), width)
 }
 
 // detailFields lists requirements as two aligned columns under a header. The
@@ -2351,12 +2351,12 @@ func detailFields(states []organizer.FieldState, width int) []string {
 	nameWidth = min(nameWidth, max(4, width/2))
 	lines := make([]string, 0, len(states))
 	for _, state := range states {
-		name := fmt.Sprintf("%-*s", nameWidth, truncate(requirementLabel(state.Requirement), nameWidth))
+		name := fmt.Sprintf("%-*s", nameWidth, sharedtext.Truncate(requirementLabel(state.Requirement), nameWidth))
 		value := singleLine(state.Value)
 		if value == "" {
 			value = scanMutedStyle.Render("· missing")
 		} else {
-			value = truncate(value, max(1, width-nameWidth-4))
+			value = sharedtext.Truncate(value, max(1, width-nameWidth-4))
 		}
 		lines = append(lines, truncateStyled("  "+scanMutedStyle.Render(name)+"  "+value, width))
 	}
@@ -2390,19 +2390,13 @@ func (m routeModel) fieldsColumn(width int) string {
 	focused := m.fields.Current() == routeFieldsField
 	inner := max(1, width-4)
 	content := m.fieldsContent(inner)
-	column := fieldset.ViewFocused("FIELDS", text.Fit(content, m.fieldsHeight()-2, inner), width, focused)
+	column := fieldset.ViewFocused("FIELDS", sharedtext.Fit(content, m.fieldsHeight()-2, inner), width, focused)
 	return column + "\n" + m.runActions(width)
 }
 
 // truncate clips to width terminal cells, not to a count of runes: a styled
 // string carries escape sequences that occupy no cells, and a wide rune
 // occupies two, so counting runes clips a coloured or CJK line far too early.
-func truncate(value string, width int) string {
-	if width <= 0 {
-		return ""
-	}
-	return ansi.Truncate(value, width, "…")
-}
 
 // truncateStyled clips a rendered line to width. A styled line carries escape
 // sequences, so it is measured with lipgloss rather than by rune count.

@@ -2,6 +2,7 @@ package web
 
 import (
 	"dgs-toolbox/internal/doc/check"
+	"dgs-toolbox/internal/webui"
 	"net/http"
 )
 
@@ -12,7 +13,7 @@ func (s server) checkFiles(w http.ResponseWriter, r *http.Request) {
 
 	report, err := check.Tree(r.Context(), s.documents, nil)
 	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
 	// Keep write failures in the report: prior successful sidecar writes stand
@@ -31,7 +32,7 @@ func (s server) checkFiles(w http.ResponseWriter, r *http.Request) {
 		problems = append(problems, p)
 	}
 	report.Problems = problems
-	writeJSON(w, http.StatusOK, struct {
+	webui.WriteJSON(w, http.StatusOK, struct {
 		Report   check.Report `json:"report"`
 		Recorded []string     `json:"recorded"`
 	}{report, recorded})

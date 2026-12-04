@@ -2,6 +2,7 @@ package photo
 
 import (
 	"context"
+	photosettings "dgs-toolbox/internal/apps/photo/settings"
 	"errors"
 	"fmt"
 	"io"
@@ -94,7 +95,7 @@ func importDirectoriesContext(ctx context.Context, out io.Writer, args []string,
 	for _, pair := range importer.SharedFilesystems(targets) {
 		fmt.Fprintf(out, "Warning: %s and %s are on the same filesystem; their copies are not independent of each other\n", targets[pair[0]], targets[pair[1]])
 	}
-	stateName := global.PhotoImportStateFile()
+	stateName := photosettings.Of(global).PhotoImportStateFile()
 	scan := scanSource(source)
 	if len(scan.sourceErrors) > 0 {
 		return fmt.Errorf("source scan incomplete: %s", scan.sourceErrors[0])
@@ -119,9 +120,9 @@ func importDirectoriesContext(ctx context.Context, out io.Writer, args []string,
 			return fmt.Errorf("no file in %s has extension %s", source, extension)
 		}
 	}
-	if within, err := parseDateRange(flags.String("range")); err != nil {
+	if within, err := photofile.ParseDateRange(flags.String("range")); err != nil {
 		return err
-	} else if within.set() {
+	} else if within.Set() {
 		before := len(files)
 		var undated []string
 		files, undated = withinRange(files, captureDays(source, files), within)
@@ -431,14 +432,14 @@ const listProfiles = "\x00list"
 
 // printProfiles lists the configured profiles, one per line.
 func printProfiles(out io.Writer, global config.Config) error {
-	names := global.PhotoImportProfileNames()
+	names := photosettings.Of(global).PhotoImportProfileNames()
 	if len(names) == 0 {
 		return errors.New("no import profile is configured; add import.profiles to photo/config.json")
 	}
 	fmt.Fprintln(out, "Import profiles (dgs photo import --profile <name>):")
 	table := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
 	for _, name := range names {
-		profile := global.Photo.Import.Profiles[name]
+		profile := photosettings.Part.Get(global).Import.Profiles[name]
 		fmt.Fprintf(table, "  %s\t%s → %s\n", name, profile.Source, strings.Join(profile.Dest, ", "))
 	}
 	return table.Flush()
@@ -455,9 +456,9 @@ func withImportProfile(args []string, flags dgsapp.Flags, global config.Config) 
 	if name == "" {
 		return args, flags, nil
 	}
-	profile, ok := global.Photo.Import.Profiles[name]
+	profile, ok := photosettings.Part.Get(global).Import.Profiles[name]
 	if !ok {
-		names := global.PhotoImportProfileNames()
+		names := photosettings.Of(global).PhotoImportProfileNames()
 		if len(names) == 0 {
 			return nil, dgsapp.Flags{}, fmt.Errorf("no import profile %q: none is configured in photo/config.json", name)
 		}

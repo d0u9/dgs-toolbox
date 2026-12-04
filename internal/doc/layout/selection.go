@@ -10,9 +10,11 @@ type Selection struct {
 	LockExample    bool
 }
 
-var layouts = map[string]Selection{
-	"":         {Layout: ByItem()},
-	"in-place": {Layout: RecordedPaths(), RecordsPaths: true, SeparateMeta: true, CreateItemsDir: true, LockExample: true},
+var layouts = map[string]func() Selection{
+	"": func() Selection { return Selection{Layout: ByItem()} },
+	"in-place": func() Selection {
+		return Selection{Layout: RecordedPaths(), RecordsPaths: true, SeparateMeta: true, CreateItemsDir: true, LockExample: true}
+	},
 }
 
 // Select looks up a layout by its marker name. An omitted name selects by-Item.
@@ -23,12 +25,14 @@ func Select(name *string) (Selection, bool) {
 	if *name == "" {
 		return Selection{}, false
 	}
-	selected, ok := layouts[*name]
-	if ok {
-		selected.Name = *name
+	build, ok := layouts[*name]
+	if !ok {
+		return Selection{}, false
 	}
-	return selected, ok
+	selected := build()
+	selected.Name = *name
+	return selected, true
 }
 
 // Default is the layout for a marker without a layout field.
-func Default() Selection { return layouts[""] }
+func Default() Selection { return layouts[""]() }

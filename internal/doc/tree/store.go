@@ -18,6 +18,7 @@ type Store struct {
 	meta        string // where the marker, sidecars, definitions and trash are
 	layout      layout.Selection
 	outlines    int
+	changes     func(ids []string)
 }
 
 // Open verifies a tree and selects the layout its marker names.

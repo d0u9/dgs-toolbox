@@ -2,11 +2,11 @@ package scanmeta
 
 import (
 	"bytes"
+	"dgs-toolbox/internal/imaging"
 	"fmt"
 	"image"
 	"image/color"
 	"strings"
-	"time"
 
 	// Registered for image.DecodeConfig, which reads a header rather than the
 	// pixels: the size and colour model of a scan come out of a few hundred
@@ -63,46 +63,17 @@ func ReadImage(data []byte) (Info, error) {
 // at all is ordinary — a screenshot, a re-saved scan — and leaves the fields
 // empty rather than failing the read.
 func applyEXIF(info *Info, data []byte) {
-	decoded, err := exif.Decode(bytes.NewReader(data))
-	if err != nil {
+	decoded, _ := exif.Decode(bytes.NewReader(data))
+	if decoded == nil {
 		return
 	}
 	info.Producer = strings.TrimSpace(strings.Join(nonEmpty(
 		stringTag(decoded, exif.Make),
 		stringTag(decoded, exif.Model),
 	), " "))
-	info.CreatedAt = exifInstant(decoded)
-}
-
-// exifInstant is when the picture was taken, in RFC 3339.
-//
-// EXIF writes the time with no zone on it, so the offset comes from
-// OffsetTimeOriginal when the camera wrote one. When it did not, the time is
-// recorded as it stands with no offset invented: a guessed zone is a wrong
-// answer that looks like a right one, and the day — which is what anyone sorting
-// paper cares about — is correct either way.
-func exifInstant(decoded *exif.Exif) string {
-	text := stringTag(decoded, exif.DateTimeOriginal)
-	if text == "" {
-		text = stringTag(decoded, exif.DateTime)
+	if captured, err := imaging.EXIFCaptureTime(decoded); err == nil {
+		info.CreatedAt = captured.String()
 	}
-	if text == "" {
-		return ""
-	}
-	instant, err := time.Parse("2006:01:02 15:04:05", strings.TrimSpace(text))
-	if err != nil {
-		return strings.TrimSpace(text)
-	}
-	offset := stringTag(decoded, exif.FieldName("OffsetTimeOriginal"))
-	if offset == "" {
-		offset = stringTag(decoded, exif.FieldName("OffsetTime"))
-	}
-	if offset != "" {
-		if withZone, err := time.Parse("2006:01:02 15:04:05-07:00", strings.TrimSpace(text)+strings.TrimSpace(offset)); err == nil {
-			return withZone.Format(time.RFC3339)
-		}
-	}
-	return instant.Format("2006-01-02T15:04:05")
 }
 
 func stringTag(decoded *exif.Exif, name exif.FieldName) string {

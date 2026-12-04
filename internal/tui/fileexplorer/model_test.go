@@ -226,6 +226,8 @@ func TestAllFilesFilterLabel(t *testing.T) {
 func TestCreateRenameDeleteAndRefresh(t *testing.T) {
 	root := t.TempDir()
 	tree := New(root, 60, 12)
+	trash := filepath.Join(t.TempDir(), "renamed")
+	tree.trash = func(path string) (string, error) { return trash, os.Rename(path, trash) }
 	tree, _, _ = tree.Update(tree.Init()())
 
 	tree, _, _ = tree.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})

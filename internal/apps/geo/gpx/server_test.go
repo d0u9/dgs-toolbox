@@ -3,6 +3,7 @@ package gpx
 import (
 	"bytes"
 	"context"
+	geosettings "dgs-toolbox/internal/apps/geo/settings"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,7 +20,6 @@ import (
 	"testing"
 	"time"
 
-	"dgs-toolbox/internal/config"
 	"dgs-toolbox/internal/filebrowse"
 	"dgs-toolbox/internal/geo"
 	"dgs-toolbox/internal/geo/clean"
@@ -75,7 +75,7 @@ func get(t *testing.T, server *httptest.Server, path string, into any) int {
 }
 
 func TestHandlerServesPage(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	response, err := http.Get(server.URL + "/")
 	if err != nil {
@@ -89,7 +89,7 @@ func TestHandlerServesPage(t *testing.T) {
 }
 
 func TestConfigPutsOpenStreetMapFirst(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{Root: "/data", Tiles: []config.GeoGPXTile{{Name: "Mine", URL: "https://t/{z}/{x}/{y}.png"}}}))
+	server := httptest.NewServer(testHandler(t, Settings{Root: "/data", Tiles: []geosettings.GeoGPXTile{{Name: "Mine", URL: "https://t/{z}/{x}/{y}.png"}}}))
 	defer server.Close()
 	var got struct {
 		Root  string    `json:"root"`
@@ -113,13 +113,13 @@ func TestConfigPutsOpenStreetMapFirst(t *testing.T) {
 
 func TestConfigOffersTheDEM(t *testing.T) {
 	for _, c := range []struct {
-		dem  config.GeoGPXDEM
+		dem  geosettings.GeoGPXDEM
 		want string
 	}{
-		{config.GeoGPXDEM{}, config.DefaultGeoGPXDEMURL},
-		{config.GeoGPXDEM{URL: "https://dem/{z}/{x}/{y}.png", Encoding: "mapbox", MaxZoom: 12}, "https://dem/{z}/{x}/{y}.png"},
+		{geosettings.GeoGPXDEM{}, geosettings.DefaultGeoGPXDEMURL},
+		{geosettings.GeoGPXDEM{URL: "https://dem/{z}/{x}/{y}.png", Encoding: "mapbox", MaxZoom: 12}, "https://dem/{z}/{x}/{y}.png"},
 	} {
-		server := httptest.NewServer(Handler(Settings{DEM: c.dem}))
+		server := httptest.NewServer(testHandler(t, Settings{DEM: c.dem}))
 		var got struct {
 			DEM struct {
 				URL      string `json:"url"`
@@ -136,7 +136,7 @@ func TestConfigOffersTheDEM(t *testing.T) {
 }
 
 func TestChangesOnlyFromThePage(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	for _, c := range []struct {
 		contentType, origin string
@@ -166,7 +166,7 @@ func TestChangesOnlyFromThePage(t *testing.T) {
 }
 
 func TestTrackCarriesSeries(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	path := filepath.Join(testdataDir(t), "2026-09-hangzhou", "hangzhou-jiande-drive.gpx")
 	var got trackJSON
@@ -191,7 +191,7 @@ func TestTrackCarriesSeries(t *testing.T) {
 }
 
 func TestTrackRefusesOtherFiles(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	if status := get(t, server, "/api/track?path=/etc/passwd", nil); status != http.StatusBadRequest {
 		t.Fatalf("status %d", status)
@@ -200,7 +200,7 @@ func TestTrackRefusesOtherFiles(t *testing.T) {
 
 func TestRevealOnlyForThisMachine(t *testing.T) {
 	var revealed string
-	handler := Handler(Settings{Reveal: func(path string) error {
+	handler := testHandler(t, Settings{Reveal: func(path string) error {
 		revealed = path
 		return nil
 	}})
@@ -255,7 +255,7 @@ func writeStayGPX(t *testing.T) string {
 }
 
 func TestTrackCarriesStops(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	path := writeStayGPX(t)
 	var got trackJSON
@@ -286,7 +286,7 @@ func TestTrackCarriesStops(t *testing.T) {
 
 func TestFocusReachesTheBoard(t *testing.T) {
 	board := newFocusBoard()
-	server := httptest.NewServer(Handler(Settings{focus: board}))
+	server := httptest.NewServer(handler(Settings{}, newSession(board)))
 	defer server.Close()
 	_, changed := board.current()
 	path := writeStayGPX(t)
@@ -313,7 +313,7 @@ func TestFocusReachesTheBoard(t *testing.T) {
 }
 
 func TestTrackListsParts(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	path := filepath.Join(testdataDir(t), "2026-09-hangzhou", "day-out-tracks-route-waypoints.gpx")
 	var got trackJSON
@@ -336,7 +336,7 @@ func TestTrackListsParts(t *testing.T) {
 }
 
 func TestCleanIsSavedAndApplied(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	path := writeStayGPX(t)
 	put := func(body string) int {
@@ -443,7 +443,7 @@ func send(t *testing.T, server *httptest.Server, method, path string, body any) 
 }
 
 func TestSegmentsAreCutNamedAndWritten(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	path := writeStayGPX(t)
 	var track trackJSON
@@ -505,7 +505,7 @@ func TestSegmentsAreCutNamedAndWritten(t *testing.T) {
 }
 
 func TestAddedTracksAreSavedAsANewFile(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	phone, watch := writeStayGPX(t), writeStayGPX(t)
 	var track trackJSON
@@ -566,7 +566,7 @@ func TestFillAlongTheRoad(t *testing.T) {
 		mid := geo.LatLon{Lat: (from.Lat + to.Lat) / 2, Lon: 120.001}
 		return osrm.Route{Points: []geo.LatLon{from, mid, to}, Distance: 300}, nil
 	}
-	server := httptest.NewServer(Handler(Settings{Router: router}))
+	server := httptest.NewServer(testHandler(t, Settings{Router: router}))
 	defer server.Close()
 	path := writeStayGPX(t)
 	// A cut after the stretch, which must move along with the points.
@@ -617,7 +617,7 @@ func TestFillAlongTheRoad(t *testing.T) {
 }
 
 func TestDraftCollectsTracksUntilSaved(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	source := writeStayGPX(t)
 	code, created := send(t, server, http.MethodPost, "/api/draft", map[string]any{"name": "Trip"})
@@ -680,7 +680,7 @@ func TestDraftCollectsTracksUntilSaved(t *testing.T) {
 }
 
 func TestDiscardSidecar(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	path := writeStayGPX(t)
 	send(t, server, http.MethodPut, "/api/segments", map[string]any{"path": path, "cuts": []int{40}})
@@ -714,7 +714,7 @@ func TestPlanARoute(t *testing.T) {
 	router := func(_ context.Context, profile string, from, to geo.LatLon) (osrm.Route, error) {
 		return osrm.Route{Points: []geo.LatLon{from, {Lat: from.Lat, Lon: to.Lon}, to}, Distance: 800}, nil
 	}
-	server := httptest.NewServer(Handler(Settings{Router: router}))
+	server := httptest.NewServer(testHandler(t, Settings{Router: router}))
 	defer server.Close()
 
 	code, leg := send(t, server, http.MethodPost, "/api/route/leg", map[string]any{"profile": "foot", "from": []float64{120.1, 30.2}, "to": []float64{120.2, 30.3}})
@@ -754,7 +754,7 @@ func TestPlanARoute(t *testing.T) {
 }
 
 func TestAmapWaysOnlyWithAKey(t *testing.T) {
-	plain := httptest.NewServer(Handler(Settings{Router: func(context.Context, string, geo.LatLon, geo.LatLon) (osrm.Route, error) {
+	plain := httptest.NewServer(testHandler(t, Settings{Router: func(context.Context, string, geo.LatLon, geo.LatLon) (osrm.Route, error) {
 		return osrm.Route{}, fmt.Errorf("not asked")
 	}}))
 	defer plain.Close()
@@ -771,7 +771,7 @@ func TestAmapWaysOnlyWithAKey(t *testing.T) {
 	}
 
 	var mode string
-	withKey := httptest.NewServer(Handler(Settings{Amap: func(_ context.Context, m string, from, to geo.LatLon) (osrm.Route, error) {
+	withKey := httptest.NewServer(testHandler(t, Settings{Amap: func(_ context.Context, m string, from, to geo.LatLon) (osrm.Route, error) {
 		mode = m
 		return osrm.Route{Points: []geo.LatLon{from, to}, Distance: 99}, nil
 	}}))
@@ -786,7 +786,7 @@ func TestAmapWaysOnlyWithAKey(t *testing.T) {
 }
 
 func TestRenamePartWritesOurFileAndOthersSidecar(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 
 	// A recording from somewhere else: the name goes into the sidecar and the
@@ -856,7 +856,7 @@ func TestRenamePartWritesOurFileAndOthersSidecar(t *testing.T) {
 
 func TestConfigListsPlacesToSaveIn(t *testing.T) {
 	root := t.TempDir()
-	server := httptest.NewServer(Handler(Settings{Root: root}))
+	server := httptest.NewServer(testHandler(t, Settings{Root: root}))
 	defer server.Close()
 	var got struct {
 		Places []filebrowse.Place `json:"places"`
@@ -883,7 +883,7 @@ func TestConfigListsPlacesToSaveIn(t *testing.T) {
 	var atHome struct {
 		Places []filebrowse.Place `json:"places"`
 	}
-	homeServer := httptest.NewServer(Handler(Settings{Root: home}))
+	homeServer := httptest.NewServer(testHandler(t, Settings{Root: home}))
 	defer homeServer.Close()
 	get(t, homeServer, "/api/config", &atHome)
 	if atHome.Places[0].Name != "Home" || atHome.Places[0].Path != home {
@@ -892,7 +892,7 @@ func TestConfigListsPlacesToSaveIn(t *testing.T) {
 }
 
 func TestSaveAsWritesTheEditedTrack(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	source := filepath.Join(t.TempDir(), "recorded.gpx")
 	if err := os.WriteFile(source, []byte(sampleWithParts), 0o644); err != nil {
@@ -940,7 +940,7 @@ func TestSaveAsWritesTheEditedTrack(t *testing.T) {
 }
 
 func TestCutExportUsesCurrentCleaningSnapshot(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	source := filepath.Join(t.TempDir(), "recorded.gpx")
 	points := []gpxfile.Point{
@@ -989,7 +989,7 @@ func TestCutExportUsesCurrentCleaningSnapshot(t *testing.T) {
 }
 
 func TestSaveAsWhenEveryPointIsRemoved(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	source := filepath.Join(t.TempDir(), "recorded.gpx")
 	if err := gpxfile.Create(source, "Recorded", []gpxfile.Track{{Name: "Walk", Segments: []gpxfile.Segment{{Points: []gpxfile.Point{
@@ -1014,7 +1014,7 @@ func TestSaveAsWhenEveryPointIsRemoved(t *testing.T) {
 }
 
 func TestWaypointAndStandaloneExport(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	source := filepath.Join(t.TempDir(), "recorded.gpx")
 	if err := os.WriteFile(source, []byte(sampleWithParts), 0o644); err != nil {
@@ -1081,7 +1081,7 @@ const sampleWithParts = `<?xml version="1.0"?>
 // A new GPX takes waypoints before it is on disk: they stay with the draft
 // and are written into the file it is saved as.
 func TestDraftKeepsWaypointsUntilSaved(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	code, created := send(t, server, http.MethodPost, "/api/draft", map[string]any{"name": "Trip"})
 	draft, _ := created["path"].(string)
@@ -1121,7 +1121,7 @@ func TestDraftKeepsWaypointsUntilSaved(t *testing.T) {
 // whatever each call answers. A new endpoint that writes into a recording
 // fails here.
 func TestARecordingIsNeverWritten(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	folder := t.TempDir()
 	source := filepath.Join(folder, "recorded.gpx")
@@ -1268,7 +1268,7 @@ func partNames(track trackJSON, kind string) []string {
 // A part of a GPX dgs wrote is taken out of the file itself — but only when
 // the edit is saved, like every other edit, so it can be taken back.
 func TestDeletingAPartOfOurGPXWaitsForTheSave(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	ours := filepath.Join(t.TempDir(), "ours.gpx")
 	ourGPX(t, ours)
@@ -1332,7 +1332,7 @@ func TestDeletingAPartOfOurGPXWaitsForTheSave(t *testing.T) {
 
 // A recording is never written, so nothing is taken out of it.
 func TestARecordingKeepsItsParts(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	source := filepath.Join(t.TempDir(), "recorded.gpx")
 	if err := os.WriteFile(source, []byte(sampleWithParts), 0o644); err != nil {
@@ -1351,7 +1351,7 @@ func TestARecordingKeepsItsParts(t *testing.T) {
 // A waypoint pinned in the wrong place is moved, and the move reaches the GPX
 // when the edit is saved.
 func TestAWaypointOfOurGPXIsMoved(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	ours := filepath.Join(t.TempDir(), "ours.gpx")
 	ourGPX(t, ours)
@@ -1384,7 +1384,7 @@ func TestAWaypointOfOurGPXIsMoved(t *testing.T) {
 // A part is copied into another GPX dgs wrote, and moved out of one it wrote.
 // Only a GPX dgs wrote is copied into: a recording is never written.
 func TestCopyingAndMovingAPartBetweenFiles(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	folder := t.TempDir()
 	ours, target := filepath.Join(folder, "ours.gpx"), filepath.Join(folder, "target.gpx")
@@ -1460,7 +1460,7 @@ func TestCopyingAndMovingAPartBetweenFiles(t *testing.T) {
 // Reordering is an edit like any other: the page sees the new order at once,
 // and it goes into the GPX itself when the file is saved.
 func TestReorderingWaypointsWaitsForTheSave(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	ours := filepath.Join(t.TempDir(), "ours.gpx")
 	ourGPX(t, ours)
@@ -1509,7 +1509,7 @@ func TestReorderingWaypointsWaitsForTheSave(t *testing.T) {
 // A recording is never written, so its parts keep the order they were
 // recorded in.
 func TestARecordingKeepsItsPartOrder(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	source := filepath.Join(t.TempDir(), "recorded.gpx")
 	if err := os.WriteFile(source, []byte(sampleWithParts), 0o644); err != nil {
@@ -1528,7 +1528,7 @@ func TestARecordingKeepsItsPartOrder(t *testing.T) {
 // Saving writes the points as shown: the removed one is out of the file, and
 // no edit is left over.
 func TestReorderingTracksMovesTheirEdits(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	ours := filepath.Join(t.TempDir(), "ours.gpx")
 	ourGPX(t, ours) // One: points 0–1, Two: points 2–3
@@ -1552,7 +1552,7 @@ func TestReorderingTracksMovesTheirEdits(t *testing.T) {
 		t.Fatalf("points = %v", shown.Points)
 	}
 	edits := func() []clean.Edit {
-		held, _, err := loadSidecar(ours)
+		held, _, err := testSession(t).loadSidecar(ours)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1583,7 +1583,7 @@ func TestReorderingTracksMovesTheirEdits(t *testing.T) {
 // the second of two stays leaves the first as recorded, and the edits made by
 // hand stay the file's.
 func TestCleanFiltersBelongToOneTrack(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	stay, err := os.ReadFile(writeStayGPX(t))
 	if err != nil {

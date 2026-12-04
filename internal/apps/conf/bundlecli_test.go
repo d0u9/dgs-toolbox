@@ -2,6 +2,7 @@ package conf
 
 import (
 	"bytes"
+	confsettings "dgs-toolbox/internal/apps/conf/settings"
 
 	"dgs-toolbox/internal/config"
 	"os"
@@ -91,7 +92,7 @@ func TestBundleAction_UsesConfServices(t *testing.T) {
 		t.Fatalf("without services: err = %v", err)
 	}
 
-	g.Conf.Services = services
+	confsettings.Part.Update(&g, func(part *confsettings.Conf) { part.Services = services })
 	var out bytes.Buffer
 	if err := rhumbAction("deploy", "build")(nil, &out, []string{export}, rhumbTestFlags([]string{"deploy", "build"}, flags), g); err != nil {
 		t.Fatal(err)
@@ -113,9 +114,9 @@ func TestBundleAction_InstallRootAndLabelPrefix(t *testing.T) {
 	bin := filepath.Join(t.TempDir(), "demo")
 	os.WriteFile(bin, []byte("#!/bin/sh\n"), 0o755)
 	var g config.Config
-	g.Conf.Services = services
-	g.Conf.InstallRoot = "/srv/example"
-	g.Conf.LabelPrefix = "example"
+	confsettings.Part.Update(&g, func(part *confsettings.Conf) { part.Services = services })
+	confsettings.Part.Update(&g, func(part *confsettings.Conf) { part.InstallRoot = "/srv/example" })
+	confsettings.Part.Update(&g, func(part *confsettings.Conf) { part.LabelPrefix = "example" })
 	for _, c := range []struct {
 		flags map[string]any
 		want  []string
@@ -141,7 +142,9 @@ func TestBundleAction_InstallRootAndLabelPrefix(t *testing.T) {
 // conf settings as dgs conf bundle.
 func TestBundleOptions_FromConf(t *testing.T) {
 	var g config.Config
-	g.Conf.Services, g.Conf.InstallRoot, g.Conf.LabelPrefix = "/srv/example/defs", "/srv/example", "example"
+	confsettings.Part.Update(&g, func(part *confsettings.Conf) {
+		part.Services, part.InstallRoot, part.LabelPrefix = "/srv/example/defs", "/srv/example", "example"
+	})
 	opt, err := bundleOptions(confFlags("export", map[string]any{"download": "build"}), g)
 	if err != nil {
 		t.Fatal(err)
@@ -159,7 +162,7 @@ func TestBundleOptions_FromConf(t *testing.T) {
 func TestBundleAction_OverwriteRelabels(t *testing.T) {
 	export, services := writeBundleExport(t)
 	var g config.Config
-	g.Conf.Services, g.Conf.LabelPrefix = services, "example"
+	confsettings.Part.Update(&g, func(part *confsettings.Conf) { part.Services, part.LabelPrefix = services, "example" })
 	to := t.TempDir()
 	os.WriteFile(filepath.Join(to, "ctl"), []byte("#!/bin/sh\nLABEL=rhumb.node-1.node-1-demo\n"), 0o755)
 	bin := filepath.Join(t.TempDir(), "demo")
@@ -180,7 +183,7 @@ func TestBundleAction_OverwriteRelabels(t *testing.T) {
 func TestBundleAction_Refusals(t *testing.T) {
 	export, services := writeBundleExport(t)
 	g := config.Config{}
-	g.Conf.Services = services
+	confsettings.Part.Update(&g, func(part *confsettings.Conf) { part.Services = services })
 	if err := rhumbAction("deploy", "build")(nil, &bytes.Buffer{}, []string{export}, rhumbTestFlags([]string{"deploy", "build"}, map[string]any{}), g); err == nil || !strings.Contains(err.Error(), "--to") {
 		t.Errorf("no --to: err = %v", err)
 	}
@@ -236,7 +239,7 @@ func TestBundleToolOptions(t *testing.T) {
 	if err != nil || opt.Tool != "dgs" {
 		t.Fatalf("default tool = %q, %v", opt.Tool, err)
 	}
-	g.Conf.Tool = "example"
+	confsettings.Part.Update(&g, func(part *confsettings.Conf) { part.Tool = "example" })
 	opt, err = bundleOptions(confFlags("export", nil), g)
 	if err != nil || opt.Tool != "example" {
 		t.Fatalf("configured tool = %q, %v", opt.Tool, err)

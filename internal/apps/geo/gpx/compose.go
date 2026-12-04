@@ -2,6 +2,8 @@ package gpx
 
 import (
 	"context"
+	"dgs-toolbox/internal/geo/gpxedit"
+	"dgs-toolbox/internal/webui"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -36,8 +38,8 @@ func (a api) router() Router {
 
 // fills lists a track's fills with the distance each route covers.
 func fills(a analysis, distances []float64) []fillJSON {
-	list := make([]fillJSON, len(a.cleaning.Fills))
-	for i, fill := range a.cleaning.Fills {
+	list := make([]fillJSON, len(a.Cleaning.Fills))
+	for i, fill := range a.Cleaning.Fills {
 		list[i] = fillJSON{First: fill.First, Last: fill.Last, Points: len(fill.Route), Profile: fill.Profile, At: fill.At}
 		first, last := a.keptAt(fill.First), a.keptAt(fill.Last)
 		if last < len(distances) && first < len(distances) {
@@ -45,14 +47,6 @@ func fills(a analysis, distances []float64) []fillJSON {
 		}
 	}
 	return list
-}
-
-func addedTracks(added []compose.Added) []gpxfile.Track {
-	tracks := make([]gpxfile.Track, len(added))
-	for i, track := range added {
-		tracks[i] = track.Track()
-	}
-	return tracks
 }
 
 type fillRequest struct {
@@ -67,16 +61,16 @@ type fillRequest struct {
 // fillEnds checks that a fill can go between two points of a track: both kept
 // and recorded, in order, and not across another fill.
 func fillEnds(a analysis, first, last int) error {
-	n := len(a.source)
+	n := len(a.Source)
 	if first < 0 || last >= n || last <= first {
 		return errors.New("choose two points of the track, the start before the end")
 	}
 	for _, i := range []int{first, last} {
-		if a.result.Removed[i] != clean.Kept || (a.result.Filled != nil && a.result.Filled[i]) {
+		if a.Result.Removed[i] != clean.Kept || (a.Result.Filled != nil && a.Result.Filled[i]) {
 			return fmt.Errorf("point %d is not a recorded point the track keeps", i)
 		}
 	}
-	for _, fill := range a.cleaning.Fills {
+	for _, fill := range a.Cleaning.Fills {
 		if first < fill.Last && last > fill.First {
 			return errors.New("the stretch crosses a fill already there; remove that one first")
 		}
@@ -89,26 +83,26 @@ func fillEnds(a analysis, first, last int) error {
 func (a api) routeFill(w http.ResponseWriter, r *http.Request) {
 	var body fillRequest
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, errors.New("invalid JSON"))
+		webui.WriteError(w, http.StatusBadRequest, errors.New("invalid JSON"))
 		return
 	}
 	if _, ok := a.wayIDs()[body.Profile]; !ok {
-		writeError(w, http.StatusBadRequest, errUnknownWay)
+		webui.WriteError(w, http.StatusBadRequest, errUnknownWay)
 		return
 	}
-	result, err := analyse(body.Path, stops.Defaults())
+	result, err := a.analyse(body.Path, stops.Defaults())
 	if err != nil {
-		writeError(w, statusFor(err), err)
+		webui.WriteError(w, statusFor(err), err)
 		return
 	}
 	if err := fillEnds(result, body.First, body.Last); err != nil {
-		writeError(w, http.StatusBadRequest, err)
+		webui.WriteError(w, http.StatusBadRequest, err)
 		return
 	}
-	from, to := result.result.Positions[body.First], result.result.Positions[body.Last]
+	from, to := result.Result.Positions[body.First], result.Result.Positions[body.Last]
 	route, err := a.route(r.Context(), body.Profile, from, to)
 	if err != nil {
-		writeError(w, http.StatusBadGateway, err)
+		webui.WriteError(w, http.StatusBadGateway, err)
 		return
 	}
 	points, display := make([][2]float64, len(route.Points)), make([][2]float64, len(route.Points))
@@ -120,7 +114,7 @@ func (a api) routeFill(w http.ResponseWriter, r *http.Request) {
 		}
 		display[i] = [2]float64{shown.Lon, shown.Lat}
 	}
-	writeJSON(w, map[string]any{"route": points, "display": display, "distance": route.Distance, "duration": route.Duration})
+	webui.WriteJSON(w, http.StatusOK, map[string]any{"route": points, "display": display, "distance": route.Distance, "duration": route.Duration})
 }
 
 // saveFill records a route between two points of a track, inserted after the
@@ -128,31 +122,31 @@ func (a api) routeFill(w http.ResponseWriter, r *http.Request) {
 func (a api) saveFill(w http.ResponseWriter, r *http.Request) {
 	var body fillRequest
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, errors.New("invalid JSON"))
+		webui.WriteError(w, http.StatusBadRequest, errors.New("invalid JSON"))
 		return
 	}
 	if _, ok := a.wayIDs()[body.Profile]; !ok {
-		writeError(w, http.StatusBadRequest, errUnknownWay)
+		webui.WriteError(w, http.StatusBadRequest, errUnknownWay)
 		return
 	}
 	if err := checkRoute(body.Route); err != nil {
-		writeError(w, http.StatusBadRequest, err)
+		webui.WriteError(w, http.StatusBadRequest, err)
 		return
 	}
-	result, err := analyse(body.Path, stops.Defaults())
+	result, err := a.analyse(body.Path, stops.Defaults())
 	if err != nil {
-		writeError(w, statusFor(err), err)
+		webui.WriteError(w, statusFor(err), err)
 		return
 	}
 	if result.sidecarErr != nil {
-		writeError(w, http.StatusUnprocessableEntity, result.sidecarErr)
+		webui.WriteError(w, http.StatusUnprocessableEntity, result.sidecarErr)
 		return
 	}
 	if err := fillEnds(result, body.First, body.Last); err != nil {
-		writeError(w, http.StatusBadRequest, err)
+		webui.WriteError(w, http.StatusBadRequest, err)
 		return
 	}
-	file := result.cleaning
+	file := result.Cleaning
 	file.Insert(body.First, len(body.Route))
 	file.Fills = append(file.Fills, compose.Fill{
 		First:   body.First,
@@ -161,11 +155,11 @@ func (a api) saveFill(w http.ResponseWriter, r *http.Request) {
 		Route:   body.Route,
 		At:      time.Now().UnixMilli(),
 	})
-	if err := saveSidecar(body.Path, file); err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+	if err := a.saveSidecar(body.Path, file); err != nil {
+		webui.WriteError(w, http.StatusInternalServerError, err)
 		return
 	}
-	writeJSON(w, map[string]bool{"ok": true})
+	webui.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func checkRoute(route [][2]float64) error {
@@ -188,38 +182,38 @@ func (a api) removeFill(w http.ResponseWriter, r *http.Request) {
 		Index int    `json:"index"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, errors.New("invalid JSON"))
+		webui.WriteError(w, http.StatusBadRequest, errors.New("invalid JSON"))
 		return
 	}
-	if err := checkGPX(body.Path); err != nil {
-		writeError(w, statusFor(err), err)
+	if err := a.checkGPX(body.Path); err != nil {
+		webui.WriteError(w, statusFor(err), err)
 		return
 	}
-	file, _, err := loadSidecar(body.Path)
+	file, _, err := a.loadSidecar(body.Path)
 	if err != nil {
-		writeError(w, http.StatusUnprocessableEntity, err)
+		webui.WriteError(w, http.StatusUnprocessableEntity, err)
 		return
 	}
 	if body.Index < 0 || body.Index >= len(file.Fills) {
-		writeError(w, http.StatusConflict, errors.New("no such fill; reload the page"))
+		webui.WriteError(w, http.StatusConflict, errors.New("no such fill; reload the page"))
 		return
 	}
 	first, last := file.Fills[body.Index].Inserted()
 	file.Delete(first, last) // the fill goes with its points
-	if err := saveSidecar(body.Path, file); err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+	if err := a.saveSidecar(body.Path, file); err != nil {
+		webui.WriteError(w, http.StatusInternalServerError, err)
 		return
 	}
-	writeJSON(w, map[string]bool{"ok": true})
+	webui.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 // addTracks records tracks, taken from another file, in a GPX file's sidecar.
 // The GPX itself is not written: it is saved, with them, into a new file.
-func addTracks(target, from string, tracks []gpxfile.Track) error {
-	if err := checkGPX(target); err != nil {
+func (state *session) addTracks(target, from string, tracks []gpxfile.Track) error {
+	if err := state.checkGPX(target); err != nil {
 		return err
 	}
-	file, _, err := loadSidecar(target)
+	file, _, err := state.loadSidecar(target)
 	if err != nil {
 		return err
 	}
@@ -227,21 +221,7 @@ func addTracks(target, from string, tracks []gpxfile.Track) error {
 	for _, trk := range tracks {
 		file.Added = append(file.Added, compose.AddedFrom(trk, from, now))
 	}
-	return saveSidecar(target, file)
-}
-
-// trackRange is the composed indices of one track's points.
-func trackRange(a analysis, index int) (first, last int, ok bool) {
-	first, last = -1, -1
-	for k, sample := range a.source {
-		if sample.Track == index {
-			if first < 0 {
-				first = k
-			}
-			last = k
-		}
-	}
-	return first, last, first >= 0
+	return state.saveSidecar(target, file)
 }
 
 // saveAs writes the current edited points, including added tracks, to a new
@@ -252,12 +232,12 @@ func (a api) saveAs(w http.ResponseWriter, r *http.Request) {
 		Target string `json:"target"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, errors.New("invalid JSON"))
+		webui.WriteError(w, http.StatusBadRequest, errors.New("invalid JSON"))
 		return
 	}
 	target, err := filepath.Abs(strings.TrimSpace(body.Target))
 	if err != nil || !namedGPX(target) {
-		writeError(w, http.StatusBadRequest, errors.New("the new file must be a named .gpx file"))
+		webui.WriteError(w, http.StatusBadRequest, errors.New("the new file must be a named .gpx file"))
 		return
 	}
 	source := body.Path
@@ -265,27 +245,27 @@ func (a api) saveAs(w http.ResponseWriter, r *http.Request) {
 		source, _ = filepath.Abs(body.Path)
 	}
 	if sameFile(source, target) {
-		writeError(w, http.StatusBadRequest, errors.New("a changed GPX is saved as a new file; choose another name"))
+		webui.WriteError(w, http.StatusBadRequest, errors.New("a changed GPX is saved as a new file; choose another name"))
 		return
 	}
-	result, err := analyse(body.Path, stops.Defaults())
+	result, err := a.analyse(body.Path, stops.Defaults())
 	if err != nil {
-		writeError(w, statusFor(err), err)
+		webui.WriteError(w, statusFor(err), err)
 		return
 	}
 	if result.sidecarErr != nil {
-		writeError(w, http.StatusUnprocessableEntity, result.sidecarErr)
+		webui.WriteError(w, http.StatusUnprocessableEntity, result.sidecarErr)
 		return
 	}
 	if _, err := os.Stat(sidecar.PathFor(target)); err == nil {
-		writeError(w, http.StatusConflict, fmt.Errorf("%s: %w", sidecar.PathFor(target), gpxfile.ErrExists))
+		webui.WriteError(w, http.StatusConflict, fmt.Errorf("%s: %w", sidecar.PathFor(target), gpxfile.ErrExists))
 		return
 	}
 	if _, err := os.Lstat(target); err == nil {
-		writeError(w, http.StatusConflict, gpxfile.ErrExists)
+		webui.WriteError(w, http.StatusConflict, gpxfile.ErrExists)
 		return
 	} else if !errors.Is(err, os.ErrNotExist) {
-		writeError(w, statusFor(err), err)
+		webui.WriteError(w, statusFor(err), err)
 		return
 	}
 	// The new file holds the track as it is being edited: the points cleaning
@@ -293,15 +273,15 @@ func (a api) saveAs(w http.ResponseWriter, r *http.Request) {
 	// road, and the tracks added from other files — each <trk> named as the
 	// page names it. The file's routes and waypoints come with it unchanged.
 	if _, err := os.Stat(filepath.Dir(target)); err != nil {
-		writeError(w, statusFor(err), fmt.Errorf("folder %s: %w", filepath.Dir(target), err))
+		webui.WriteError(w, statusFor(err), fmt.Errorf("folder %s: %w", filepath.Dir(target), err))
 		return
 	}
-	file := result.cleaning
-	if err := composeInto(target, result); err != nil {
+	file := result.Cleaning
+	if err := a.composeInto(target, result); err != nil {
 		if errors.Is(err, gpxfile.ErrExists) {
-			writeError(w, http.StatusConflict, err)
+			webui.WriteError(w, http.StatusConflict, err)
 		} else {
-			writeError(w, statusFor(err), err)
+			webui.WriteError(w, statusFor(err), err)
 		}
 		return
 	}
@@ -315,46 +295,46 @@ func (a api) saveAs(w http.ResponseWriter, r *http.Request) {
 		Plan:     file.Plan,
 	}
 	// Newly created dgs files keep their remaining edit state inside GPX.
-	saveErr := writeSidecarNow(target, saved)
+	saveErr := a.writeSidecarNow(target, saved)
 	if saveErr != nil {
 		os.Remove(target)
-		writeError(w, http.StatusInternalServerError, saveErr)
+		webui.WriteError(w, http.StatusInternalServerError, saveErr)
 		return
 	}
 	// The export replaces the workspace entry, never the source on disk.
 	if isDraft(body.Path) {
-		drafts.remove(body.Path)
+		a.drafts.remove(body.Path)
 	} else {
-		pending.forget(body.Path)
+		a.pending.forget(body.Path)
 	}
-	writeJSON(w, map[string]any{"ok": true, "path": target})
+	webui.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "path": target})
 }
 
 // composeInto writes the file as the page shows it — the edited points, the
 // tracks added from other files, and the waypoints and routes under the names
 // the page gives them — into a file that is not there yet.
-func composeInto(target string, result analysis) error {
-	file := result.cleaning
-	waypoints := append([]gpxfile.Waypoint(nil), result.file.Waypoints...)
-	routes := append([]gpxfile.Route(nil), result.file.Routes...)
+func (state *session) composeInto(target string, result analysis) error {
+	file := result.Cleaning
+	waypoints := append([]gpxfile.Waypoint(nil), result.File.Waypoints...)
+	routes := append([]gpxfile.Route(nil), result.File.Routes...)
 	for i := range waypoints {
 		var err error
-		waypoints[i], err = transferWaypoint(result, result.keys.Waypoints[i], waypoints[i], target)
+		waypoints[i], err = state.transferWaypoint(result, result.Keys.Waypoints[i], waypoints[i], target)
 		if err != nil {
 			return err
 		}
 	}
 	for i := range routes {
-		if name, ok := file.Names[result.keys.Routes[i]]; ok {
+		if name, ok := file.Names[result.Keys.Routes[i]]; ok {
 			routes[i].Name = name
 		}
-		routes[i].Translations = translatedAs(result, result.keys.Routes[i], routes[i].Translations)
-		routes[i].Lang = langAs(result, result.keys.Routes[i], routes[i].Lang)
+		routes[i].Translations = translatedAs(result, result.Keys.Routes[i], routes[i].Translations)
+		routes[i].Lang = langAs(result, result.Keys.Routes[i], routes[i].Lang)
 	}
 	named := gpxfile.File{
 		Name:         result.name,
-		Lang:         langAs(result, fileNameKey, result.file.Lang),
-		Translations: translatedAs(result, fileNameKey, result.file.Translations),
+		Lang:         langAs(result, gpxedit.FileNameKey, result.File.Lang),
+		Translations: translatedAs(result, gpxedit.FileNameKey, result.File.Translations),
 	}
 	return gpxfile.CreateNamed(target, named, waypoints, routes, editedTracks(result))
 }
@@ -366,7 +346,7 @@ func composeInto(target string, result analysis) error {
 // file written.
 func editedTracks(a analysis) []gpxfile.Track {
 	tracks := []gpxfile.Track{}
-	for i := range a.file.Tracks {
+	for i := range a.File.Tracks {
 		if written, ok := editedTrack(a, i); ok {
 			tracks = append(tracks, written)
 		}
@@ -377,17 +357,17 @@ func editedTracks(a analysis) []gpxfile.Track {
 // editedTrack is one of them, by its place in the file as the page shows it.
 // It answers false when cleaning left the track no points.
 func editedTrack(a analysis, index int) (gpxfile.Track, bool) {
-	first, last, ok := trackRange(a, index)
+	first, last, ok := a.Analysis.TrackRange(index)
 	if !ok {
 		return gpxfile.Track{}, false // every point of it was removed
 	}
-	name := a.file.Tracks[index].Name
-	if renamed, given := a.cleaning.Names[a.keys.Tracks[index]]; given {
+	name := a.File.Tracks[index].Name
+	if renamed, given := a.Cleaning.Names[a.Keys.Tracks[index]]; given {
 		name = renamed
 	}
 	written := a.trackOf(first, last, name)
-	written.Translations = translatedAs(a, a.keys.Tracks[index], a.file.Tracks[index].Translations)
-	written.Lang = langAs(a, a.keys.Tracks[index], a.file.Tracks[index].Lang)
+	written.Translations = translatedAs(a, a.Keys.Tracks[index], a.File.Tracks[index].Translations)
+	written.Lang = langAs(a, a.Keys.Tracks[index], a.File.Tracks[index].Lang)
 	return written, len(written.Segments) > 0
 }
 
@@ -396,15 +376,15 @@ func editedTrack(a analysis, index int) (gpxfile.Track, bool) {
 // point at or after it. Segment names move with the cut they belong to.
 func movedCuts(a analysis) segment.Params {
 	moved := segment.Params{}
-	for _, cut := range a.cleaning.Segments.Cuts {
+	for _, cut := range a.Cleaning.Segments.Cuts {
 		moved.Cuts = append(moved.Cuts, a.keptAt(cut))
 	}
-	moved.Cuts = segment.Clean(moved.Cuts, len(a.line))
-	for _, name := range a.cleaning.Segments.Names {
+	moved.Cuts = segment.Clean(moved.Cuts, len(a.Line))
+	for _, name := range a.Cleaning.Segments.Names {
 		// A name shows on the segment starting at its point; one whose point
 		// cleaning removed shows nowhere, so it is not carried into the file
 		// where it would land on another segment.
-		if k := sort.SearchInts(a.index, name.Start); k < len(a.index) && a.index[k] == name.Start {
+		if k := sort.SearchInts(a.Index, name.Start); k < len(a.Index) && a.Index[k] == name.Start {
 			moved.Names = append(moved.Names, segment.Name{Start: k, Name: name.Name})
 		}
 	}

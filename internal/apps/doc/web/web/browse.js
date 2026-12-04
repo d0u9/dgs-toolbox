@@ -1,3 +1,4 @@
+import { getJSON, readJSON } from "/ui/api.js";
 // Browse: the Items kept in the tree, their fields, revisions and HEAD.
 import { openFile } from "/ui/filedialog.js";
 import { splitter } from "/ui/splitter.js";
@@ -473,7 +474,7 @@ async function showImage(id, digest) {
   drawPage();
   if (!hasPDF(state.items.find((i) => i.id === id), digest)) return;
   try {
-    const info = await (await fetch(api("/api/pages?" + new URLSearchParams({ item: id, digest })))).json();
+    const info = await getJSON(api("/api/pages?" + new URLSearchParams({ item: id, digest })));
     if (shownPage.id === id && shownPage.digest === digest) {
       shownPage.count = Math.max(1, info.count || 1);
       drawPage();
@@ -821,7 +822,7 @@ async function drawHistory(item) {
   if (historyOf === key) return;
   historyOf = key;
   try {
-    const answer = await (await fetch(api("/api/history?item=" + encodeURIComponent(item.id)))).json();
+    const answer = await getJSON(api("/api/history?item=" + encodeURIComponent(item.id)));
     if (historyOf !== key) return;
     $("history").replaceChildren(...(answer.entries || []).map((entry) => {
       const { title, meta, lines } = eventLines(entry.event);
@@ -970,7 +971,7 @@ $("edit").onsubmit = async (event) => {
 let cases = [];
 async function loadCases() {
   try {
-    cases = (await (await fetch(api("/api/defs/cases"))).json()).cases || [];
+    cases = (await getJSON(api("/api/defs/cases"))).cases || [];
   } catch {
     cases = [];
   }
@@ -1068,7 +1069,7 @@ function searchText() {
     const mine = ++searchAsked;
     const q = $("filter").value.trim();
     try {
-      const answer = await (await fetch(api("/api/search?q=" + encodeURIComponent(q)))).json();
+      const answer = await getJSON(api("/api/search?q=" + encodeURIComponent(q)));
       if (mine !== searchAsked) return;
       textHits = new Map((answer.hits || []).map((h) => [h.id, h.snippet]));
       unread = answer.unread || 0;
@@ -1094,7 +1095,7 @@ $("more").onclick = async () => {
   if (!id) return;
   say($("similar-message"), "Comparing…");
   try {
-    const answer = await (await fetch(api("/api/similar?item=" + encodeURIComponent(id)))).json();
+    const answer = await getJSON(api("/api/similar?item=" + encodeURIComponent(id)));
     if (!selected || selected.id !== id) return;
     const byId = Object.fromEntries(state.items.map((i) => [i.id, i]));
     $("similar").replaceChildren(...answer.hits.filter((h) => byId[h.id]).map((h) => el("li", {
@@ -1170,8 +1171,7 @@ async function drawSupersession(item) {
   $("supersession-form").hidden = true;
   if (!(state.capabilities.replacement_any_type || item.type === "visa") || item.retired || previous) return;
   try {
-    const response = await fetch(api("/api/supersession-candidates?" + new URLSearchParams({...item.fields,type:item.type,exclude:item.id})));
-    const candidates = await response.json();
+    const { response, body: candidates } = await readJSON(api("/api/supersession-candidates?" + new URLSearchParams({...item.fields,type:item.type,exclude:item.id})));
     if (request !== supersessionRequest || selected?.id !== item.id) return;
     if (!response.ok) throw new Error(candidates.error);
     $("supersession-choice").replaceChildren(el("option", {value:""}, "Choose one it replaces…"), ...candidates.map((i) => el("option", {value:i.id}, label(state, i))));

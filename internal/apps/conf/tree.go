@@ -3,7 +3,7 @@ package conf
 import (
 	"sort"
 
-	"dgs-toolbox/internal/tui/text"
+	"dgs-toolbox/internal/text"
 	"github.com/d0u9/rhumb/derive"
 	"github.com/d0u9/rhumb/inventory"
 	"github.com/d0u9/rhumb/target"

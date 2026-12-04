@@ -1,6 +1,7 @@
 package doc
 
 import (
+	docsettings "dgs-toolbox/internal/apps/doc/settings"
 	"fmt"
 	"io"
 	"os"
@@ -14,7 +15,7 @@ import (
 // initAction makes a folder a doc tree: the marker, and the example Template
 // when there is none. Nothing else in the folder is touched.
 func initAction(_ io.Reader, out io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
-	root := global.DocRoot()
+	root := docsettings.Of(global).DocRoot()
 	if len(args) > 0 {
 		root = args[0]
 	}

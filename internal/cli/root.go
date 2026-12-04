@@ -14,6 +14,7 @@ import (
 // rendered by the TUI. The runner is injected so routing can be tested without
 // opening a terminal.
 func NewRootCommand(apps []dgsapp.App, run dgsapp.Runner) *cobra.Command {
+	registry := dgsapp.ConfigRegistry(apps)
 	var exportConfig bool
 	var configPath string
 	root := &cobra.Command{
@@ -35,7 +36,7 @@ func NewRootCommand(apps []dgsapp.App, run dgsapp.Runner) *cobra.Command {
 				if len(args) == 1 {
 					destination = args[0]
 				}
-				written, skipped, err := config.ExportDefault(destination)
+				written, skipped, err := registry.ExportDefault(destination)
 				for _, path := range written {
 					fmt.Fprintf(command.OutOrStdout(), "Wrote %s\n", path)
 				}
@@ -54,12 +55,12 @@ func NewRootCommand(apps []dgsapp.App, run dgsapp.Runner) *cobra.Command {
 		if err := app.Check(); err != nil {
 			panic(err)
 		}
-		root.AddCommand(newAppCommand(app, run, &configPath))
+		root.AddCommand(newAppCommand(app, run, commandConfig{registry: registry, path: &configPath}))
 	}
 	return root
 }
 
-func newAppCommand(app dgsapp.App, run dgsapp.Runner, configPath *string) *cobra.Command {
+func newAppCommand(app dgsapp.App, run dgsapp.Runner, cfg commandConfig) *cobra.Command {
 	if app.Direct {
 		leaf := app.Commands[0]
 		command := &cobra.Command{
@@ -89,11 +90,11 @@ func newAppCommand(app dgsapp.App, run dgsapp.Runner, configPath *string) *cobra
 		}
 		command.RunE = func(cmd *cobra.Command, _ []string) error {
 			if report, ok := chosen(); ok {
-				return runReport(cmd, report, *configPath, app.ID, flags)
+				return runReport(cmd, report, cfg, app.ID, flags)
 			}
-			return run(dgsapp.Launch{App: app.ID, Command: leaf.ID, ConfigPath: *configPath, Flags: flags.given(cmd)})
+			return run(dgsapp.Launch{App: app.ID, Command: leaf.ID, ConfigPath: *cfg.path, Flags: flags.given(cmd)})
 		}
-		addActions(command, app.ID, app.Actions, configPath, nil, sharedFlags)
+		addActions(command, app.ID, app.Actions, cfg, nil, sharedFlags)
 		return command
 	}
 	command := &cobra.Command{
@@ -105,13 +106,13 @@ func newAppCommand(app dgsapp.App, run dgsapp.Runner, configPath *string) *cobra
 	chosen := addReports(command, app.Reports)
 	command.RunE = func(cmd *cobra.Command, _ []string) error {
 		if report, ok := chosen(); ok {
-			return runReport(cmd, report, *configPath, app.ID, registeredFlags{})
+			return runReport(cmd, report, cfg, app.ID, registeredFlags{})
 		}
 		if len(app.Commands) == 0 {
 			// Nothing to open: an app of Actions alone lists them.
 			return cmd.Help()
 		}
-		return run(dgsapp.Launch{App: app.ID, ConfigPath: *configPath})
+		return run(dgsapp.Launch{App: app.ID, ConfigPath: *cfg.path})
 	}
 
 	workspaces := make(map[string]registeredFlags, len(app.Commands))
@@ -125,11 +126,11 @@ func newAppCommand(app dgsapp.App, run dgsapp.Runner, configPath *string) *cobra
 		flags := addFlags(sub.Flags(), leaf.Flags)
 		workspaces[leaf.ID] = flags
 		sub.RunE = func(cmd *cobra.Command, _ []string) error {
-			return run(dgsapp.Launch{App: app.ID, Command: leaf.ID, ConfigPath: *configPath, Flags: flags.given(cmd)})
+			return run(dgsapp.Launch{App: app.ID, Command: leaf.ID, ConfigPath: *cfg.path, Flags: flags.given(cmd)})
 		}
 		command.AddCommand(sub)
 	}
-	addActions(command, app.ID, app.Actions, configPath, workspaces, registeredFlags{})
+	addActions(command, app.ID, app.Actions, cfg, workspaces, registeredFlags{})
 	return command
 }
 
@@ -151,16 +152,21 @@ func addReports(command *cobra.Command, reports []dgsapp.Report) func() (dgsapp.
 }
 
 // runReport loads the configuration the report reads and writes it to stdout.
-func runReport(command *cobra.Command, report dgsapp.Report, configPath, app string, flags registeredFlags) error {
-	global, err := loadWithFlags(command, configPath, app, flags)
+func runReport(command *cobra.Command, report dgsapp.Report, cfg commandConfig, app string, flags registeredFlags) error {
+	global, err := cfg.loadWithFlags(command, app, flags)
 	if err != nil {
 		return err
 	}
 	return report.Run(command.OutOrStdout(), global)
 }
 
-func loadWithFlags(command *cobra.Command, path, part string, flags registeredFlags) (config.Config, error) {
-	global, err := config.LoadFor(path, part)
+type commandConfig struct {
+	registry config.Registry
+	path     *string
+}
+
+func (c commandConfig) loadWithFlags(command *cobra.Command, part string, flags registeredFlags) (config.Config, error) {
+	global, err := c.registry.LoadFor(*c.path, part)
 	if err != nil {
 		return global, err
 	}

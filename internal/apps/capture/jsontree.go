@@ -1,6 +1,7 @@
 package capture
 
 import (
+	sharedtext "dgs-toolbox/internal/text"
 	"encoding/json"
 	"fmt"
 	"sort"
@@ -279,7 +280,7 @@ func (t *jsonTree) View(width, height int, focused bool) string {
 			text += jsonNodeLine(row.node)
 		}
 		if focused && index == cursor {
-			lines = append(lines, scrolllist.SelectedRowStyle().Width(width).Render(truncate(text, width)))
+			lines = append(lines, scrolllist.SelectedRowStyle().Width(width).Render(sharedtext.Truncate(text, width)))
 			continue
 		}
 		lines = append(lines, truncateStyled(text, width))

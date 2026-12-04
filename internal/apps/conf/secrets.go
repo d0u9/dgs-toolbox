@@ -4,7 +4,7 @@
 package conf
 
 import (
-	"dgs-toolbox/internal/tui/text"
+	"dgs-toolbox/internal/text"
 	"fmt"
 	"slices"
 	"sort"
@@ -309,7 +309,7 @@ func (e secretEntry) detail(l InspectData) string {
 			}
 		}
 		if account == "" {
-			if u, ok := l.Inv.Users[e.path.Group]; ok {
+			if u, ok := l.Inv.User(e.path.Group); ok {
 				account = u.Account(e.path.Group, e.path.Name)
 			}
 		}

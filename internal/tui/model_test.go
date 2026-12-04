@@ -8,8 +8,6 @@ import (
 	"testing"
 	"time"
 
-	dgsconfig "dgs-toolbox/internal/config"
-
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
@@ -369,7 +367,7 @@ func TestTopBarMetricCellsKeepStableWidth(t *testing.T) {
 }
 
 func TestTopBarVisibilityCanDisableIndividualGlobalCells(t *testing.T) {
-	m := NewModelWithConfig(testApps, dgsapp.Launch{App: "photo", Command: "import"}, dgsconfig.TopBarVisibility{
+	m := NewModelWithConfig(testApps, dgsapp.Launch{App: "photo", Command: "import"}, dgsapp.TopBarVisibility{
 		Disk: true, Network: false, CPU: true, Time: false,
 	})
 	m.metrics = shellMetrics{ready: true, cpuPercent: 12, diskRead: 1024, diskWrite: 2048}

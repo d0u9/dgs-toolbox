@@ -596,7 +596,8 @@ func (st *Store) Trash(id string, now time.Time) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		return st.trashInPlace(item, nil, now)
+		to, err := st.trashInPlace(item, nil, now)
+		return to, st.reportChange(err, id)
 	}
 
 	if err := st.RequireFileWrites(); err != nil {
@@ -618,7 +619,7 @@ func (st *Store) Trash(id string, now time.Time) (string, error) {
 	if _, err := os.Lstat(to); err == nil {
 		return "", fmt.Errorf("%s is already in the trash", to)
 	}
-	return to, atomicfile.Move(folder, to)
+	return to, st.reportChange(atomicfile.Move(folder, to), id)
 }
 
 // SetFrequent marks or unmarks an Item as one the owner opens often.

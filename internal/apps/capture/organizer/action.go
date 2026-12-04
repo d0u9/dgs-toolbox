@@ -46,10 +46,10 @@ type ActionDefinition struct {
 	// Run carries the Action out. It returns a reason when there was nothing
 	// left to do, and the empty string when it wrote: an Action that writes
 	// nothing owes the reader why, and "skipped" on its own is not an answer
-	// anyone can act on months later. A nil Run is an Action that has been
-	// declared but not implemented: it plans and explains itself, and refuses
-	// to run rather than silently doing nothing.
-	Run func(Context, ActionPlan) (skipped string, err error)
+	// anyone can act on months later. An unavailable Action plans and
+	// explains itself, and refuses execution.
+	Run         func(Context, ActionPlan) (skipped string, err error)
+	Unavailable bool
 	// UsesPosition says the Action writes the Capture's position somewhere,
 	// whether or not it names coordinates as a requirement: the location note
 	// draws it from a template. A caller offers a map for the position when an
@@ -77,178 +77,42 @@ type ActionPlan struct {
 	Action  ActionID
 	Label   string
 	Target  string
-	Content string
 	Missing []FieldRequirement
 }
 
 // Ready reports whether every requirement of this Action is met.
 func (p ActionPlan) Ready() bool { return len(p.Missing) == 0 }
 
-var actionDefinitions = map[ActionID]ActionDefinition{
-	ActionGPXAppend: {
-		ID: ActionGPXAppend, Label: "Daily GPX waypoint", UsesPosition: true,
-		Effects: []string{"Adds the Capture's position as a timed waypoint to the day's Capture GPX", "Writes nothing when that GPX already contains this Capture's id", "Refuses to modify a GPX not written by dgs"},
-		Required: []FieldRequirement{
-			{Field: FieldCreatedAt, Label: "Created", Required: true, Input: InputText},
-			{Field: FieldCoordinates, Label: "Position", Required: true, Input: InputText},
-			optional(multiline(FieldContent, "Note")),
-		},
-		Target: dailyGPXPath,
-	},
-	ActionDailyAppend: {
-		ID:    ActionDailyAppend,
-		Label: "Daily note",
-		Effects: []string{
-			"Re-encodes the Capture's JPEG pictures, shrunk to the configured size, into the note's picture folder in the vault",
-			"Appends the Capture under the configured section as one nested entry that shows those pictures, adding that heading when the note has none",
-			"Creates the note from the configured template when the day has none",
-			"Refuses a Capture holding a picture that is not a JPEG, before anything is written",
-			"Writes nothing the second time: an entry carries the Capture's id and is added once",
-		},
-		Required: []FieldRequirement{
-			{Field: FieldCreatedAt, Label: "Created", Required: true, Input: InputText},
-			optional(multiline(FieldContent, "Note")),
-		},
-		Parameters: []ParameterDefinition{{
-			Name:    ParameterSection,
-			Label:   "Section",
-			Input:   InputText,
-			Default: func(settings Settings) string { return settings.section() },
-		}},
-		Target: func(ctx Context) string {
-			target, err := dailyNotePath(ctx)
-			if err != nil {
-				return ""
-			}
-			return target
-		},
-	},
-	// The Apple note and calendar Actions exist so the model can be exercised
-	// against more than one workflow. Each declares its requirements and names
-	// its target; neither talks to an Apple API yet. The reminder Actions below
-	// do, through EventKit.
-	ActionAppleNoteCreate: {
-		ID:      ActionAppleNoteCreate,
-		Label:   "Apple note",
-		Effects: []string{"Creates a new note in Apple Notes", "Never edits an existing note, so running twice makes two"},
-		Required: []FieldRequirement{
-			text(FieldTitle, "Title"),
-			multiline(FieldContent, "Body"),
-		},
-		Target: func(ctx Context) string { return ctx.String(FieldTitle) },
-	},
-	ActionReminderCreate: {
-		ID:    ActionReminderCreate,
-		Label: "Reminder",
-		Effects: []string{
-			"Creates a reminder in Apple Reminders, due at the given time, with the Capture's text as its notes",
-			"Writes nothing the second time: the reminder's notes carry the Capture's id, and a list already holding it is left alone",
-			"Never edits or deletes a reminder; deleting it is how it is created again",
-		},
-		Required: []FieldRequirement{
-			text(FieldTitle, "Title"),
-			{Field: FieldDueAt, Label: "Due", Required: true, Input: InputDateTime},
-		},
-		Parameters: []ParameterDefinition{reminderListParameter()},
-	},
-	// A reminder at a place is its own Action rather than a switch on the timed
-	// one: what it needs is different — a position, not a time — and a Recipe
-	// names an Action without setting its parameters, so a switch would have to
-	// be flipped by hand every time.
-	ActionReminderAtPlace: {
-		ID:           ActionReminderAtPlace,
-		Label:        "Reminder at place",
-		UsesPosition: true,
-		Effects: []string{
-			"Creates a reminder in Apple Reminders that fires on arriving at, or leaving, the Capture's position",
-			"Writes nothing the second time: the reminder's notes carry the Capture's id, and a list already holding it is left alone",
-			"Fires on a device that has location access for Reminders, usually the phone, once iCloud has synced it",
-		},
-		Required: []FieldRequirement{
-			text(FieldTitle, "Title"),
-			{Field: FieldCoordinates, Label: "Position", Required: true, Input: InputText},
-		},
-		Parameters: []ParameterDefinition{
-			{
-				Name:    ParameterProximity,
-				Label:   "When (arrive/leave)",
-				Input:   InputText,
-				Default: func(Settings) string { return "arrive" },
-			},
-			{
-				Name:    ParameterRadius,
-				Label:   "Radius (m)",
-				Input:   InputText,
-				Default: func(settings Settings) string { return settings.reminderRadius() },
-			},
-			reminderListParameter(),
-		},
-	},
-	ActionCalendarCreate: {
-		ID:      ActionCalendarCreate,
-		Label:   "Calendar event",
-		Effects: []string{"Creates a calendar event", "Never edits an existing event, so running twice makes two"},
-		Required: []FieldRequirement{
-			text(FieldTitle, "Title"),
-			// An all-day event needs no start time, so the requirement is
-			// conditional rather than always asked for.
-			{
-				Field:    FieldStartAt,
-				Label:    "Start",
-				Required: true,
-				Input:    InputDateTime,
-				When:     func(ctx Context) bool { return ctx.String(FieldAllDay) != "true" },
-			},
-		},
-		Target: func(ctx Context) string { return ctx.String(FieldTitle) },
-	},
+type actionStrategy interface {
+	id() ActionID
+	definition() ActionDefinition
+	target(Context) string
+	run(Context, ActionPlan) (string, error)
 }
 
-// The implementations are wired here rather than in the literal above: an
-// Action reads the registry to resolve its own parameters, and Go rejects a
-// variable whose initializer refers to a function that refers back to it.
-func init() {
-	implementations := map[ActionID]func(Context, ActionPlan) (string, error){
-		ActionDailyAppend:     appendToDailyNote,
-		ActionReminderCreate:  createReminder,
-		ActionReminderAtPlace: createPlaceReminder,
-		ActionGPXAppend:       appendToDailyGPX,
-	}
-	for id, run := range implementations {
-		def := actionDefinitions[id]
-		def.Run = run
-		actionDefinitions[id] = def
-	}
-	// The reminders name their list in the target, which is a parameter, so
-	// their targets read the registry too.
-	targets := map[ActionID]func(Context) string{
-		ActionReminderCreate: func(ctx Context) string {
-			return reminderTarget(ctx, ActionReminderCreate, ctx.String(FieldDueAt))
-		},
-		ActionReminderAtPlace: func(ctx Context) string {
-			position, ok := ctx.Position()
-			if !ok {
-				return ""
-			}
-			when := fmt.Sprintf("%s %.5f, %.5f", ctx.Parameter(ActionReminderAtPlace, ParameterProximity), position.Latitude, position.Longitude)
-			return reminderTarget(ctx, ActionReminderAtPlace, when)
-		},
-	}
-	for id, target := range targets {
-		def := actionDefinitions[id]
-		def.Target = target
-		actionDefinitions[id] = def
-	}
+// The list is the display order. Zero-value strategies contain no
+// initialization dependency on the actions they resolve at runtime.
+var actionStrategies = []actionStrategy{
+	dailyNoteAction{},
+	dailyGPXAction{},
+	reminderAction{},
+	placeReminderAction{},
+	appleNoteAction{},
+	calendarAction{},
 }
 
-// ActionOrder is the order Actions are listed in: what the toolbox does first,
-// the Obsidian ones and then the reminders, and the Apple ones that do nothing
-// yet last, rather than alphabetical, which would file them among each other.
-var ActionOrder = []ActionID{
-	ActionDailyAppend,
-	ActionGPXAppend,
-	ActionReminderCreate, ActionReminderAtPlace,
-	ActionAppleNoteCreate, ActionCalendarCreate,
+type unavailableAction struct{}
+
+func (unavailableAction) run(Context, ActionPlan) (string, error) {
+	return "", fmt.Errorf("action is not implemented")
+}
+
+func bindAction(strategy actionStrategy) ActionDefinition {
+	def := strategy.definition()
+	def.ID = strategy.id()
+	def.Target = strategy.target
+	def.Run = strategy.run
+	return def
 }
 
 // reminderListParameter is the list a reminder is written into. Empty is the
@@ -262,22 +126,11 @@ func reminderListParameter() ParameterDefinition {
 	}
 }
 
-// Actions is every Action this binary carries, in ActionOrder. A caller
-// listing them reads this rather than the map, so what is documented and what
-// is offered cannot fall out of step.
+// Actions lists the registered strategies in display order.
 func Actions() []ActionDefinition {
-	definitions := make([]ActionDefinition, 0, len(actionDefinitions))
-	for _, id := range ActionOrder {
-		if def, ok := actionDefinitions[id]; ok {
-			definitions = append(definitions, def)
-		}
-	}
-	// An Action added to the registry and not to the order is still listed:
-	// leaving it out would make this the hand-kept list it exists to replace.
-	for id, def := range actionDefinitions {
-		if !slices.Contains(ActionOrder, id) {
-			definitions = append(definitions, def)
-		}
+	definitions := make([]ActionDefinition, 0, len(actionStrategies))
+	for _, strategy := range actionStrategies {
+		definitions = append(definitions, bindAction(strategy))
 	}
 	return definitions
 }
@@ -296,8 +149,10 @@ func UsesPosition(recipe Recipe, enabled []ActionID) bool {
 // LookupAction returns the definition of an Action: a registered one, or a
 // timeline's, which exists for any name the timelines file may hold.
 func LookupAction(id ActionID) (ActionDefinition, bool) {
-	if def, ok := actionDefinitions[id]; ok {
-		return def, ok
+	for _, strategy := range actionStrategies {
+		if strategy.id() == id {
+			return bindAction(strategy), true
+		}
 	}
 	if name, ok := strings.CutPrefix(string(id), TimelineActionPrefix); ok && timeline.ValidName(name) {
 		return timelineAction(name), true

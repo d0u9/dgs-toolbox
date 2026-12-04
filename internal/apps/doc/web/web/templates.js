@@ -1,3 +1,4 @@
+import { getJSON } from "/ui/api.js";
 // Templates: each type's file, edited as written. The server parses and
 // checks it; a type Items use keeps its name and kind.
 import { $, address, api, el, loadState, post, frame, say, statusBar } from "/common.js";
@@ -80,7 +81,7 @@ function open(type, text) {
 
 async function reload() {
   state = await loadState();
-  const answer = await (await fetch(api("/api/defs/templates"))).json();
+  const answer = await getJSON(api("/api/defs/templates"));
   if (answer.error) throw new Error(answer.error);
   templates = answer.templates;
   example = answer.example;

@@ -1,6 +1,7 @@
 package photo
 
 import (
+	photosettings "dgs-toolbox/internal/apps/photo/settings"
 	"fmt"
 	"os"
 	"slices"
@@ -22,7 +23,7 @@ import (
 // withProfiles lists the configured profiles first on Setup and puts the
 // cursor on the first of them.
 func (m importModel) withProfiles(global config.Config) importModel {
-	m.profileNames, m.profiles = global.PhotoImportProfileNames(), global.Photo.Import.Profiles
+	m.profileNames, m.profiles = photosettings.Of(global).PhotoImportProfileNames(), photosettings.Part.Get(global).Import.Profiles
 	m.checkProfiles()
 	if len(m.profileNames) > 0 {
 		m.profileFocus = true
@@ -32,7 +33,7 @@ func (m importModel) withProfiles(global config.Config) importModel {
 }
 
 // profilePaths are a profile's source and destinations as Setup shows them.
-func profilePaths(profile config.PhotoImportProfile) []string {
+func profilePaths(profile photosettings.PhotoImportProfile) []string {
 	paths := []string{displayPath(homepath.User(profile.Source))}
 	for _, root := range profile.Dest {
 		paths = append(paths, displayPath(homepath.User(root)))
@@ -42,7 +43,7 @@ func profilePaths(profile config.PhotoImportProfile) []string {
 
 // missingPath is the first of a profile's directories that is not there, as
 // when its card is not inserted; "" when all are.
-func missingPath(profile config.PhotoImportProfile) string {
+func missingPath(profile photosettings.PhotoImportProfile) string {
 	for _, path := range profilePaths(profile) {
 		if info, err := os.Stat(homepath.User(path)); err != nil || !info.IsDir() {
 			return path
@@ -92,7 +93,7 @@ func (m importModel) matchingProfile() string {
 }
 
 // profile is the one the scan ran with, if any.
-func (m importModel) profile() (config.PhotoImportProfile, bool) {
+func (m importModel) profile() (photosettings.PhotoImportProfile, bool) {
 	profile, ok := m.profiles[m.activeProfile]
 	return profile, ok && m.activeProfile != ""
 }

@@ -23,6 +23,7 @@ const (
 
 func TestImportBoundaries(t *testing.T) {
 	allowed := readAllowlist(t, "tui-imports.txt")
+	appSubpackages := readAllowlist(t, "app-layer-subpackages.txt")
 	const format = `{{.ImportPath}} {{join .Imports " "}} {{join .TestImports " "}} {{join .XTestImports " "}}`
 	command := exec.Command("go", "list", "-f", format, "./...")
 	command.Dir = repoRoot
@@ -40,24 +41,29 @@ func TestImportBoundaries(t *testing.T) {
 		}
 		from, imports := fields[0], fields[1:]
 		for _, target := range imports {
+			if from == module+"internal/config" && (strings.HasPrefix(target, module) || strings.Contains(strings.Split(target, "/")[0], ".")) && target != module+"internal/homepath" {
+				t.Errorf("%s cannot depend on %s", from, target)
+			}
 			if target == tuiPackage && !useAllowance(allowed, from) {
 				t.Errorf("%s is a new importer of %s", from, target)
 			}
-			if protectedPackage(target) && !appLayer(from) && !appConfigImport(from, target) {
+			if protectedPackage(target, appSubpackages) && !appLayer(from) && !useAllowance(appSubpackages, from) && !appConfigImport(from, target) {
 				t.Errorf("%s cannot import %s", from, target)
 			}
 		}
 	}
 	checkUnusedAllowances(t, allowed)
+	checkUnusedAllowances(t, appSubpackages)
 }
 
 func within(path, root string) bool {
 	return path == root || strings.HasPrefix(path, root+"/")
 }
 
-func protectedPackage(path string) bool {
+func protectedPackage(path string, appSubpackages map[string]bool) bool {
+	_, appSubpackage := appSubpackages[path]
 	return within(path, tuiPackage) || within(path, module+"internal/config") ||
-		within(path, module+"internal/app") || within(path, module+"internal/apps")
+		within(path, module+"internal/app") || appRoot(path) || appSubpackage
 }
 
 func appConfigImport(from, target string) bool {
@@ -65,8 +71,13 @@ func appConfigImport(from, target string) bool {
 }
 
 func appLayer(path string) bool {
-	return within(path, tuiPackage) || within(path, module+"internal/apps") ||
+	return within(path, tuiPackage) || appRoot(path) ||
 		path == module+"internal/cli" || strings.HasPrefix(path, module+"cmd/")
+}
+
+func appRoot(path string) bool {
+	const apps = module + "internal/apps"
+	return within(path, apps) && strings.Count(path, "/") <= strings.Count(apps, "/")+1
 }
 
 func TestFunctionLength(t *testing.T) {

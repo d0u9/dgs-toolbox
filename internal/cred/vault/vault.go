@@ -9,6 +9,7 @@ import (
 	"bufio"
 	"bytes"
 	"crypto/sha256"
+	"dgs-toolbox/internal/cred/diag"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -42,10 +43,7 @@ type File struct {
 }
 
 // Problem is something in the folder that could not be read.
-type Problem struct {
-	Path    string
-	Message string
-}
+type Problem = diag.Problem
 
 // Listing is the result of List.
 type Listing struct {

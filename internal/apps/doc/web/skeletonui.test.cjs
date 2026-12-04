@@ -2,6 +2,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+const apiScript = fs.readFileSync(`${__dirname}/../../../webui/assets/api.js`, 'utf8').replace(/^export /gm, '');
+function browserContext(globals) {
+  const context = vm.createContext(globals);
+  vm.runInContext(apiScript, context);
+  return context;
+}
+
 
 test('Doc 2 reuses styled trees and splitter while retaining pins', async () => {
   for (const kind of ['rules', 'outlines']) {
@@ -25,7 +32,7 @@ test('Doc 2 reuses styled trees and splitter while retaining pins', async () => 
       { path: 'Empty', files: [], count: 0, children: [] },
     ] }, unplaced: [], plans: {}, clashes: [] };
     let treeOptions, names, splitter, saved;
-    const context = vm.createContext({
+    const context = browserContext({
       $, el, api: x => x, label: () => 'alice', frame() {}, say() {}, exportOutline() {},
       iconSvg: name => name, nameTree: (_host, entries, options) => { names = { entries, options }; },
       Folded: class extends Set { load(key) { this.key = key; } },
@@ -34,7 +41,7 @@ test('Doc 2 reuses styled trees and splitter while retaining pins', async () => 
       document: { querySelector: () => el('section') },
       history: { replaceState() {} }, location: { hash: '#current', pathname: '/', search: '' },
       confirm: () => true, setTimeout: () => 1, clearTimeout() {},
-      fetch: async () => ({ json: async () => ({
+      fetch: async () => ({ ok: true, json: async () => ({
         rules: [{ name: 'current', folders: [{ name: 'First', folders: [{ name: 'Child' }] }, { name: 'Second' }] }],
         outlines: [{ name: 'current', mount: [], defaults: {}, pins: {} }], snapshots: [],
       }) }),

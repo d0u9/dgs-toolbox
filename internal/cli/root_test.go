@@ -2,6 +2,8 @@ package cli
 
 import (
 	"bytes"
+	confsettings "dgs-toolbox/internal/apps/conf/settings"
+	photosettings "dgs-toolbox/internal/apps/photo/settings"
 	"encoding/json"
 	"io"
 	"os"
@@ -304,7 +306,7 @@ func TestSameNameActionAndWorkspaceRouteByArgumentsAndFlags(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			var launched dgsapp.Launch
 			var ranAction bool
-			app := dgsapp.App{ID: "example", Name: "Example", NoConfigPart: true,
+			app := dgsapp.App{ID: "example", Name: "Example",
 				Commands: []dgsapp.Command{{ID: "run", Name: "Run", Flags: []dgsapp.Flag{{Name: "root", Apply: func(*config.Config, string) error { return nil }}}}},
 				Actions: []dgsapp.Action{{ID: "run", MaxArgs: 1, Flags: []dgsapp.Flag{{Name: "force", Kind: dgsapp.KindBool}},
 					Run: func(io.Reader, io.Writer, []string, dgsapp.Flags) error {
@@ -334,7 +336,7 @@ func TestSameNameActionAndWorkspaceRouteByArgumentsAndFlags(t *testing.T) {
 func TestActionGroupUsesExplicitConfigurationAndWritesToStdout(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv(config.EnvPath, t.TempDir())
-	app := dgsapp.App{ID: "example", Name: "Example", NoConfigPart: true, Actions: []dgsapp.Action{{
+	app := dgsapp.App{ID: "example", Name: "Example", Actions: []dgsapp.Action{{
 		ID: "tools", Actions: []dgsapp.Action{{ID: "show",
 			RunWithConfig: func(_ io.Reader, out io.Writer, _ []string, _ dgsapp.Flags, global config.Config) error {
 				_, err := io.WriteString(out, global.Dir())
@@ -360,12 +362,12 @@ func TestWorkspaceOverrideReachesReportsAndMergedActions(t *testing.T) {
 	t.Setenv(config.EnvPath, t.TempDir())
 	workspace := dgsapp.Command{ID: "run", Flags: []dgsapp.Flag{{
 		Name: "root", Apply: func(global *config.Config, root string) error {
-			global.Conf.Root = root
+			confsettings.Part.Update(global, func(part *confsettings.Conf) { part.Root = root })
 			return nil
 		},
 	}}}
 	writeRoot := func(out io.Writer, global config.Config) error {
-		_, err := io.WriteString(out, global.Conf.Root)
+		_, err := io.WriteString(out, confsettings.Part.Get(global).Root)
 		return err
 	}
 	for _, test := range []struct {
@@ -434,7 +436,7 @@ func TestPhotoImportPreviewAndCleanupFlagsRunWithoutTUI(t *testing.T) {
 		t.Fatalf("preview changed target: %v %v", entries, err)
 	}
 	run("--delete-state")
-	if _, err := os.Stat(filepath.Join(target, config.Default().PhotoImportStateFile())); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(target, photosettings.Of(config.Default()).PhotoImportStateFile())); !os.IsNotExist(err) {
 		t.Fatal("state not cleaned", err)
 	}
 	if _, err := os.Stat(filepath.Join(target, "a.JPG")); err != nil {
@@ -543,13 +545,15 @@ func TestPhotoImportProfileAloneListsProfiles(t *testing.T) {
 // with the workspace flags given on the same command line applied.
 func TestActionFlagCompletionAppliesWorkspaceFlags(t *testing.T) {
 	t.Setenv(config.EnvPath, t.TempDir())
-	app := dgsapp.App{ID: "example", NoConfigPart: true,
+	app := dgsapp.App{ID: "example",
 		Commands: []dgsapp.Command{{ID: "run", Flags: []dgsapp.Flag{{Name: "root", Apply: func(global *config.Config, root string) error {
-			global.Conf.Root = root
+			confsettings.Part.Update(global, func(part *confsettings.Conf) { part.Root = root })
 			return nil
 		}}}}},
 		Actions: []dgsapp.Action{{ID: "run", MaxArgs: 1, Flags: []dgsapp.Flag{{Name: "dest",
-			Complete: func(_ string, global config.Config) ([]string, error) { return []string{global.Conf.Root}, nil }}},
+			Complete: func(_ string, global config.Config) ([]string, error) {
+				return []string{confsettings.Part.Get(global).Root}, nil
+			}}},
 			Run: func(io.Reader, io.Writer, []string, dgsapp.Flags) error { return nil }}},
 	}
 	command := NewRootCommand([]dgsapp.App{app}, func(dgsapp.Launch) error { return nil })

@@ -3,6 +3,7 @@ package photo
 import (
 	"bytes"
 	"context"
+	"dgs-toolbox/internal/apps/photo/photofile"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,29 +12,6 @@ import (
 
 	"dgs-toolbox/internal/config"
 )
-
-func TestParseDateRangeForms(t *testing.T) {
-	for text, want := range map[string]dateRange{
-		"":                  {},
-		"20261001-20261018": {"20261001", "20261018"},
-		"-20261018":         {"", "20261018"},
-		"20261001-":         {"20261001", ""},
-		"20261001-20261001": {"20261001", "20261001"},
-	} {
-		if got, err := parseDateRange(text); err != nil || got != want {
-			t.Errorf("%q = %+v, %v", text, got, err)
-		}
-	}
-	for _, text := range []string{"-", "20261001", "2026-10-01", "20261301-", "20261018-20261001", "1-2", "20261001--20261002"} {
-		if _, err := parseDateRange(text); err == nil {
-			t.Errorf("%q accepted", text)
-		}
-	}
-	r := dateRange{"20261001", ""}
-	if !r.contains("20261001") || r.contains("20260930") || !(dateRange{"", "20261001"}).contains("20261001") {
-		t.Error("ends must be inclusive")
-	}
-}
 
 // rangeCard holds two shots a day apart, a RAW paired with the first, a
 // RAW-only shot dated through nothing, and a video.
@@ -53,7 +31,11 @@ func TestWithinRangeKeepsShotsTogetherAndSetsUndatedAside(t *testing.T) {
 	source := rangeCard(t)
 	scan := scanSource(source)
 	days := captureDays(source, scan.source)
-	in, undated := withinRange(scan.source, days, dateRange{"20261001", "20261001"})
+	selection, err := photofile.ParseDateRange("20261001-20261001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	in, undated := withinRange(scan.source, days, selection)
 	var names []string
 	for _, file := range in {
 		names = append(names, file.path)

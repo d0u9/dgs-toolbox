@@ -1,9 +1,9 @@
 package web
 
 import (
-	"dgs-toolbox/internal/doc/itemcache"
 	"dgs-toolbox/internal/doc/tree"
 	"dgs-toolbox/internal/verifiedcopy"
+	"dgs-toolbox/internal/webui"
 	"log"
 	"net/http"
 	"sync"
@@ -45,7 +45,7 @@ func (s server) treeReady(next http.Handler) http.Handler {
 				local = true
 			}
 			if !local {
-				writeJSON(w, http.StatusConflict, map[string]string{"error": s.treeError.Error()})
+				webui.WriteJSON(w, http.StatusConflict, map[string]string{"error": s.treeError.Error()})
 				return
 			}
 		}
@@ -58,16 +58,15 @@ func (s server) treeReady(next http.Handler) http.Handler {
 // A successfully opened Store is retained, never replaced by an unchecked one.
 func (s server) apiWhenReady(cacheDir string) http.Handler {
 	var opening sync.Mutex
-	current := s.treeReady(s.followWrites(s.api()))
+	current := s.treeReady(s.api())
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		opening.Lock()
 		if s.documents == nil {
 			if store, err := tree.Open(s.root); err == nil {
 				allowCheckRename(s.root)
 				s.documents, s.treeError = store, nil
-				s.items = itemcache.New(store, cacheDir)
-				store.UseForChecks(s.items.Items)
-				current = s.followWrites(s.api())
+				s.bindItemChanges(cacheDir)
+				current = s.api()
 			}
 		}
 		handler := current
@@ -90,8 +89,8 @@ func (s server) initialize(w http.ResponseWriter, r *http.Request) {
 	s.writing.Lock()
 	defer s.writing.Unlock()
 	if err := tree.InitWithOptions(s.root, s.now(), request.Layout, request.Outlines); err != nil {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		webui.WriteJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	webui.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }

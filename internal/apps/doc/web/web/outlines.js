@@ -1,3 +1,4 @@
+import { getJSON } from "/ui/api.js";
 // Outlines: making an Outline — its name, the rules that place PDFs in its tree and the Snapshots it puts in as
 // folders — with the tree they make redrawn beside the form as it changes.
 // Rules are made on the Rules page and Snapshots on the Snapshots page;
@@ -171,7 +172,7 @@ function problems() {
 async function reload() {
   state = await loadState();
   frame(state);
-  const [answer, snaps] = await Promise.all([(await fetch(api("/api/defs/outlines"))).json(), (await fetch(api("/api/defs/snapshots"))).json()]);
+  const [answer, snaps] = await Promise.all([getJSON(api("/api/defs/outlines")), getJSON(api("/api/defs/snapshots"))]);
   outlines = answer.outlines;
   rules = answer.rules || [];
   snapshots = snaps.snapshots || [];

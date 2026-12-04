@@ -22,7 +22,7 @@ func recording(t *testing.T, path, name, start, end string) []byte {
 }
 
 func TestJoinTracksIntoDGSFileLeavesSourcesAlone(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	dir := t.TempDir()
 	later, earlier, target := filepath.Join(dir, "later.gpx"), filepath.Join(dir, "earlier.gpx"), filepath.Join(dir, "target.gpx")
@@ -31,7 +31,7 @@ func TestJoinTracksIntoDGSFileLeavesSourcesAlone(t *testing.T) {
 	if err := gpxfile.Create(target, "Target", nil); err != nil {
 		t.Fatal(err)
 	}
-	defer pending.drop(target)
+	defer testSession(t).pending.drop(target)
 	parts := []map[string]string{{"path": later, "key": "t0"}, {"path": earlier, "key": "t0"}}
 
 	if code, result := send(t, server, http.MethodPost, "/api/part/join", map[string]any{"parts": parts, "target": earlier, "name": "Day"}); code != http.StatusUnprocessableEntity {
@@ -61,11 +61,11 @@ func TestJoinTracksIntoDGSFileLeavesSourcesAlone(t *testing.T) {
 
 // The same track named twice is refused, not joined to itself.
 func TestJoinRefusesTheSameTrackTwice(t *testing.T) {
-	server := httptest.NewServer(Handler(Settings{}))
+	server := httptest.NewServer(testHandler(t, Settings{}))
 	defer server.Close()
 	path := filepath.Join(t.TempDir(), "ours.gpx")
 	ourGPX(t, path)
-	defer pending.forget(path)
+	defer testSession(t).pending.forget(path)
 	parts := []map[string]string{{"path": path, "key": "t0"}, {"path": path, "key": "t0"}}
 	if code, _ := send(t, server, http.MethodPost, "/api/part/join", map[string]any{"parts": parts, "target": path, "name": "Twice"}); code != http.StatusBadRequest {
 		t.Fatalf("join of one track twice = %d", code)

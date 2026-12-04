@@ -4,6 +4,7 @@
 package plugins
 
 import (
+	pluginssettings "dgs-toolbox/internal/apps/plugins/settings"
 	"errors"
 	"fmt"
 	"io"
@@ -29,6 +30,7 @@ var (
 // an Action.
 func New() dgsapp.App {
 	return dgsapp.App{
+		ConfigPart:  pluginssettings.Part.Registration(),
 		ID:          "plugins",
 		Help:        appHelp,
 		Name:        "Plugins",
@@ -134,7 +136,7 @@ func run(out io.Writer, args []string, flags dgsapp.Flags, global config.Config,
 
 // pathsOf is where in a vault the Obsidian files go.
 func pathsOf(global config.Config) bundled.Paths {
-	obsidian := global.Plugins.Obsidian
+	obsidian := pluginssettings.Part.Get(global).Obsidian
 	return bundled.Paths{
 		Public: obsidian.Folders.Public, QuickAdd: obsidian.Folders.QuickAdd,
 		Templates: obsidian.Folders.Templates, Timelines: obsidian.Timelines,
@@ -146,7 +148,7 @@ func pathsOf(global config.Config) bundled.Paths {
 func vaultsOf(flags dgsapp.Flags, global config.Config) ([]string, error) {
 	vaults := flags.List("vault")
 	if len(vaults) == 0 {
-		vaults = global.Plugins.Obsidian.Vaults
+		vaults = pluginssettings.Part.Get(global).Obsidian.Vaults
 	}
 	if len(vaults) == 0 {
 		return nil, errors.New("no Obsidian vault: name one with --vault, or list them in obsidian.vaults in plugins/config.json")

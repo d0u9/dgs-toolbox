@@ -74,7 +74,7 @@ func TestTrackTypeOfRecordingFollowsItsTrack(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := newStepper(t, path)
-	t.Cleanup(func() { pending.forget(target) })
+	t.Cleanup(func() { testSession(t).pending.forget(target) })
 	if s.shown().Parts[0].Type != "run" {
 		t.Fatal("the recording's own type is not shown")
 	}
@@ -169,7 +169,7 @@ func TestTrackTypeOfHeldTrackFollowsDelete(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := newStepper(t, source)
-	t.Cleanup(func() { pending.forget(target) })
+	t.Cleanup(func() { testSession(t).pending.forget(target) })
 	for _, key := range []string{"t0", "t1"} {
 		s.ok(http.MethodPost, "/api/part/copy", map[string]any{"path": source, "key": key, "target": target})
 	}

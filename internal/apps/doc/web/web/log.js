@@ -1,3 +1,4 @@
+import { getJSON } from "/ui/api.js";
 // Log: every event in the tree's Items' history, newest first, as the server
 // orders it. Picking an entry opens its Item on Browse.
 import { $, keep as keepEntry, scrollBack, api, el, loadState, label, frame, eventLines, eventTitles } from "/common.js";
@@ -83,7 +84,7 @@ $("filters-clear").onclick = () => {
 };
 
 async function load() {
-  const [s, answer] = await Promise.all([loadState(), fetch(api("/api/history")).then((r) => r.json())]);
+  const [s, answer] = await Promise.all([loadState(), getJSON(api("/api/history"))]);
   state = s;
   if (answer.error && !state.error) state.error = answer.error;
   entries = answer.entries || [];

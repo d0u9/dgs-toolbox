@@ -2,6 +2,7 @@ package gpx
 
 import (
 	"crypto/sha256"
+	"dgs-toolbox/internal/webui"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -24,31 +25,31 @@ func (a api) renameFile(w http.ResponseWriter, r *http.Request) {
 		Name string `json:"name"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, errors.New("invalid JSON"))
+		webui.WriteError(w, http.StatusBadRequest, errors.New("invalid JSON"))
 		return
 	}
-	if err := checkGPX(body.Path); err != nil {
-		writeError(w, statusFor(err), err)
+	if err := a.checkGPX(body.Path); err != nil {
+		webui.WriteError(w, statusFor(err), err)
 		return
 	}
 	name, err := gpxName(body.Name)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err)
+		webui.WriteError(w, http.StatusBadRequest, err)
 		return
 	}
 	var target string
 	if isDraft(body.Path) {
-		target, err = drafts.rename(body.Path, name)
+		target, err = a.drafts.rename(body.Path, name)
 	} else {
 		// A recording may be renamed too: its bytes stay as recorded, and the
 		// digest taken before is checked against the file under its new name.
 		// A GPX dgs wrote is ours: its photo links are rewritten for the new name.
-		parsed, openErr := openGPX(body.Path)
+		parsed, openErr := a.openGPX(body.Path)
 		recording := openErr != nil || !parsed.IsOurs()
 		var before [sha256.Size]byte
 		before, err = fileDigest(body.Path)
 		if err == nil {
-			target, err = renameOwnFile(body.Path, name)
+			target, err = a.renameOwnFile(body.Path, name)
 		}
 		if err == nil && recording {
 			var after [sha256.Size]byte
@@ -62,12 +63,12 @@ func (a api) renameFile(w http.ResponseWriter, r *http.Request) {
 		if errors.Is(err, filebrowse.ErrExists) {
 			status = http.StatusConflict
 		}
-		writeError(w, status, err)
+		webui.WriteError(w, status, err)
 		return
 	}
-	pending.move(body.Path, target)
-	history.move(body.Path, target)
-	writeJSON(w, map[string]string{"path": target})
+	a.pending.move(body.Path, target)
+	a.history.move(body.Path, target)
+	webui.WriteJSON(w, http.StatusOK, map[string]string{"path": target})
 }
 
 // gpxName adds only the GPX extension, preserving dots in the given name.
@@ -121,7 +122,7 @@ func fileDigest(path string) ([sha256.Size]byte, error) {
 	return sha256.Sum256(data), nil
 }
 
-func renameOwnFile(path, name string) (string, error) {
+func (state *session) renameOwnFile(path, name string) (string, error) {
 	full, err := filepath.Abs(path)
 	if err != nil {
 		return "", err
@@ -130,7 +131,7 @@ func renameOwnFile(path, name string) (string, error) {
 	if target == full {
 		return full, nil
 	}
-	if pending.has(target) {
+	if state.pending.has(target) {
 		return "", filebrowse.ErrExists
 	}
 	oldSide, newSide := sidecar.PathFor(full), sidecar.PathFor(target)
