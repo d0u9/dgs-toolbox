@@ -69,7 +69,7 @@ only colour description; an iCCP or sRGB chunk takes precedence, as the PNG
 specification says. cICP is refused rather than stripped or mislabeled.
 
 With Preserve GPS disabled (the default), export rebuilds only EXIF capture
-date when present; other EXIF, XMP, IPTC and location data are omitted. It does
+date and its UTC offset when present. Other EXIF, XMP, IPTC and location data are omitted. It does
 not leave discarded GPS bytes hidden in a copied EXIF payload. With Preserve
 GPS enabled, JPEG/PNG EXIF is retained, orientation and existing pixel dimension
 fields are corrected, density is corrected, EXIF ColorSpace is set to sRGB, and

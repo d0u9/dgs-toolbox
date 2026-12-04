@@ -111,7 +111,10 @@ embedded asset or special case for a named program.**
   computes interaction geometry.
 - `TestImportBoundaries` in `internal/architecture` guards imports of the TUI,
   configuration and app packages and restricts direct imports of `internal/tui`.
-  App declarations in `internal/app` may use configuration types.
+  App declarations in `internal/app` may use configuration types. The
+  configuration loader cannot depend on app or domain definitions. App
+  subpackages are domain packages unless named in
+  [app-layer-subpackages.txt](internal/architecture/app-layer-subpackages.txt).
 
 ## Documentation and validation
 

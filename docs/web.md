@@ -352,6 +352,12 @@ embedded in the binary and mounted by every server that serves a page, under
 then adds a stylesheet of its own for what only it draws — the graph canvas,
 the map workspace.
 
+Pages use `/ui/api.js` for JSON requests and `/ui/html.js` when interpolating
+text into HTML. The request helper keeps the HTTP status and parsed error body
+for callers that handle a structured rejection, such as Doc import reuse.
+
+JSON requests use `/ui/api.js`, which retains the HTTP status and decoded error body for callers that can offer a retry. Use `/ui/html.js` when interpolating text into HTML and the shared status-bar helpers to display errors.
+
 Every page loads `/ui/dialog.js` for shared dialog positioning. File dialogs,
 notifications and confirmations move when their heading is dragged, with a
 mouse, pen or touch. Buttons and inputs within a heading keep their usual
@@ -383,15 +389,16 @@ them with `Writable`, which adds the three a save needs: `taken`, whether a
 name is already there and what of; `folder`, one new folder; and `rename`. A
 page that only opens leaves `Writable` off, and then nothing the dialog can
 reach changes anything on disk. `folder` and `rename` change only what is
-inside the page's root, links followed; the dialog still browses and
-previews the whole disk. The computation behind all of them is
+inside the page's root, links followed. The dialog can browse the whole disk.
+For GPX clients on other machines, file previews stay inside the configured
+root. The computation behind all of them is
 `internal/filebrowse`, so a TUI file view lists a folder with the same code.
 
 Every page's handler is wrapped in `webui.Guard`. It answers only a Host that
 is an address or `localhost`, so a site that makes its own name resolve to
 this machine (DNS rebinding) reaches nothing; it refuses a cross-site change
-with `http.CrossOriginProtection`; and a page served to the network takes
-changes only from this machine.
+with `http.CrossOriginProtection`. A page served to the network takes changes
+only from a loopback address or an address assigned to the serving machine.
 
 Every page loads `/ui/ime.js` first. While an input method composes a word
 — pinyin, kana, a dead key — it keeps every input and key event from the

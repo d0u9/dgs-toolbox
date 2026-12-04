@@ -1128,9 +1128,12 @@ before edits kept `removed` and `ranges` lists instead; they load as edits and
 are written back as edits. Settings
 missing from a sidecar keep their defaults, so an older one still loads; one
 that cannot be read is reported in the panel and the track is shown uncleaned.
-A sidecar from a newer version is not read. It is replaced in one step, never
-left half written. Editing the source GPX afterwards can shift the indices of
-points removed by hand.
+A sidecar from a newer version is not read. For supported versions, saving
+preserves fields this build does not recognize. If an edit would remove the
+record holding one of those fields or make its new location ambiguous, saving
+fails and leaves the sidecar on disk. A successful save replaces the sidecar
+in one step. Editing the source GPX afterwards can shift the indices of points
+removed by hand.
 
 An added waypoint's optional `links` keeps its standard GPX links until it
 is saved. Deleting an added part shifts names, photos and moved positions
@@ -1235,10 +1238,11 @@ If the address is taken, the TUI shows the error. The server does not fall back
 to another port: a URL that changes by itself is one another machine cannot
 find.
 
-The server has no authentication. Listening on `0.0.0.0` exposes the page to
-everyone on the network — including folder names and GPX files anywhere the
-account running `dgs` can read — but only to read: a request that changes
-something is refused unless it comes from this machine.
+The server has no authentication. Listening on `0.0.0.0` lets other machines
+read folder names and GPX files anywhere the account running `dgs` can read.
+File-dialog previews from other machines are confined to the configured GPX
+root. Edits are available through loopback or the serving machine's own LAN
+address, including the URL shown in the TUI.
 
 ## Segment addition regression checks
 

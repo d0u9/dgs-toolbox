@@ -117,6 +117,8 @@ R              Refresh the filesystem tree
 
 The Explorer root cannot be renamed or deleted. `R` discards cached entries and reloads the root.
 
+On macOS, File Explorer uses the system Trash. On Linux, it uses the home Trash for that filesystem and a per-volume Trash for other mounts. If a volume has no usable Trash, the operation reports an error and leaves the original in place.
+
 After creating, renaming, or deleting, update the current tree in place. Preserve expanded nodes, scroll position, focus context, and surrounding entries. Do not rebuild the root and force the user to navigate back.
 
 While editing a name, printable keys—including `q` and the Vim navigation letters—belong to the input. `Enter` applies and `Esc` cancels without closing File Explorer.
