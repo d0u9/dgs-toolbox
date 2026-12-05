@@ -104,6 +104,12 @@ embedded asset or special case for a named program.**
 - Top and status bars are exactly one row each; shorten or omit on narrow
   terminals, never wrap. Top: path/context left, local time right. Status:
   state left, summary center, hints right. Workspace belongs to the active model.
+- Before writing a helper, a loop or a type, look up what you need in
+  [docs/architecture.md](docs/architecture.md), the table of who owns what,
+  and use its owner. When a second caller needs something with no row, add
+  the row and its owner in the same change before writing the code.
+  `TestOwnershipTable` in `internal/architecture` fails on an owner that no
+  longer exists.
 - Reuse algorithms before adding them. Domain packages take plain values and
   import no TUI, HTTP, configuration or app code. Keep one concern per package,
   parameters as arguments with documented named defaults, and constructed-input
