@@ -2,7 +2,7 @@ package capture
 
 import (
 	"dgs-toolbox/internal/apps/capture/organizer"
-	"dgs-toolbox/internal/tui"
+	"dgs-toolbox/internal/tui/workspace"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -55,7 +55,7 @@ func (s session) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case rootChangedMsg:
 		updated, cmd := s.broadcast(msg)
 		return updated, tea.Batch(cmd, loadCaptures(msg.root, s.scan.indexFile))
-	case tui.TabSelectedMsg:
+	case workspace.TabSelectedMsg:
 		if msg.Index >= 0 && msg.Index < sessionCount {
 			s.active = msg.Index
 		}
@@ -82,7 +82,7 @@ func (s session) switchesTab(key string) bool {
 	default:
 		return false
 	}
-	if capturer, ok := s.activeModel().(tui.ShellKeyCapturer); ok && capturer.CapturesShellKey(key) {
+	if capturer, ok := s.activeModel().(workspace.ShellKeyCapturer); ok && capturer.CapturesShellKey(key) {
 		return false
 	}
 	switch s.active {
@@ -132,15 +132,15 @@ func (s session) updateActive(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (s session) View() string { return s.activeModel().View() }
 
-func (s session) Status() tui.Status {
-	if provider, ok := s.activeModel().(interface{ Status() tui.Status }); ok {
+func (s session) Status() workspace.Status {
+	if provider, ok := s.activeModel().(interface{ Status() workspace.Status }); ok {
 		return provider.Status()
 	}
-	return tui.Status{}
+	return workspace.Status{}
 }
 
-func (s session) Tabs() []tui.Tab {
-	return []tui.Tab{
+func (s session) Tabs() []workspace.Tab {
+	return []workspace.Tab{
 		{Label: "Scan", Active: s.active == 0},
 		{Label: "Route", Active: s.active == 1},
 		{Label: "Archive", Active: s.active == 2},
@@ -148,7 +148,7 @@ func (s session) Tabs() []tui.Tab {
 }
 
 func (s session) CapturesShellKey(key string) bool {
-	if capturer, ok := s.activeModel().(tui.ShellKeyCapturer); ok {
+	if capturer, ok := s.activeModel().(workspace.ShellKeyCapturer); ok {
 		return capturer.CapturesShellKey(key)
 	}
 	return false

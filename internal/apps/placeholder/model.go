@@ -3,7 +3,7 @@ package placeholder
 import (
 	"strings"
 
-	"dgs-toolbox/internal/tui"
+	"dgs-toolbox/internal/tui/workspace"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -53,9 +53,9 @@ func (m Model) View() string {
 	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, content)
 }
 
-func (m Model) Status() tui.Status {
+func (m Model) Status() workspace.Status {
 	if m.help {
-		return tui.Status{Left: "ACTIVE", Center: "COMMAND HELP", Right: "? Close  esc Back  q Quit"}
+		return workspace.Status{Left: "ACTIVE", Center: "COMMAND HELP", Right: "? Close  esc Back  q Quit"}
 	}
-	return tui.Status{Left: "ACTIVE", Center: m.label, Right: "? Help  esc Back  q Quit"}
+	return workspace.Status{Left: "ACTIVE", Center: m.label, Right: "? Help  esc Back  q Quit"}
 }

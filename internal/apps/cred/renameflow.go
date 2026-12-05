@@ -8,10 +8,10 @@ import (
 	"strings"
 
 	"dgs-toolbox/internal/cred/recipients"
-	"dgs-toolbox/internal/tui"
 	"dgs-toolbox/internal/tui/confirm"
 	"dgs-toolbox/internal/tui/form"
 	"dgs-toolbox/internal/tui/pageactions"
+	"dgs-toolbox/internal/tui/workspace"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -248,13 +248,13 @@ func (m keysModel) renameFlowView() string {
 	return modalBox(lines, pageactions.Footer(inner, hints, button), w, h)
 }
 
-func (m keysModel) renameFlowStatus() tui.Status {
+func (m keysModel) renameFlowStatus() workspace.Status {
 	flow := m.renameFlow
 	switch {
 	case flow.stage == keyForm && flow.form.IsActive():
-		return tui.Status{Left: "RENAME HOST", Right: "↵ Apply  esc Cancel"}
+		return workspace.Status{Left: "RENAME HOST", Right: "↵ Apply  esc Cancel"}
 	case flow.stage == keyForm:
-		return tui.Status{Left: "RENAME HOST", Right: "↑↓ Field  ↵ Edit  esc Back"}
+		return workspace.Status{Left: "RENAME HOST", Right: "↑↓ Field  ↵ Edit  esc Back"}
 	}
-	return tui.Status{Left: "RENAME HOST"}
+	return workspace.Status{Left: "RENAME HOST"}
 }

@@ -19,13 +19,13 @@ import (
 	"dgs-toolbox/internal/desktop"
 	"dgs-toolbox/internal/gitrepo"
 	"dgs-toolbox/internal/homepath"
-	"dgs-toolbox/internal/tui"
 	"dgs-toolbox/internal/tui/clipboard"
 	"dgs-toolbox/internal/tui/datafield"
 	"dgs-toolbox/internal/tui/fieldset"
 	"dgs-toolbox/internal/tui/fileexplorer"
 	"dgs-toolbox/internal/tui/overlay"
 	"dgs-toolbox/internal/tui/scrolllist"
+	"dgs-toolbox/internal/tui/workspace"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -905,47 +905,47 @@ func (m vaultModel) CapturesShellKey(key string) bool {
 	return m.picking && (key == "esc" || (key == "q" && m.picker.CapturesText()))
 }
 
-func (m vaultModel) Status() tui.Status {
+func (m vaultModel) Status() workspace.Status {
 	if m.prompt != nil {
-		return tui.Status{Left: "PASSPHRASE", Center: m.prompt.file.Path, Right: "↵ Open  esc Cancel"}
+		return workspace.Status{Left: "PASSPHRASE", Center: m.prompt.file.Path, Right: "↵ Open  esc Cancel"}
 	}
 	if m.edit != nil && m.edit.rekey {
-		return tui.Status{Left: "CHANGE PASSPHRASE", Center: m.edit.file.Path, Right: "tab Field  ↵ Continue  esc Cancel"}
+		return workspace.Status{Left: "CHANGE PASSPHRASE", Center: m.edit.file.Path, Right: "tab Field  ↵ Continue  esc Cancel"}
 	}
 	if m.edit != nil {
-		return tui.Status{Left: "CHANGE RECIPIENTS", Center: m.edit.file.Path, Right: "↑↓ Move  space Check  ↵ Continue  esc Cancel"}
+		return workspace.Status{Left: "CHANGE RECIPIENTS", Center: m.edit.file.Path, Right: "↑↓ Move  space Check  ↵ Continue  esc Cancel"}
 	}
 	if m.comment != nil {
-		return tui.Status{Left: "EDIT COMMENT", Center: m.comment.file.Path, Right: "↵ Continue  esc Cancel"}
+		return workspace.Status{Left: "EDIT COMMENT", Center: m.comment.file.Path, Right: "↵ Continue  esc Cancel"}
 	}
 	if m.del != nil {
-		return tui.Status{Left: "DELETE", Center: m.del.name, Right: "←→ Choose  ↵ Confirm  esc Cancel"}
+		return workspace.Status{Left: "DELETE", Center: m.del.name, Right: "←→ Choose  ↵ Confirm  esc Cancel"}
 	}
 	if m.move != nil {
 		return m.moveStatus()
 	}
 	if m.git != nil {
 		left, right := m.gitStatus()
-		return tui.Status{Left: left, Center: tilde(m.root), Right: right}
+		return workspace.Status{Left: left, Center: tilde(m.root), Right: right}
 	}
 	if m.update != nil {
 		left, right := m.updateStatus()
-		return tui.Status{Left: left, Center: tilde(m.root), Right: right}
+		return workspace.Status{Left: left, Center: tilde(m.root), Right: right}
 	}
 	if m.action != nil {
 		left, right := m.actionStatus()
-		return tui.Status{Left: left, Center: m.action.entry.Path, Right: right}
+		return workspace.Status{Left: left, Center: m.action.entry.Path, Right: right}
 	}
 	if m.open != nil && m.add == nil && !m.picking {
 		left, center, right := m.openStatus()
-		return tui.Status{Left: left, Center: center, Right: right}
+		return workspace.Status{Left: left, Center: center, Right: right}
 	}
 	if m.add != nil {
 		left, right := m.addStatus()
-		return tui.Status{Left: left, Center: tilde(m.add.directory), Right: right}
+		return workspace.Status{Left: left, Center: tilde(m.add.directory), Right: right}
 	}
 	if m.picking {
-		return tui.Status{Left: "BROWSE", Center: "VAULT FOLDER", Right: m.picker.Hint()}
+		return workspace.Status{Left: "BROWSE", Center: "VAULT FOLDER", Right: m.picker.Hint()}
 	}
 	left := "VAULT"
 	if m.pending > 0 {
@@ -962,7 +962,7 @@ func (m vaultModel) Status() tui.Status {
 	if _, ok := m.selectedDir(); ok {
 		right = "↑↓ Move  ↵ Fold  a Add  f Update  p Publish  o Folder"
 	}
-	return tui.Status{Left: left, Center: center, Right: right}
+	return workspace.Status{Left: left, Center: center, Right: right}
 }
 
 func (m vaultModel) summary() string {

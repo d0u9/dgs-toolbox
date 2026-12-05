@@ -14,7 +14,7 @@ import (
 	"dgs-toolbox/internal/cred/keygen"
 	"dgs-toolbox/internal/cred/recipients"
 	"dgs-toolbox/internal/cred/record"
-	"dgs-toolbox/internal/tui"
+	"dgs-toolbox/internal/tui/workspace"
 
 	"filippo.io/age"
 	tea "github.com/charmbracelet/bubbletea"
@@ -180,7 +180,7 @@ func TestHostsTabAndCopy(t *testing.T) {
 func TestGroupsTab(t *testing.T) {
 	f := newFixture(t)
 	m := loadedModel(t, f.path)
-	updated, _ := m.Update(tui.TabSelectedMsg{Index: 2})
+	updated, _ := m.Update(workspace.TabSelectedMsg{Index: 2})
 	m = updated.(keysModel)
 	screen := view(m)
 	for _, want := range []string{"GROUPS", "g-home", "Hosts (2)", "nas  2 keys", "laptop  0 keys"} {

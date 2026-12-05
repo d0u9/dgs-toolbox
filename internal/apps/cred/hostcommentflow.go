@@ -6,9 +6,9 @@ import (
 	"strings"
 
 	"dgs-toolbox/internal/cred/recipients"
-	"dgs-toolbox/internal/tui"
 	"dgs-toolbox/internal/tui/confirm"
 	"dgs-toolbox/internal/tui/pageactions"
+	"dgs-toolbox/internal/tui/workspace"
 
 	"dgs-toolbox/internal/tui/textedit"
 	tea "github.com/charmbracelet/bubbletea"
@@ -138,6 +138,6 @@ func (m keysModel) hostCommentView() string {
 	return modalBox(lines, pageactions.Footer(inner, "esc Cancel", pageactions.Inline("Continue", true)), w, h)
 }
 
-func (m keysModel) hostCommentStatus() tui.Status {
-	return tui.Status{Left: "HOST COMMENT", Center: m.hostComment.host.Name, Right: "↵ Continue  esc Cancel"}
+func (m keysModel) hostCommentStatus() workspace.Status {
+	return workspace.Status{Left: "HOST COMMENT", Center: m.hostComment.host.Name, Right: "↵ Continue  esc Cancel"}
 }

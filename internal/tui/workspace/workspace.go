@@ -1,4 +1,7 @@
-package tui
+// Package workspace is the contract between the shell and the workspaces it
+// hosts: what a workspace shows in the shared bars and which shell keys and
+// messages it takes part in. Workspaces import this package, never the shell.
+package workspace
 
 import (
 	tea "github.com/charmbracelet/bubbletea"
@@ -58,3 +61,7 @@ type TabContributor interface {
 type TabSelectedMsg struct {
 	Index int
 }
+
+// DefaultContentWidth is the preferred width for command configuration
+// surfaces. Commands still shrink to fit narrower terminals.
+const DefaultContentWidth = 100

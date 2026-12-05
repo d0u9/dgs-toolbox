@@ -8,6 +8,7 @@ import (
 	dgsapp "dgs-toolbox/internal/app"
 	dgsconfig "dgs-toolbox/internal/config"
 	"dgs-toolbox/internal/tui/confirm"
+	"dgs-toolbox/internal/tui/workspace"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -24,7 +25,7 @@ type Model struct {
 	pickerApp     int
 	selected      int
 	pickerHelp    bool
-	active        CommandModel
+	active        workspace.CommandModel
 	activeApp     int
 	activeCommand int
 	confirmQuit   bool
@@ -116,7 +117,7 @@ func (m Model) Init() tea.Cmd {
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
-	case RequestQuitMsg:
+	case workspace.RequestQuitMsg:
 		m.openQuitConfirmation()
 		return m, nil
 	case tickMsg:
@@ -142,7 +143,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.MouseMsg:
 		if m.active != nil && msg.Y == 0 && msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonLeft {
 			if index, ok := m.tabAtX(msg.X); ok {
-				return m.forwardToActive(TabSelectedMsg{Index: index})
+				return m.forwardToActive(workspace.TabSelectedMsg{Index: index})
 			}
 			return m, nil
 		}
@@ -168,7 +169,7 @@ func (m Model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 	if key == "ctrl+c" {
 		if m.active != nil {
-			if capturer, ok := m.active.(ShellKeyCapturer); ok && capturer.CapturesShellKey(key) {
+			if capturer, ok := m.active.(workspace.ShellKeyCapturer); ok && capturer.CapturesShellKey(key) {
 				return m.forwardToActive(msg)
 			}
 		}
@@ -200,7 +201,7 @@ func (m Model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	if m.active != nil {
-		if capturer, ok := m.active.(ShellKeyCapturer); ok && capturer.CapturesShellKey(key) {
+		if capturer, ok := m.active.(workspace.ShellKeyCapturer); ok && capturer.CapturesShellKey(key) {
 			return m.forwardToActive(msg)
 		}
 	}
@@ -290,7 +291,7 @@ func (m Model) leaveCommand() Model {
 
 // closeActive tells the active command it is being dropped.
 func (m Model) closeActive() {
-	if closer, ok := m.active.(Closer); ok {
+	if closer, ok := m.active.(workspace.Closer); ok {
 		closer.Close()
 	}
 }
@@ -311,7 +312,7 @@ func (m Model) activate(selected choice) Model {
 	} else {
 		model = command.New()
 	}
-	active, ok := model.(CommandModel)
+	active, ok := model.(workspace.CommandModel)
 	if !ok {
 		m.launchErr = fmt.Sprintf("command %q returned incompatible model %T", command.ID, model)
 		return m
@@ -321,7 +322,7 @@ func (m Model) activate(selected choice) Model {
 	m.activeCommand = selected.commandIndex
 	m.pickerHelp = false
 	updated, _ := m.active.Update(m.workspaceSizeMsg())
-	if active, ok := updated.(CommandModel); ok {
+	if active, ok := updated.(workspace.CommandModel); ok {
 		m.active = active
 	}
 	return m
@@ -329,7 +330,7 @@ func (m Model) activate(selected choice) Model {
 
 func (m Model) forwardToActive(msg tea.Msg) (tea.Model, tea.Cmd) {
 	updated, cmd := m.active.Update(msg)
-	active, ok := updated.(CommandModel)
+	active, ok := updated.(workspace.CommandModel)
 	if !ok {
 		m.launchErr = fmt.Sprintf("command returned incompatible model %T", updated)
 		m.active = nil

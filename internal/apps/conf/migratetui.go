@@ -15,13 +15,13 @@ import (
 	"github.com/d0u9/rhumb/migrate"
 
 	"dgs-toolbox/internal/text"
-	"dgs-toolbox/internal/tui"
 	"dgs-toolbox/internal/tui/clipboard"
 	"dgs-toolbox/internal/tui/fieldset"
 	"dgs-toolbox/internal/tui/fileexplorer"
 	"dgs-toolbox/internal/tui/form"
 	"dgs-toolbox/internal/tui/overlay"
 	"dgs-toolbox/internal/tui/scrolllist"
+	"dgs-toolbox/internal/tui/workspace"
 
 	"github.com/d0u9/rhumb/inventory"
 	"github.com/d0u9/rhumb/secretstore"
@@ -792,7 +792,7 @@ func migrationColumns(width int) (left, right int) {
 	return left, available - left
 }
 
-func (m *migrationTable) status() tui.Status {
+func (m *migrationTable) status() workspace.Status {
 	center := m.planName
 	if center == "" {
 		center = m.selectedNode
@@ -825,5 +825,5 @@ func (m *migrationTable) status() tui.Status {
 	if m.picking != "" {
 		right = m.picker.Hint()
 	}
-	return tui.Status{Left: "MIGRATE", Center: center, Right: right}
+	return workspace.Status{Left: "MIGRATE", Center: center, Right: right}
 }

@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"dgs-toolbox/internal/desktop"
-	"dgs-toolbox/internal/tui"
+	"dgs-toolbox/internal/tui/workspace"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -101,8 +101,8 @@ func (m Model) View() string {
 	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, content)
 }
 
-func (m Model) Status() tui.Status {
-	return tui.Status{Left: "ACTIVE", Center: "GPX", Right: "o Open web  esc Back  q Quit"}
+func (m Model) Status() workspace.Status {
+	return workspace.Status{Left: "ACTIVE", Center: "GPX", Right: "o Open web  esc Back  q Quit"}
 }
 
 func openBrowser(url string) tea.Cmd {

@@ -10,7 +10,7 @@ import (
 
 	"dgs-toolbox/internal/apps/photo/importer"
 	"dgs-toolbox/internal/config"
-	"dgs-toolbox/internal/tui"
+	"dgs-toolbox/internal/tui/workspace"
 
 	"dgs-toolbox/internal/homepath"
 	tea "github.com/charmbracelet/bubbletea"
@@ -42,7 +42,7 @@ func TestImportStartsWithDirectoriesOnly(t *testing.T) {
 		filepath.Join("testdata", "photo-import", "src"),
 		filepath.Join("testdata", "photo-import", "dst"))
 	updated, _ := model.Update(tea.WindowSizeMsg{Width: 126, Height: 30})
-	model = updated.(tui.CommandModel)
+	model = updated.(workspace.CommandModel)
 
 	view := model.View()
 	for _, text := range []string{
@@ -112,7 +112,7 @@ func TestImportDefaultPathsResolveFromLongWorkingDirectory(t *testing.T) {
 		}
 	}
 	updated, _ := model.Update(tea.WindowSizeMsg{Width: 126, Height: 30})
-	view := updated.(tui.CommandModel).View()
+	view := updated.(workspace.CommandModel).View()
 	if lipgloss.Width(view) != 126 || lipgloss.Height(view) != 30 {
 		t.Fatal("long paths overflowed the workspace")
 	}

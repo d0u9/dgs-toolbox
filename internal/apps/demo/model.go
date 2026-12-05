@@ -4,7 +4,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"dgs-toolbox/internal/tui"
 	"dgs-toolbox/internal/tui/confirm"
 	"dgs-toolbox/internal/tui/datafield"
 	"dgs-toolbox/internal/tui/divider"
@@ -13,6 +12,7 @@ import (
 	"dgs-toolbox/internal/tui/form"
 	"dgs-toolbox/internal/tui/overlay"
 	"dgs-toolbox/internal/tui/pageactions"
+	"dgs-toolbox/internal/tui/workspace"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -49,7 +49,7 @@ type model struct {
 	event        string
 }
 
-func newModel() tui.CommandModel {
+func newModel() workspace.CommandModel {
 	path, err := filepath.Abs(filepath.Join("testdata", "demo"))
 	if err != nil {
 		path = "."
@@ -119,7 +119,7 @@ func (m model) updateMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 	if msg.Button != tea.MouseButtonLeft || msg.Action != tea.MouseActionPress {
 		return m, nil
 	}
-	width := min(tui.DefaultContentWidth, max(24, m.width-4))
+	width := min(workspace.DefaultContentWidth, max(24, m.width-4))
 	x, y := max(0, (m.width-width)/2), 4
 	type placedField struct {
 		id, view string
@@ -271,7 +271,7 @@ func (m model) modalSize() (int, int) {
 }
 
 func (m model) View() string {
-	width := min(tui.DefaultContentWidth, max(24, m.width-4))
+	width := min(workspace.DefaultContentWidth, max(24, m.width-4))
 	content := lipgloss.JoinVertical(
 		lipgloss.Left,
 		"",
@@ -333,23 +333,23 @@ func (m model) pickerView() string {
 	return modalStyle.Width(w - 2).Height(h - 2).MaxWidth(w).MaxHeight(h).Render(body)
 }
 
-func (m model) Status() tui.Status {
+func (m model) Status() workspace.Status {
 	if m.picking {
 		if m.picker.HasDialog() {
-			return tui.Status{Left: "BROWSE", Center: "File Explorer component"}
+			return workspace.Status{Left: "BROWSE", Center: "File Explorer component"}
 		}
-		return tui.Status{Left: "BROWSE", Center: "File Explorer component", Right: m.picker.Hint()}
+		return workspace.Status{Left: "BROWSE", Center: "File Explorer component", Right: m.picker.Hint()}
 	}
 	if m.confirming {
-		return tui.Status{Left: "CONFIRM", Center: "Confirmation dialog component", Right: "tab Switch  ↵ Select  esc Continue"}
+		return workspace.Status{Left: "CONFIRM", Center: "Confirmation dialog component", Right: "tab Switch  ↵ Select  esc Continue"}
 	}
 	if m.controls.IsActive() {
 		if m.controls.CapturesText() {
-			return tui.Status{Left: "EDIT", Center: "Text input component", Right: "↵ Apply  esc Cancel"}
+			return workspace.Status{Left: "EDIT", Center: "Text input component", Right: "↵ Apply  esc Cancel"}
 		}
-		return tui.Status{Left: "SELECT", Center: "Option component", Right: "↑↓ Choose  ↵ Apply  esc Cancel"}
+		return workspace.Status{Left: "SELECT", Center: "Option component", Right: "↑↓ Choose  ↵ Apply  esc Cancel"}
 	}
-	return tui.Status{Left: "DEMO", Center: m.event, Right: "n Next  hjkl Within  alt+hjkl Focus"}
+	return workspace.Status{Left: "DEMO", Center: m.event, Right: "n Next  hjkl Within  alt+hjkl Focus"}
 }
 
 func (m model) CapturesShellKey(key string) bool {

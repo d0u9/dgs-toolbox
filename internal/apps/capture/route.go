@@ -10,13 +10,13 @@ import (
 	"time"
 
 	"dgs-toolbox/internal/apps/capture/organizer"
-	"dgs-toolbox/internal/tui"
 	"dgs-toolbox/internal/tui/datafield"
 	"dgs-toolbox/internal/tui/divider"
 	"dgs-toolbox/internal/tui/fieldset"
 	"dgs-toolbox/internal/tui/overlay"
 	"dgs-toolbox/internal/tui/pageactions"
 	"dgs-toolbox/internal/tui/scrolllist"
+	"dgs-toolbox/internal/tui/workspace"
 
 	"dgs-toolbox/internal/tui/textedit"
 	"github.com/charmbracelet/bubbles/textarea"
@@ -748,12 +748,12 @@ func (m routeModel) CapturesShellKey(key string) bool {
 	return m.rootControl.CapturesShellKey(key)
 }
 
-func (m routeModel) Status() tui.Status {
+func (m routeModel) Status() workspace.Status {
 	if m.rootControl.Picking() {
 		if m.rootControl.HasDialog() {
-			return tui.Status{Left: "BROWSE", Center: "CAPTURE ROOT"}
+			return workspace.Status{Left: "BROWSE", Center: "CAPTURE ROOT"}
 		}
-		return tui.Status{Left: "BROWSE", Center: "CAPTURE ROOT", Right: m.rootControl.Hint()}
+		return workspace.Status{Left: "BROWSE", Center: "CAPTURE ROOT", Right: m.rootControl.Hint()}
 	}
 	center := m.statusValue()
 	if !m.notice.empty() {
@@ -761,33 +761,33 @@ func (m routeModel) Status() tui.Status {
 	}
 	if m.running {
 		if m.runRunnable() && len(m.runResults) == 0 {
-			return tui.Status{Left: "RUN", Center: center, Right: "↵ Run  esc Cancel"}
+			return workspace.Status{Left: "RUN", Center: center, Right: "↵ Run  esc Cancel"}
 		}
-		return tui.Status{Left: "RUN", Center: center, Right: "esc Close"}
+		return workspace.Status{Left: "RUN", Center: center, Right: "esc Close"}
 	}
 	if m.editingNote {
-		return tui.Status{Left: "EDIT", Center: center, Right: "ctrl+s Commit  ctrl+x Clear  esc Cancel"}
+		return workspace.Status{Left: "EDIT", Center: center, Right: "ctrl+s Commit  ctrl+x Clear  esc Cancel"}
 	}
 	if m.editing {
-		return tui.Status{Left: "EDIT", Center: center, Right: "↵ Commit  ctrl+x Clear  esc Cancel"}
+		return workspace.Status{Left: "EDIT", Center: center, Right: "↵ Commit  ctrl+x Clear  esc Cancel"}
 	}
 	switch m.fields.Current() {
 	case routeCapturesField:
-		return tui.Status{Left: "ROUTE", Center: center, Right: "↑↓ Move  ↵ Recipe  x Run  d Discard" + m.mapHint() + "  c Clear" + m.undoHint() + "  v View  R Refresh"}
+		return workspace.Status{Left: "ROUTE", Center: center, Right: "↑↓ Move  ↵ Recipe  x Run  d Discard" + m.mapHint() + "  c Clear" + m.undoHint() + "  v View  R Refresh"}
 	case routeRootField:
-		return tui.Status{Left: "CAPTURE ROOT", Center: center, Right: "↵ Browse  R Refresh  tab Next  alt+hjkl Focus"}
+		return workspace.Status{Left: "CAPTURE ROOT", Center: center, Right: "↵ Browse  R Refresh  tab Next  alt+hjkl Focus"}
 	case routeRecipesField:
-		return tui.Status{Left: "RECIPES", Center: center, Right: "↑↓ Move  ↵ Choose  esc/⌫ Back"}
+		return workspace.Status{Left: "RECIPES", Center: center, Right: "↑↓ Move  ↵ Choose  esc/⌫ Back"}
 	case routeActionsField:
-		return tui.Status{Left: "ACTIONS", Center: center, Right: "↑↓ Move  space Toggle  ↵ Fields  x Run" + m.mapHint() + "  esc/⌫ Back"}
+		return workspace.Status{Left: "ACTIONS", Center: center, Right: "↑↓ Move  space Toggle  ↵ Fields  x Run" + m.mapHint() + "  esc/⌫ Back"}
 	case routeFieldsField:
-		return tui.Status{Left: "FIELDS", Center: center, Right: "↑↓ Move  ↵ Edit  x Run" + m.mapHint() + "  esc/⌫ Back"}
+		return workspace.Status{Left: "FIELDS", Center: center, Right: "↑↓ Move  ↵ Edit  x Run" + m.mapHint() + "  esc/⌫ Back"}
 	case routePayloadField:
-		return tui.Status{Left: "PAYLOAD", Center: center, Right: "↑↓ Scroll  esc/⌫ Back  alt+hjkl Focus"}
+		return workspace.Status{Left: "PAYLOAD", Center: center, Right: "↑↓ Scroll  esc/⌫ Back  alt+hjkl Focus"}
 	case routeAttachmentsField:
-		return tui.Status{Left: "ATTACHMENTS", Center: m.attachmentStatus(), Right: "↑↓ Move  space Quick Look  pgup/pgdown Details  esc/⌫ Back"}
+		return workspace.Status{Left: "ATTACHMENTS", Center: m.attachmentStatus(), Right: "↑↓ Move  space Quick Look  pgup/pgdown Details  esc/⌫ Back"}
 	default:
-		return tui.Status{Left: "ROUTE", Center: center, Right: "tab Next  alt+hjkl Focus"}
+		return workspace.Status{Left: "ROUTE", Center: center, Right: "tab Next  alt+hjkl Focus"}
 	}
 }
 

@@ -13,11 +13,11 @@ import (
 	"strings"
 
 	"dgs-toolbox/internal/text"
-	"dgs-toolbox/internal/tui"
 	"dgs-toolbox/internal/tui/clipboard"
 	"dgs-toolbox/internal/tui/fieldset"
 	"dgs-toolbox/internal/tui/overlay"
 	"dgs-toolbox/internal/tui/scrolllist"
+	"dgs-toolbox/internal/tui/workspace"
 	"github.com/d0u9/rhumb/confgen"
 	"github.com/d0u9/rhumb/deploy"
 	"github.com/d0u9/rhumb/derive"
@@ -767,9 +767,9 @@ func (m *InspectModel) setTab(tab int) {
 	m.detailScroll = 0
 }
 
-// Tabs implements tui.TabContributor.
-func (m InspectModel) Tabs() []tui.Tab {
-	return []tui.Tab{
+// Tabs implements workspace.TabContributor.
+func (m InspectModel) Tabs() []workspace.Tab {
+	return []workspace.Tab{
 		{Label: "Nodes", Active: m.tab == tabNodes},
 		{Label: "Users", Active: m.tab == tabUsers},
 		{Label: "Services", Active: m.tab == tabServices},
@@ -813,7 +813,7 @@ func (m InspectModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 		return m, nil
-	case tui.TabSelectedMsg:
+	case workspace.TabSelectedMsg:
 		// An open export is about the tab it started on; a click on another
 		// tab behind it would change the page it is drawn over.
 		if m.export != nil || (m.tab == tabMigrate && m.migration != nil && (m.migration.editing() || m.migration.picking != "")) {
@@ -1053,9 +1053,9 @@ func (m InspectModel) centered(content string) string {
 	return lipgloss.Place(max(1, m.width), max(1, m.height), lipgloss.Center, lipgloss.Center, content)
 }
 
-func (m InspectModel) Status() tui.Status {
+func (m InspectModel) Status() workspace.Status {
 	if m.rootPath == "" || m.loadErr != nil {
-		return tui.Status{Left: "INSPECT", Center: orNone(m.notice, "no generator root"), Right: "r Refresh  q Quit"}
+		return workspace.Status{Left: "INSPECT", Center: orNone(m.notice, "no generator root"), Right: "r Refresh  q Quit"}
 	}
 	if m.tab == tabMigrate && m.migration != nil {
 		status := m.migration.status()
@@ -1107,7 +1107,7 @@ func (m InspectModel) Status() tui.Status {
 	if m.graphErr != nil {
 		right = "graph: " + m.graphErr.Error()
 	}
-	return tui.Status{Left: "INSPECT", Center: center, Right: right}
+	return workspace.Status{Left: "INSPECT", Center: center, Right: right}
 }
 
 // renderDetail is the whole of milestone 2's three text views. It reads only

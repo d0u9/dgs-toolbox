@@ -10,13 +10,13 @@ import (
 	"time"
 
 	"dgs-toolbox/internal/apps/capture/organizer"
-	"dgs-toolbox/internal/tui"
 	"dgs-toolbox/internal/tui/datafield"
 	"dgs-toolbox/internal/tui/divider"
 	"dgs-toolbox/internal/tui/fieldset"
 	"dgs-toolbox/internal/tui/overlay"
 	"dgs-toolbox/internal/tui/pageactions"
 	"dgs-toolbox/internal/tui/scrolllist"
+	"dgs-toolbox/internal/tui/workspace"
 
 	"dgs-toolbox/internal/homepath"
 	tea "github.com/charmbracelet/bubbletea"
@@ -1177,26 +1177,26 @@ func (m archiveModel) CapturesShellKey(key string) bool {
 	return m.rootControl.CapturesShellKey(key)
 }
 
-func (m archiveModel) Status() tui.Status {
+func (m archiveModel) Status() workspace.Status {
 	if m.rootControl.Picking() {
 		if m.rootControl.HasDialog() {
-			return tui.Status{Left: "BROWSE", Center: "CAPTURE ROOT"}
+			return workspace.Status{Left: "BROWSE", Center: "CAPTURE ROOT"}
 		}
-		return tui.Status{Left: "BROWSE", Center: "CAPTURE ROOT", Right: m.rootControl.Hint()}
+		return workspace.Status{Left: "BROWSE", Center: "CAPTURE ROOT", Right: m.rootControl.Hint()}
 	}
 	center := m.statusValue()
 	if m.confirmingRejectAll {
-		return tui.Status{Left: "REJECT ALL", Center: fmt.Sprintf("Reject the %d marked to discard?", m.discardedCount()), Right: "↵ Reject  esc Cancel"}
+		return workspace.Status{Left: "REJECT ALL", Center: fmt.Sprintf("Reject the %d marked to discard?", m.discardedCount()), Right: "↵ Reject  esc Cancel"}
 	}
 	switch m.fields.Current() {
 	case archiveRootField:
-		return tui.Status{Left: "CAPTURE ROOT", Center: m.root, Right: "↵ Browse  R Refresh  tab Next"}
+		return workspace.Status{Left: "CAPTURE ROOT", Center: m.root, Right: "↵ Browse  R Refresh  tab Next"}
 	case archiveFolderField:
-		return tui.Status{Left: "ARCHIVE", Center: center, Right: "↑↓ Move  R Restore  ⌫ Reject" + m.undoHint() + "  v View" + m.detailHint() + "  tab Next"}
+		return workspace.Status{Left: "ARCHIVE", Center: center, Right: "↑↓ Move  R Restore  ⌫ Reject" + m.undoHint() + "  v View" + m.detailHint() + "  tab Next"}
 	case rejectFolderField:
-		return tui.Status{Left: "REJECT", Center: center, Right: "↑↓ Move  R Restore  a Archive" + m.undoHint() + "  v View" + m.detailHint() + "  tab Next"}
+		return workspace.Status{Left: "REJECT", Center: center, Right: "↑↓ Move  R Restore  a Archive" + m.undoHint() + "  v View" + m.detailHint() + "  tab Next"}
 	default:
-		return tui.Status{Left: "ARCHIVE", Center: center, Right: "↑↓ Move  a Archive  ⌫ Reject" + m.rejectAllHint() + m.undoHint() + "  v View  R Refresh" + m.detailHint()}
+		return workspace.Status{Left: "ARCHIVE", Center: center, Right: "↑↓ Move  a Archive  ⌫ Reject" + m.rejectAllHint() + m.undoHint() + "  v View  R Refresh" + m.detailHint()}
 	}
 }
 

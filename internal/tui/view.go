@@ -2,6 +2,7 @@ package tui
 
 import (
 	sharedtext "dgs-toolbox/internal/text"
+	"dgs-toolbox/internal/tui/workspace"
 	"fmt"
 	"slices"
 	"strings"
@@ -127,11 +128,11 @@ func renderTab(style lipgloss.Style, label string) string {
 	return style.Width(width).Align(lipgloss.Center).Render(text)
 }
 
-func (m Model) commandTabs() []Tab {
+func (m Model) commandTabs() []workspace.Tab {
 	if m.active == nil {
 		return nil
 	}
-	contributor, ok := m.active.(TabContributor)
+	contributor, ok := m.active.(workspace.TabContributor)
 	if !ok {
 		return nil
 	}
@@ -261,12 +262,12 @@ func (m Model) statusBar(width int) string {
 		status = m.active.Status()
 	}
 	if m.confirmQuit {
-		status = Status{Left: "CONFIRM · QUIT", Center: "QUIT DGS?"}
+		status = workspace.Status{Left: "CONFIRM · QUIT", Center: "QUIT DGS?"}
 	}
 	return renderStatusBar(status, width)
 }
 
-func renderStatusBar(status Status, width int) string {
+func renderStatusBar(status workspace.Status, width int) string {
 	// The state is a compact chip, not a percentage-based panel: on a wide
 	// terminal it should remain proportional to its label while the workflow
 	// track owns the flexible middle region.
@@ -356,15 +357,15 @@ func renderStatusContent(style lipgloss.Style, content string) string {
 	return style.Render(content)
 }
 
-func (m Model) pickerStatus() Status {
+func (m Model) pickerStatus() workspace.Status {
 	context := "ALL COMMANDS"
 	if m.pickerApp >= 0 {
 		context = strings.ToUpper(m.apps[m.pickerApp].Name) + " COMMANDS"
 	}
 	if m.pickerHelp {
-		return Status{Left: "PICKER", Center: context, Right: "? Close  esc Exit  q Quit"}
+		return workspace.Status{Left: "PICKER", Center: context, Right: "? Close  esc Exit  q Quit"}
 	}
-	return Status{Left: "PICKER", Center: context, Right: "↑↓ Move  ↵ Open  q Quit"}
+	return workspace.Status{Left: "PICKER", Center: context, Right: "↑↓ Move  ↵ Open  q Quit"}
 }
 
 // breadcrumbSeparator is the filled chevron between two crumbs. It is drawn in
@@ -407,7 +408,7 @@ func (m Model) breadcrumbTrail() []string {
 		} else {
 			parts = append(parts, app.ID, command.ID)
 		}
-		if contributor, ok := m.active.(CommandPathContributor); ok {
+		if contributor, ok := m.active.(workspace.CommandPathContributor); ok {
 			parts = append(parts, contributor.CommandPath()...)
 		}
 	} else {

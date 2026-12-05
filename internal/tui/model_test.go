@@ -3,6 +3,7 @@ package tui
 import (
 	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/tui/stepper"
+	"dgs-toolbox/internal/tui/workspace"
 	"slices"
 	"strings"
 	"testing"
@@ -53,8 +54,8 @@ func (m stubCommand) View() string {
 	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, label)
 }
 
-func (m stubCommand) Status() Status {
-	return Status{Left: "ACTIVE", Center: m.label, Right: "? Help  esc Back"}
+func (m stubCommand) Status() workspace.Status {
+	return workspace.Status{Left: "ACTIVE", Center: m.label, Right: "? Help  esc Back"}
 }
 
 func (m stubCommand) CapturesShellKey(key string) bool {
@@ -98,7 +99,7 @@ func (m contextualStub) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 type tabbedStub struct{ stubCommand }
 
-func (m tabbedStub) Tabs() []Tab { return []Tab{{Label: "scan", Active: true}} }
+func (m tabbedStub) Tabs() []workspace.Tab { return []workspace.Tab{{Label: "scan", Active: true}} }
 func (m tabbedStub) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	updated, cmd := m.stubCommand.Update(msg)
 	m.stubCommand = updated.(stubCommand)
@@ -241,7 +242,7 @@ func TestQuitConfirmationCanBeCancelledWithoutDiscardingCommand(t *testing.T) {
 
 func TestCommandQuitRequestUsesSharedConfirmation(t *testing.T) {
 	m := NewModel(testApps, dgsapp.Launch{App: "gpx", Command: "inspect"})
-	updated, cmd := m.Update(RequestQuitMsg{})
+	updated, cmd := m.Update(workspace.RequestQuitMsg{})
 	m = updated.(Model)
 	if cmd != nil || !m.confirmQuit || !m.quitDialog.CancelChosen() {
 		t.Fatalf("request quit: cmd=%v confirm=%v cancel-focused=%v", cmd != nil, m.confirmQuit, m.quitDialog.CancelChosen())
@@ -405,7 +406,7 @@ func TestBarsNeverWrapInNarrowTerminal(t *testing.T) {
 func TestStatusCenterUsesWholeBarMidpoint(t *testing.T) {
 	width := 100
 	center := "● Processing"
-	bar := renderStatusBar(Status{
+	bar := renderStatusBar(workspace.Status{
 		Left:   "PROCESSING · PAUSED",
 		Center: center,
 		Right:  "p Resume  esc Back  q Quit",
@@ -463,12 +464,12 @@ type twoTabStub struct {
 	active int
 }
 
-func (m twoTabStub) Tabs() []Tab {
-	return []Tab{{Label: "scan", Active: m.active == 0}, {Label: "route", Active: m.active == 1}}
+func (m twoTabStub) Tabs() []workspace.Tab {
+	return []workspace.Tab{{Label: "scan", Active: m.active == 0}, {Label: "route", Active: m.active == 1}}
 }
 
 func (m twoTabStub) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	if selected, ok := msg.(TabSelectedMsg); ok {
+	if selected, ok := msg.(workspace.TabSelectedMsg); ok {
 		m.active = selected.Index
 		return m, nil
 	}
@@ -574,7 +575,7 @@ func TestStatusBarFitsTerminalWidthWithStyledContent(t *testing.T) {
 	for current := range steps {
 		for _, right := range hints {
 			for width := 40; width <= 240; width += 3 {
-				status := Status{Left: "POST-PROCESSING · COMPLETE", Center: stepper.View(steps, current, width*56/100), Right: right}
+				status := workspace.Status{Left: "POST-PROCESSING · COMPLETE", Center: stepper.View(steps, current, width*56/100), Right: right}
 				bar := renderStatusBar(status, width)
 				if got := ansi.StringWidth(bar); got != width {
 					t.Fatalf("step %d width %d: rendered %d cells: %q", current, width, got, ansi.Strip(bar))

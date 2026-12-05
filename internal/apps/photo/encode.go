@@ -4,13 +4,13 @@ import (
 	"context"
 	photosettings "dgs-toolbox/internal/apps/photo/settings"
 	"dgs-toolbox/internal/photoencode"
-	"dgs-toolbox/internal/tui"
 	"dgs-toolbox/internal/tui/confirm"
 	"dgs-toolbox/internal/tui/fieldset"
 	"dgs-toolbox/internal/tui/fileexplorer"
 	"dgs-toolbox/internal/tui/form"
 	"dgs-toolbox/internal/tui/overlay"
 	"dgs-toolbox/internal/tui/pageactions"
+	"dgs-toolbox/internal/tui/workspace"
 	"errors"
 	"fmt"
 	"github.com/charmbracelet/bubbles/viewport"
@@ -252,7 +252,7 @@ func (m encodeModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		if mouse.Button == tea.MouseButtonLeft && mouse.Action == tea.MouseActionPress {
-			w := min(tui.DefaultContentWidth, m.width-4)
+			w := min(workspace.DefaultContentWidth, m.width-4)
 			x := mouse.X - (m.width-w)/2
 			rows := lipgloss.Height(fieldset.View("JPEG ENCODE", m.parameterContent(w-4)+"\n\nJPEG / PNG / HEIC / TIFF → JPEG · opaque background\nsRGB · no enlargement", w))
 			if m.stage == "plan" || m.stage == "results" {
@@ -357,7 +357,7 @@ func (m encodeModel) View() string {
 	if m.width < 55 || m.height < 23 {
 		return "Photo Encode needs at least 55 columns × 23 rows. Resize to continue."
 	}
-	w := min(tui.DefaultContentWidth, m.width-4)
+	w := min(workspace.DefaultContentWidth, m.width-4)
 	var body string
 	switch m.stage {
 	case "parameters", "planning":
@@ -386,7 +386,7 @@ func (m encodeModel) View() string {
 	}
 	return view
 }
-func (m encodeModel) Status() tui.Status {
+func (m encodeModel) Status() workspace.Status {
 	hint := "Tab move · Enter edit · n plan"
 	if m.picking != "" {
 		hint = "Enter select · Esc cancel"
@@ -413,7 +413,7 @@ func (m encodeModel) Status() tui.Status {
 			failed++
 		}
 	}
-	return tui.Status{Left: strings.ToUpper(m.stage), Center: fmt.Sprintf("%d published · %d skipped · %d failed", complete, skipped, failed), Right: hint}
+	return workspace.Status{Left: strings.ToUpper(m.stage), Center: fmt.Sprintf("%d published · %d skipped · %d failed", complete, skipped, failed), Right: hint}
 }
 
 func (m encodeModel) pageActions() pageactions.Config {

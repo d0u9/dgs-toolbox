@@ -70,7 +70,9 @@ listed at the end.
   [app-layer-subpackages.txt](internal/architecture/app-layer-subpackages.txt).
   The configuration loader depends on no app or domain definition.
   `TestImportBoundaries` enforces this and restricts direct imports of
-  `internal/tui` to [tui-imports.txt](internal/architecture/tui-imports.txt).
+  the shell, `internal/tui`, to
+  [tui-imports.txt](internal/architecture/tui-imports.txt), which names only
+  `cmd/dgs`; a workspace imports the contract in `internal/tui/workspace`.
 - **Side effects have one owner each.** Writing, creating, moving and
   trashing files, opening and previewing them, and starting a page go
   through their owners in docs/architecture.md, which own atomicity,
@@ -220,5 +222,4 @@ entry in the change that fixes it. `TestGuardsAreNamed` fails on a guard
 this file names that does not exist, and on a guard in
 `internal/architecture` this file does not name.
 
-- Direct TUI importers: [tui-imports.txt](internal/architecture/tui-imports.txt).
 - Functions over 80 lines: [long-functions.txt](internal/architecture/long-functions.txt).

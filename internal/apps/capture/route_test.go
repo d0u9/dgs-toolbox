@@ -13,8 +13,8 @@ import (
 
 	"dgs-toolbox/internal/apps/capture/indexschema"
 	"dgs-toolbox/internal/apps/capture/organizer"
-	"dgs-toolbox/internal/tui"
 	"dgs-toolbox/internal/tui/scrolllist"
+	"dgs-toolbox/internal/tui/workspace"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -538,7 +538,7 @@ func TestRouteEditsAMultilineFieldInAnOverlay(t *testing.T) {
 
 func TestCaptureSessionExposesScanAndRouteTabs(t *testing.T) {
 	s := newSession()
-	if want := []tui.Tab{{Label: "Scan", Active: true}, {Label: "Route"}}; s.Tabs()[0] != want[0] || s.Tabs()[1] != want[1] {
+	if want := []workspace.Tab{{Label: "Scan", Active: true}, {Label: "Route"}}; s.Tabs()[0] != want[0] || s.Tabs()[1] != want[1] {
 		t.Fatalf("tabs = %#v", s.Tabs())
 	}
 	updated, _ := s.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("]")})
@@ -558,12 +558,12 @@ func TestCaptureSessionExposesScanAndRouteTabs(t *testing.T) {
 
 func TestCaptureSessionActivatesClickedTab(t *testing.T) {
 	s := newSession()
-	updated, _ := s.Update(tui.TabSelectedMsg{Index: 1})
+	updated, _ := s.Update(workspace.TabSelectedMsg{Index: 1})
 	s = updated.(session)
 	if s.active != 1 || !s.Tabs()[1].Active {
 		t.Fatalf("clicking Route did not activate it: %#v", s.Tabs())
 	}
-	updated, _ = s.Update(tui.TabSelectedMsg{Index: 0})
+	updated, _ = s.Update(workspace.TabSelectedMsg{Index: 0})
 	s = updated.(session)
 	if s.active != 0 || !s.Tabs()[0].Active {
 		t.Fatalf("clicking Scan did not activate it: %#v", s.Tabs())

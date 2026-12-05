@@ -12,11 +12,11 @@ import (
 	"dgs-toolbox/internal/cred/identities"
 	"dgs-toolbox/internal/cred/keygen"
 	"dgs-toolbox/internal/cred/recipients"
-	"dgs-toolbox/internal/tui"
 	"dgs-toolbox/internal/tui/confirm"
 	"dgs-toolbox/internal/tui/fileexplorer"
 	"dgs-toolbox/internal/tui/form"
 	"dgs-toolbox/internal/tui/pageactions"
+	"dgs-toolbox/internal/tui/workspace"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
@@ -532,20 +532,20 @@ func (m keysModel) keyFlowView() string {
 	return modalBox(lines, pageactions.Footer(inner, hints, button), w, h)
 }
 
-func (m keysModel) keyFlowStatus() tui.Status {
+func (m keysModel) keyFlowStatus() workspace.Status {
 	flow := m.keyFlow
 	left := strings.ToUpper(flow.action.verb()) + " KEY"
 	switch flow.stage {
 	case keySource:
-		return tui.Status{Left: left, Center: "IDENTITY FILE", Right: flow.picker.Hint()}
+		return workspace.Status{Left: left, Center: "IDENTITY FILE", Right: flow.picker.Hint()}
 	case keyForm:
 		if flow.form.IsListing() {
-			return tui.Status{Left: left, Center: "SELECT", Right: "↑↓ Host  ↵ Choose  esc Back"}
+			return workspace.Status{Left: left, Center: "SELECT", Right: "↑↓ Host  ↵ Choose  esc Back"}
 		}
 		if flow.form.IsActive() {
-			return tui.Status{Left: left, Right: "↵ Apply  esc Cancel"}
+			return workspace.Status{Left: left, Right: "↵ Apply  esc Cancel"}
 		}
-		return tui.Status{Left: left, Right: "↑↓ Field  ↵ Edit  esc Back"}
+		return workspace.Status{Left: left, Right: "↑↓ Field  ↵ Edit  esc Back"}
 	}
-	return tui.Status{Left: left}
+	return workspace.Status{Left: left}
 }

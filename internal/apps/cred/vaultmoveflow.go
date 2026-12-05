@@ -10,10 +10,10 @@ import (
 	"strings"
 
 	"dgs-toolbox/internal/cred/vaultmove"
-	"dgs-toolbox/internal/tui"
 	"dgs-toolbox/internal/tui/confirm"
 	"dgs-toolbox/internal/tui/form"
 	"dgs-toolbox/internal/tui/pageactions"
+	"dgs-toolbox/internal/tui/workspace"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -304,13 +304,13 @@ func (m vaultModel) moveView() string {
 	return modalBox(lines, pageactions.Footer(inner, hints, button), w, h)
 }
 
-func (m vaultModel) moveStatus() tui.Status {
+func (m vaultModel) moveStatus() workspace.Status {
 	flow := m.move
 	switch {
 	case flow.stage == keyForm && flow.form.IsActive():
-		return tui.Status{Left: "MOVE", Center: flow.from, Right: "↵ Next field  esc Undo"}
+		return workspace.Status{Left: "MOVE", Center: flow.from, Right: "↵ Next field  esc Undo"}
 	case flow.stage == keyForm:
-		return tui.Status{Left: "MOVE", Center: flow.from, Right: "↑↓ Field  ↵ Edit  esc Back"}
+		return workspace.Status{Left: "MOVE", Center: flow.from, Right: "↑↓ Field  ↵ Edit  esc Back"}
 	}
-	return tui.Status{Left: "MOVE", Center: flow.from}
+	return workspace.Status{Left: "MOVE", Center: flow.from}
 }

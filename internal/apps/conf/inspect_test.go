@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"dgs-toolbox/internal/tui"
 	"dgs-toolbox/internal/tui/scrolllist"
+	"dgs-toolbox/internal/tui/workspace"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -306,7 +306,7 @@ func TestInspect_TabSelectedMsgSwitchesTabs(t *testing.T) {
 	m := newInspectModel(buildInspectRoot(t), "")
 	m.width, m.height = 80, 24
 
-	next, _ := m.Update(tui.TabSelectedMsg{Index: tabUsers})
+	next, _ := m.Update(workspace.TabSelectedMsg{Index: tabUsers})
 	m = next.(InspectModel)
 	if !m.Tabs()[1].Active {
 		t.Fatal("TabSelectedMsg{Index: tabUsers} did not activate the Users tab")

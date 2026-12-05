@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"dgs-toolbox/internal/tui"
+	"dgs-toolbox/internal/tui/workspace"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -317,7 +317,7 @@ func TestInspectExport_TabClickIgnoredWhileOpen(t *testing.T) {
 	m := newInspectModel(buildExportableRoot(t))
 	m.list.SelectID("node:srv")
 	m = pressInspect(t, m, "x")
-	next, _ := m.Update(tui.TabSelectedMsg{Index: tabUsers})
+	next, _ := m.Update(workspace.TabSelectedMsg{Index: tabUsers})
 	if m = next.(InspectModel); m.tab != tabNodes {
 		t.Fatal("a tab click switched the page behind an open export")
 	}

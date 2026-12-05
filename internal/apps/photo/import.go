@@ -21,7 +21,6 @@ import (
 	"dgs-toolbox/internal/apps/photo/postprocess"
 	"dgs-toolbox/internal/apps/photo/skipdirs"
 	"dgs-toolbox/internal/homepath"
-	"dgs-toolbox/internal/tui"
 	"dgs-toolbox/internal/tui/confirm"
 	"dgs-toolbox/internal/tui/contextmenu"
 	"dgs-toolbox/internal/tui/datafield"
@@ -32,6 +31,7 @@ import (
 	"dgs-toolbox/internal/tui/pageactions"
 	"dgs-toolbox/internal/tui/scrolllist"
 	"dgs-toolbox/internal/tui/stepper"
+	"dgs-toolbox/internal/tui/workspace"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -293,15 +293,15 @@ type importModel struct {
 	profileMissing       map[string]string // per profile, a directory not there when last checked
 }
 
-func newImportModel() tui.CommandModel {
+func newImportModel() workspace.CommandModel {
 	return newImportModelWithStateFile("_dgs-state")
 }
 
-func newImportModelWithStateFile(stateFilename string) tui.CommandModel {
+func newImportModelWithStateFile(stateFilename string) workspace.CommandModel {
 	return newImportModelWithSettings(stateFilename, "", "")
 }
 
-func newImportModelWithSettings(stateFilename, source string, destinations ...string) tui.CommandModel {
+func newImportModelWithSettings(stateFilename, source string, destinations ...string) workspace.CommandModel {
 	destination := ""
 	if len(destinations) > 0 {
 		destination = destinations[0]
@@ -851,7 +851,7 @@ func (m importModel) updateResultMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m importModel) clickSetup(x, y int) (tea.Model, tea.Cmd) {
-	contentWidth := min(tui.DefaultContentWidth, max(24, m.width-4))
+	contentWidth := min(workspace.DefaultContentWidth, max(24, m.width-4))
 	pathHeight := lipgloss.Height(m.controls.View(m.directoryPathIDs()))
 	profileHeight := 0
 	if len(m.profileNames) > 0 {
@@ -2116,7 +2116,7 @@ func (m importModel) postprocessSummary() string {
 }
 
 func (m importModel) scanView() string {
-	width := min(tui.DefaultContentWidth, max(24, m.width-4))
+	width := min(workspace.DefaultContentWidth, max(24, m.width-4))
 	barWidth := max(12, width-4)
 	content := lipgloss.JoinVertical(
 		lipgloss.Left,
@@ -2499,7 +2499,7 @@ func (m importModel) pickerView() string {
 }
 
 func (m importModel) setupView() string {
-	contentWidth := min(tui.DefaultContentWidth, max(24, m.width-4))
+	contentWidth := min(workspace.DefaultContentWidth, max(24, m.width-4))
 	heading := "Choose directories"
 	if len(m.profileNames) > 0 {
 		heading = "Choose a profile or directories"
@@ -2730,16 +2730,16 @@ func fitContentHeight(content string, height, width int) string {
 	return strings.Join(lines, "\n")
 }
 
-func (m importModel) Status() tui.Status {
+func (m importModel) Status() workspace.Status {
 	if m.leaveConfirm {
 		left := "CONFIRM · RETURN"
 		if m.leaveExits {
 			left = "CONFIRM · EXIT"
 		}
-		return m.withWorkflow(tui.Status{Left: left, Right: "tab Switch  ↵ Select  esc Continue"})
+		return m.withWorkflow(workspace.Status{Left: left, Right: "tab Switch  ↵ Select  esc Continue"})
 	}
 	if m.stage == scanStage {
-		return m.withWorkflow(tui.Status{Left: "SCAN · READING", Right: "esc Cancel"})
+		return m.withWorkflow(workspace.Status{Left: "SCAN · READING", Right: "esc Cancel"})
 	}
 	if m.stage == processingStage {
 		left := "PROCESSING · RUNNING"
@@ -2752,7 +2752,7 @@ func (m importModel) Status() tui.Status {
 			left = "PROCESSING · COMPLETE"
 			right = "n Next  ↑↓ Workers  esc Back  q Quit"
 		}
-		return m.withWorkflow(tui.Status{Left: left, Right: right})
+		return m.withWorkflow(workspace.Status{Left: left, Right: right})
 	}
 	if m.stage == postprocessStage {
 		left := "POST-PROCESSING · COMPLETE"
@@ -2762,28 +2762,28 @@ func (m importModel) Status() tui.Status {
 		} else if m.postprocess.skipped {
 			left = "POST-PROCESSING · SKIPPED"
 		}
-		return m.withWorkflow(tui.Status{Left: left, Right: right})
+		return m.withWorkflow(workspace.Status{Left: left, Right: right})
 	}
 	if m.stage == resultStage {
-		return m.withWorkflow(tui.Status{Left: "RESULT · VERIFIED", Right: "r Again  ↑↓ Browse  alt+h/l Focus  q Quit"})
+		return m.withWorkflow(workspace.Status{Left: "RESULT · VERIFIED", Right: "r Again  ↑↓ Browse  alt+h/l Focus  q Quit"})
 	}
 	if m.picking {
 		if m.picker.HasDialog() {
-			return m.withWorkflow(tui.Status{Left: "BROWSE"})
+			return m.withWorkflow(workspace.Status{Left: "BROWSE"})
 		}
-		return m.withWorkflow(tui.Status{
+		return m.withWorkflow(workspace.Status{
 			Left:  "BROWSE",
 			Right: m.picker.Hint(),
 		})
 	}
 	if m.help {
-		return m.withWorkflow(tui.Status{Left: "HELP", Right: "? Close  esc Commands  q Quit"})
+		return m.withWorkflow(workspace.Status{Left: "HELP", Right: "? Close  esc Commands  q Quit"})
 	}
 	if m.controls.IsActive() {
 		if m.controls.CapturesText() {
-			return m.withWorkflow(tui.Status{Left: "EDIT", Right: "↵ Apply  esc Cancel"})
+			return m.withWorkflow(workspace.Status{Left: "EDIT", Right: "↵ Apply  esc Cancel"})
 		}
-		return m.withWorkflow(tui.Status{Left: "SELECT", Right: "↑↓ Choose  ↵ Apply  esc Cancel"})
+		return m.withWorkflow(workspace.Status{Left: "SELECT", Right: "↑↓ Choose  ↵ Apply  esc Cancel"})
 	}
 	if m.stage == parameterStage {
 		left, right := "PARAMETERS", "n Next  r Refresh  [/] Dest  space Preview  alt+hjkl Focus  esc Back"
@@ -2798,18 +2798,18 @@ func (m importModel) Status() tui.Status {
 		} else if m.actionNotice != "" {
 			right = m.actionNotice
 		}
-		return m.withWorkflow(tui.Status{Left: left, Right: right})
+		return m.withWorkflow(workspace.Status{Left: left, Right: right})
 	}
 	if m.stage == setupStage && m.profileFocus {
-		return m.withWorkflow(tui.Status{Left: "READY · PROFILE", Right: "↑↓ Profile  ↵ Scan  tab Directories  ? Help"})
+		return m.withWorkflow(workspace.Status{Left: "READY · PROFILE", Right: "↑↓ Profile  ↵ Scan  tab Directories  ? Help"})
 	}
-	return m.withWorkflow(tui.Status{
+	return m.withWorkflow(workspace.Status{
 		Left:  "READY",
 		Right: "↵ Select  n Next  ↑↓ Move  ? Help",
 	})
 }
 
-func (m importModel) withWorkflow(status tui.Status) tui.Status {
+func (m importModel) withWorkflow(status workspace.Status) workspace.Status {
 	current := 0
 	switch m.stage {
 	case scanStage, parameterStage:

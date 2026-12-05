@@ -9,10 +9,10 @@ import (
 	"strings"
 
 	"dgs-toolbox/internal/cred/recipients"
-	"dgs-toolbox/internal/tui"
 	"dgs-toolbox/internal/tui/form"
 	"dgs-toolbox/internal/tui/pageactions"
 	"dgs-toolbox/internal/tui/scrolllist"
+	"dgs-toolbox/internal/tui/workspace"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
@@ -290,18 +290,18 @@ func (m keysModel) groupFlowView() string {
 	return modalBox(lines, pageactions.Footer(inner, hints, pageactions.Inline(label, f.form.FocusedID() == continueFieldID)), w, h)
 }
 
-func (m keysModel) groupFlowStatus() tui.Status {
+func (m keysModel) groupFlowStatus() workspace.Status {
 	f := m.groupFlow
 	if f.running {
-		return tui.Status{Left: "SAVING GROUP"}
+		return workspace.Status{Left: "SAVING GROUP"}
 	}
 	if f.selecting {
-		return tui.Status{Left: "SELECT HOSTS", Right: "↑↓ Move  Space Toggle  ↵ Apply  esc Undo"}
+		return workspace.Status{Left: "SELECT HOSTS", Right: "↑↓ Move  Space Toggle  ↵ Apply  esc Undo"}
 	}
 	if f.form.IsActive() {
-		return tui.Status{Left: "EDIT GROUP", Right: "↵ Apply  esc Undo"}
+		return workspace.Status{Left: "EDIT GROUP", Right: "↵ Apply  esc Undo"}
 	}
-	return tui.Status{Left: "GROUP", Right: "↑↓ Field  ↵ Edit  n Save  esc Cancel"}
+	return workspace.Status{Left: "GROUP", Right: "↑↓ Field  ↵ Edit  n Save  esc Cancel"}
 }
 
 func (m keysModel) groupMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {

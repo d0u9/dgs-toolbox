@@ -57,6 +57,7 @@ from the standard library; never `strings.HasPrefix(rel, "..")`.
 | ask y/N on the command line | `internal/cliprompt` `Confirm` | reading stdin by hand |
 | edit one line of text in the TUI | `internal/tui/textedit` `New` | `textinput.New` |
 | declare an app, its commands, actions and flags | `internal/app` `App` | fields in `internal/tui` |
+| be a workspace the shell hosts: status, tabs, shell keys | `internal/tui/workspace` `CommandModel` | importing the shell, `internal/tui` |
 | check an app's declarations | `internal/app` `Check` | a check in the CLI |
 | own an app's settings | `internal/config` `NewPart` | a field of `config.Config` |
 

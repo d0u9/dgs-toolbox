@@ -11,12 +11,12 @@ import (
 	"dgs-toolbox/internal/cred/recipients"
 	"dgs-toolbox/internal/desktop"
 	"dgs-toolbox/internal/text"
-	"dgs-toolbox/internal/tui"
 	"dgs-toolbox/internal/tui/clipboard"
 	"dgs-toolbox/internal/tui/datafield"
 	"dgs-toolbox/internal/tui/fieldset"
 	"dgs-toolbox/internal/tui/overlay"
 	"dgs-toolbox/internal/tui/scrolllist"
+	"dgs-toolbox/internal/tui/workspace"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -176,7 +176,7 @@ func (m keysModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	}
 	switch msg := msg.(type) {
-	case tui.TabSelectedMsg:
+	case workspace.TabSelectedMsg:
 		if msg.Index >= 0 && msg.Index < tabCount {
 			m.setTab(msg.Index)
 		}
@@ -809,9 +809,9 @@ func (m keysModel) groupDetail(group recipients.Group, width int) []string {
 	return lines
 }
 
-func (m keysModel) Status() tui.Status {
+func (m keysModel) Status() workspace.Status {
 	if m.deleteFlow != nil && m.deleteFlow.group != nil {
-		return tui.Status{Left: "DELETE GROUP"}
+		return workspace.Status{Left: "DELETE GROUP"}
 	}
 	if m.groupFlow != nil {
 		return m.groupFlowStatus()
@@ -827,7 +827,7 @@ func (m keysModel) Status() tui.Status {
 	}
 	left := [tabCount]string{"IDENTITIES", "HOSTS", "GROUPS"}[m.tab]
 	if !m.loaded {
-		return tui.Status{Left: "LOADING"}
+		return workspace.Status{Left: "LOADING"}
 	}
 	center := m.notice
 	if center == "" {
@@ -851,7 +851,7 @@ func (m keysModel) Status() tui.Status {
 			}
 		}
 	}
-	return tui.Status{Left: left, Center: center, Right: right}
+	return workspace.Status{Left: left, Center: center, Right: right}
 }
 
 func (m keysModel) summary() string {
@@ -894,8 +894,8 @@ func (m keysModel) folderSummary(count string) string {
 	return strings.Join(parts, " · ")
 }
 
-func (m keysModel) Tabs() []tui.Tab {
-	return []tui.Tab{
+func (m keysModel) Tabs() []workspace.Tab {
+	return []workspace.Tab{
 		{Label: "Identities", Active: m.tab == tabIdentities},
 		{Label: "Hosts", Active: m.tab == tabHosts},
 		{Label: "Groups", Active: m.tab == tabGroups},

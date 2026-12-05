@@ -9,7 +9,7 @@ import (
 
 	docweb "dgs-toolbox/internal/apps/doc/web"
 	"dgs-toolbox/internal/desktop"
-	"dgs-toolbox/internal/tui"
+	"dgs-toolbox/internal/tui/workspace"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -103,7 +103,7 @@ func (m Model) View() string {
 	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, content)
 }
 
-func (m Model) Status() tui.Status {
+func (m Model) Status() workspace.Status {
 	state := "STARTING"
 	if m.url != "" {
 		state = "SERVING"
@@ -111,5 +111,5 @@ func (m Model) Status() tui.Status {
 	if m.err != nil {
 		state = "FAILED"
 	}
-	return tui.Status{Left: state, Center: "Doc", Right: "o Open page  esc Back  q Quit"}
+	return workspace.Status{Left: state, Center: "Doc", Right: "o Open page  esc Back  q Quit"}
 }
