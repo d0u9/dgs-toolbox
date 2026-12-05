@@ -38,6 +38,81 @@ embedded asset or special case for a named program.**
 - Definitions a user deploys live in that user's configuration, read through
   `conf.services`. Nothing falls back to a definition inside `dgs`.
 
+## Model integrity — mandatory
+
+The same failures keep coming back: a package that knows every app, a fact
+computed again by each caller, a second copy of a helper that already had an
+owner, a write or move that bypasses the code that makes it safe, and two
+types for one concept. These rules prevent them. A change that cannot keep a
+rule stops and says so rather than adding a special case. Each rule names the
+guard that enforces it; [rules without a guard](#rules-without-a-guard) are
+listed at the end.
+
+- **One owner per fact.** A fact is computed by one function in the package
+  that owns it, listed in [docs/architecture.md](docs/architecture.md).
+  Before writing a helper, a loop or a type, look it up there and use its
+  owner. When a second caller needs something with no row, add the row and
+  its owner in the same change before writing the code.
+  `TestOwnershipTable` fails on an owner that no longer exists.
+- **Shared layers know no app.** `internal/config`, `internal/tui`,
+  `internal/cli` and `internal/app` hold mechanisms, never a particular
+  app's settings, commands or names. An app declares what it adds — its
+  `App`, its commands and actions, its settings as a `config.Part[T]` in
+  `internal/apps/<app>/settings` — and the shared layer reads the
+  declaration. Adding an app touches no shared package.
+  `TestSharedLayersKnowNoApp` fails on a shared layer naming an app's ID;
+  `App.Check` refuses a
+  declaration the CLI cannot run; `TestAppsDeclareTheirConfigurationPart`
+  checks each app's settings part.
+- **Layers import downwards.** Domain packages take plain values and import
+  no TUI, HTTP, configuration or app code. App subpackages are domain
+  packages unless named in
+  [app-layer-subpackages.txt](internal/architecture/app-layer-subpackages.txt).
+  The configuration loader depends on no app or domain definition.
+  `TestImportBoundaries` enforces this and restricts direct imports of
+  `internal/tui` to [tui-imports.txt](internal/architecture/tui-imports.txt).
+- **Side effects have one owner each.** Writing, creating, moving and
+  trashing files, opening and previewing them, and starting a page go
+  through their owners in docs/architecture.md, which own atomicity,
+  durability and refusing an existing name. `TestWritesNameTheirDurability`
+  fails on a write that does not say whether its file can be rebuilt.
+- **Ask a read model; do not scan it.** A derived model, rhumb's included,
+  answers through methods. A caller with a new question adds a method to the
+  owner (in `../rhumb` when the model is rhumb's) instead of walking its
+  collections.
+- **One shape per concept.** A concept has one type wherever it is used: a
+  place is `geo.Place`, a cred problem is `diag.Problem`. A new type with the
+  fields of an existing one reuses it.
+- **Kinds go behind one interface and one list.** When several kinds share a
+  behaviour — Capture actions, doc layouts — the owning package defines one
+  interface and one registry of its implementations. Adding a kind is one
+  implementation and one registry entry; generic code never switches on a
+  kind's name, and a forgotten case fails to build.
+- **State belongs to a value.** A page's or session's state lives in the
+  value its handler builds, never in package variables.
+- **One property per flag.** A declaration that would answer two
+  independent questions is split before the second meaning is added.
+
+## Patterns
+
+Each pattern is used for the reason given, and only once a second kind or a
+second caller exists; with one, a plain function is enough.
+
+- *Strategy with a registry*, for behaviour that varies by kind: one
+  interface, one implementation per kind, one list. Models:
+  `organizer.actionStrategy` with `actionStrategies`, and
+  `internal/doc/layout`'s `Select`.
+- *Part registry*, for something each app contributes to a shared
+  mechanism: the app declares a typed part, the mechanism iterates the
+  registry. Model: `config.Part[T]` collected by `app.ConfigRegistry`.
+- *Read model with query methods*: a caller with a new question adds a
+  method. Model: rhumb's `derive.Model`, `resolve` and `inventory` queries.
+- *Single source for side effects*: one function per effect owns its safety.
+  Models: `atomicfile.Write`, `Create` and `Move`, `verifiedcopy.Copy`,
+  `desktop.Trash`.
+- *Lock behaviour before moving code*: characterization tests in a commit
+  of their own, unchanged through the move.
+
 ## Project and scope
 
 - Go, Cobra, Bubble Tea; Bubbles and Lip Gloss when useful. `dgs` is the only
@@ -104,23 +179,10 @@ embedded asset or special case for a named program.**
 - Top and status bars are exactly one row each; shorten or omit on narrow
   terminals, never wrap. Top: path/context left, local time right. Status:
   state left, summary center, hints right. Workspace belongs to the active model.
-- Before writing a helper, a loop or a type, look up what you need in
-  [docs/architecture.md](docs/architecture.md), the table of who owns what,
-  and use its owner. When a second caller needs something with no row, add
-  the row and its owner in the same change before writing the code.
-  `TestOwnershipTable` in `internal/architecture` fails on an owner that no
-  longer exists.
-- Reuse algorithms before adding them. Domain packages take plain values and
-  import no TUI, HTTP, configuration or app code. Keep one concern per package,
-  parameters as arguments with documented named defaults, and constructed-input
-  tests beside the algorithm. Apps/handlers compose results; browser code only
-  computes interaction geometry.
-- `TestImportBoundaries` in `internal/architecture` guards imports of the TUI,
-  configuration and app packages and restricts direct imports of `internal/tui`.
-  App declarations in `internal/app` may use configuration types. The
-  configuration loader cannot depend on app or domain definitions. App
-  subpackages are domain packages unless named in
-  [app-layer-subpackages.txt](internal/architecture/app-layer-subpackages.txt).
+- Keep one concern per package, parameters as arguments with documented
+  named defaults, and constructed-input tests beside the algorithm.
+  Apps/handlers compose results; browser code only computes interaction
+  geometry.
 
 ## Documentation and validation
 
@@ -130,14 +192,33 @@ embedded asset or special case for a named program.**
   defaults. Update affected [examples](examples/); their load test must pass.
 - Keep registered Actions and descriptions current in
   [Cred Actions](docs/apps/cred/actions.md) and
-  [Capture Actions](docs/apps/capture/actions.md); catalogue tests check coverage.
+  [Capture Actions](docs/apps/capture/actions.md); `TestDocumentNamesEveryAction`
+  and `TestActionsDocumentNamesEveryAction` check coverage.
 - Run checks relevant to the change. Use `go test ./...` for repository-wide Go
   validation; timeline changes also use `make test-timeline` for native,
   WebAssembly and bundled plugin parity. Do not install or deploy just to test.
 
+## Rules without a guard
+
+These are kept by review, because no test sees them. Each says why.
+
+- *One shape per concept* and *a second copy of a helper*: a test cannot
+  tell two types or functions that mean the same thing from two that look
+  alike. Review asks of every new type and helper whether
+  docs/architecture.md or the standard library already has it.
+- *Ask a read model*: a loop over a collection is often right; only intent
+  says whether it rebuilds a fact the owner should answer.
+- *State belongs to a value* and *kinds behind one interface*: a package
+  variable or a `switch` is often legitimate (a table, a parser).
+- TUI text in English and one-row bars: what a screen shows is checked by
+  the components' own tests, not by a rule over the repository.
+
 ## Known violations
 
-- Existing direct TUI importers and long functions are recorded in
-  [tui-imports.txt](internal/architecture/tui-imports.txt) and
-  [long-functions.txt](internal/architecture/long-functions.txt).
-  Remove entries as their violations are fixed.
+These predate the rules above. Do not copy or extend them; remove each
+entry in the change that fixes it. `TestGuardsAreNamed` fails on a guard
+this file names that does not exist, and on a guard in
+`internal/architecture` this file does not name.
+
+- Direct TUI importers: [tui-imports.txt](internal/architecture/tui-imports.txt).
+- Functions over 80 lines: [long-functions.txt](internal/architecture/long-functions.txt).
