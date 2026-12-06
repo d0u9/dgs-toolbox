@@ -12,9 +12,8 @@ import (
 )
 
 // The conf reports read the root --root names, not conf.root: a root given on
-// the command line that the report refuses fails even when the configured one
-// is valid. --check refuses a hosts.yaml that will not parse; --targets reads
-// no hosts.yaml, so it is given a root that does not exist.
+// the command line whose hosts.yaml will not parse fails even when the
+// configured one is valid.
 func TestConfReportsReadTheGivenRoot(t *testing.T) {
 	dir := t.TempDir()
 	valid, broken, secrets := filepath.Join(dir, "valid"), filepath.Join(dir, "broken"), filepath.Join(dir, "secrets")
@@ -37,13 +36,13 @@ func TestConfReportsReadTheGivenRoot(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(confDir, "config.json"), settings, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	for report, given := range map[string]string{"--check": broken, "--targets": filepath.Join(dir, "missing")} {
+	for _, report := range []string{"--check", "--targets"} {
 		t.Run(report, func(t *testing.T) {
 			if _, err := runDGS(t, "-c", filepath.Join(dir, "config"), "conf", report); err != nil {
 				t.Fatalf("configured root: %v", err)
 			}
-			if _, err := runDGS(t, "-c", filepath.Join(dir, "config"), "conf", "--root", given, report); err == nil {
-				t.Fatalf("--root %s: the report read the configured root", given)
+			if _, err := runDGS(t, "-c", filepath.Join(dir, "config"), "conf", "--root", broken, report); err == nil {
+				t.Fatal("--root: the report read the configured root")
 			}
 		})
 	}
