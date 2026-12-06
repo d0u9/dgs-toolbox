@@ -1503,13 +1503,14 @@ func renderServiceDetail(l InspectData, id string) (string, error) {
 	// One line per file the service writes. A service reading two files
 	// shows both: which template produced which name is the question a
 	// reader of this report has, and one line naming the first would answer
-	// it wrongly rather than partially.
+	// it wrongly rather than partially. A file written once per entry of a
+	// values mapping shows its output pattern and the mapping's key.
 	suffix := ""
 	if r.Defaults != "" {
 		suffix = " (" + r.Defaults + " defaults)"
 	}
 	for _, file := range r.Renders() {
-		line(&b, "  "+fields(field("renders", file.Template+suffix), field("as", file.Output)))
+		line(&b, "  "+fields(field("renders", file.Template+suffix), field("as", file.Output), field("for each", file.Each)))
 	}
 
 	if len(r.Self) > 0 {
