@@ -67,6 +67,20 @@ directory exists, so a bundle on an unmounted disk is left alone.
 Launchd agents are looked for under --label-prefix (default
 conf.label_prefix, else rhumb), the prefix the bundles were built with.
 Lists only; --yes stops each launchd agent and removes what is listed.`,
+	"migrate": `Report, or apply, a migration without the TUI.
+
+Examples:
+  dgs conf migrate node --node from=host-a,to=host-b`,
+	"migrate node": `Report, or apply, moving a node's workload and renaming what it names.
+
+Examples:
+  dgs conf migrate node --node from=host-a,to=host-b
+  dgs conf migrate node --node from=host-a,to=host-a --network from=lan,to=home
+  dgs conf migrate node --node from=host-a,to=host-a --route from=files,to=share --apply --yes
+
+The same plan as Migrate on the inspect page. Afterwards: dgs conf secret mv
+for each moved secret path the report lists, redeploy what it lists, then
+dgs conf bundle-gc on the old machine.`,
 	"secret": `Generate the credentials the inventory implies, or move a secret path.
 
 Examples:

@@ -87,6 +87,18 @@ func New() dgsapp.App {
 				RunWithConfig: rhumbAction("secret", "mv"),
 			}},
 		}, {
+			ID:          "migrate",
+			Help:        actionHelp["migrate"],
+			Description: "Report, or apply, a migration without the TUI.",
+			Actions: []dgsapp.Action{{
+				ID:            "node",
+				Help:          actionHelp["migrate node"],
+				Description:   "Report, or apply, moving a node's workload and renaming what it names.",
+				MaxArgs:       0,
+				Flags:         rhumbFlags([]string{"migrate", "node"}),
+				RunWithConfig: rhumbAction("migrate", "node"),
+			}},
+		}, {
 			ID:            "dns",
 			Help:          actionHelp["dns"],
 			Usage:         "<network>",

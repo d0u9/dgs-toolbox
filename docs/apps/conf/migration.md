@@ -58,7 +58,14 @@ name, not necessarily the node's hostname or a DNS record managed here.
 
 ## Interface
 
-Migration lives only in the `dgs conf` TUI; there is no command-line action.
+`dgs conf migrate node` runs the same plan without the TUI: it is rhumb's
+`migrate node` and takes its flags (`--node from=<old>,to=<new>`, repeatable
+`--network`, `--instance`, `--route` and `--published`, `--host-edit`,
+`--scenario`, `--apply`, `--yes`). `--node` is required; a rename that keeps
+the node names it on both sides. It prints the report, whose checklists list
+the follow-ups it cannot do itself: `dgs conf secret mv`, redeploying, and
+`dgs conf bundle-gc`.
+
 The TUI has a **Migrate** tab. It starts with **New migration** and
 the saved plans in `<config dir>/conf/migrations/`, plus **Open migration file**
 through the shared File Explorer. Its path input and root navigation can reach
