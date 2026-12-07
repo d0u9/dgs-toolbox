@@ -244,9 +244,9 @@ instances:
       main: {port: 38250, self: [psk.main]}
       alt: {port: 49217, self: [psk.alt]}
 `)
-	writeTestHost(t, root, "nas", inventory.Host{Interfaces: map[string]inventory.Interface{
-		"lan": {Addresses: map[string]inventory.InterfaceAddress{"main": {Network: "internet", IP: "203.0.113.50", Names: []string{"nas.example.test"}}}},
-	}})
+	writeTestHost(t, root, "nas", inventory.Host{Attachment: inventory.Attachment{Interfaces: map[string]inventory.Interface{
+		"lan": {Addresses: map[string]inventory.InterfaceAddress{"main": {Network: "internet", IP: "203.0.113.50"}}},
+	}}})
 	m := newInspectModel(root, "")
 	g := buildGraph(m.l, "test")
 

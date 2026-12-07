@@ -1,4 +1,6 @@
 # Synthetic device facts. Nodes bind these records explicitly with host: <id>.
+# Names are computed from naming.yaml: nas is nas.home.test on its primary
+# interface, and nas-wired.home.test.
 hosts:
   sfo1:
     endpoints:
@@ -7,12 +9,12 @@ hosts:
     endpoints:
       internet: {address: hkg1.example.net}
   nas:
-    names:
-      nas.home.test:
-        - {interface: wired, address: home-v4}
+    alias: nas
+    zone: home
+    primary: wired
     interfaces:
       wired:
         addresses:
-          home-v4: {network: home, ip: 10.0.0.10, names: [nas-wired.home.test]}
+          home-v4: {network: home, ip: 10.0.0.10}
     endpoints:
       home: {from: {interface: wired, address: home-v4}}

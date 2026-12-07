@@ -6,9 +6,7 @@ package conf
 
 import (
 	"fmt"
-	"maps"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strings"
 
@@ -352,23 +350,23 @@ func joinedLabels(inst inventory.Program, joined []inventory.ContainerNetwork) [
 	return out
 }
 
-// addHosts draws the machines hosts.yaml names: one shape each, in a box of
-// their own, tagged with the network their address is on. They run no
-// instance, so no line reaches them.
+// addHosts draws the hosts no node binds and the devices hosts.yaml names:
+// one shape each, in a box of their own, tagged with the networks they are
+// on. They run no instance, so no line reaches them.
 func addHosts(l InspectData, g *webgraph.Graph) {
-	ids := l.Inv.StandaloneHosts()
-	if len(ids) == 0 {
+	standalone := l.Inv.Standalone()
+	if len(standalone) == 0 {
 		return
 	}
 	const box = "hosts:"
 	tags := map[string]bool{}
-	for _, id := range ids {
-		h, _ := l.Inv.Host(id)
-		hostTags := hostNetworkTags(h)
+	for _, a := range standalone {
+		id := a.Key
+		hostTags := hostNetworkTags(l.Inv, id)
 		for _, tag := range hostTags {
 			tags[tag] = true
 		}
-		lines := hostInventoryLines(h)
+		lines := hostInventoryLines(l, a)
 		detail := strings.Join(lines, " · ")
 		if detail == "" {
 			detail = "no interfaces or endpoints declared"
@@ -515,35 +513,17 @@ func nodeNetworks(l InspectData, nodeID string) []string {
 	}
 	if n.Host != "" {
 		out = append(out, "host "+n.Host)
-		if h, ok := l.Inv.Host(n.Host); ok {
-			out = append(out, hostInventoryLines(h)...)
+		if a, ok := l.Inv.AttachedByKey(n.Host); ok {
+			out = append(out, hostInventoryLines(l, a)...)
 		}
 	}
 	return out
 }
 
-// hostNetworks lists every network scope a host's interfaces, endpoints and
-// reaches name, in name order.
-func hostNetworks(h inventory.Host) []string {
-	names := map[string]bool{}
-	for _, i := range h.Interfaces {
-		for _, a := range i.Addresses {
-			names[a.Network] = true
-		}
-	}
-	for network := range h.Endpoints {
-		names[network] = true
-	}
-	for _, network := range h.Reaches {
-		names[network] = true
-	}
-	delete(names, "")
-	return slices.Sorted(maps.Keys(names))
-}
-
-func hostNetworkTags(h inventory.Host) []string {
+// hostNetworkTags filters the networks host or device key is on.
+func hostNetworkTags(inv *inventory.Root, key string) []string {
 	var tags []string
-	for _, network := range hostNetworks(h) {
+	for _, network := range inv.NetworksOf(key) {
 		tags = append(tags, filterNetwork+network)
 	}
 	return tags
@@ -554,8 +534,7 @@ func nodeNetworkTags(l InspectData, id string) []string {
 	if n.Host == "" {
 		return nil
 	}
-	host, _ := l.Inv.Host(n.Host)
-	return hostNetworkTags(host)
+	return hostNetworkTags(l.Inv, n.Host)
 }
 
 // portTooltip is what hovering one port shows: the machine it listens on and

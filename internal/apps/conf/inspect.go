@@ -1154,8 +1154,8 @@ func renderNodeDetail(l InspectData, id string) (string, error) {
 	line(&b, field("networks", pairsInline(n.Networks)))
 	if n.Host != "" {
 		line(&b, field("host", n.Host), field("source", inventory.HostSource(n.Host)))
-		if h, ok := l.Inv.Host(n.Host); ok {
-			section(&b, "host network inventory", hostInventoryLines(h))
+		if a, ok := l.Inv.AttachedByKey(n.Host); ok {
+			section(&b, "host network inventory", hostInventoryLines(l, a))
 		} else {
 			line(&b, "host reference is missing")
 		}
@@ -1181,30 +1181,24 @@ func renderNodeDetail(l InspectData, id string) (string, error) {
 	return b.String(), nil
 }
 
-// hostInventoryLines shows authored addresses separately from connection entrances.
-func hostInventoryLines(h inventory.Host) []string {
+// hostInventoryLines shows a host's or device's authored addresses, with
+// the names derived for each interface, separately from a host's
+// connection entrances.
+func hostInventoryLines(l InspectData, a inventory.Attached) []string {
 	var out []string
-	for _, name := range slices.Sorted(maps.Keys(h.Interfaces)) {
-		i := h.Interfaces[name]
-		out = append(out, fields("interface "+name, field("MAC", i.MAC)))
+	for _, name := range slices.Sorted(maps.Keys(a.Interfaces)) {
+		i := a.Interfaces[name]
+		out = append(out, fields("interface "+name, field("MAC", i.MAC), field("names", strings.Join(l.Derived.InterfaceNames(a.Key, name), ", "))))
 		for _, aid := range slices.Sorted(maps.Keys(i.Addresses)) {
-			a := i.Addresses[aid]
+			address := i.Addresses[aid]
 			reservation := ""
-			if a.DHCPReservation {
+			if address.DHCPReservation {
 				reservation = "DHCP reservation"
 			}
-			out = append(out, "  "+fields(aid, a.Network+" "+a.IP, reservation, field("names", strings.Join(a.Names, ", "))))
+			out = append(out, "  "+fields(aid, address.Network+" "+address.IP, reservation))
 		}
 	}
-	for _, name := range slices.Sorted(maps.Keys(h.Names)) {
-		for _, ref := range h.Names[name] {
-			target := ref.Interface + "/" + ref.Address
-			if ref.Endpoint != "" {
-				target = "endpoint " + ref.Endpoint
-			}
-			out = append(out, fields("device name "+name, target))
-		}
-	}
+	h, _ := l.Inv.Host(a.Key)
 	for _, network := range slices.Sorted(maps.Keys(h.Endpoints)) {
 		e := h.Endpoints[network]
 		source := e.Address

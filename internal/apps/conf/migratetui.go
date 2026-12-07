@@ -194,12 +194,7 @@ func (m *migrationTable) selectNode(id string) {
 	m.selectedNode, m.mode, m.report, m.notice = id, "table", nil, ""
 	m.dirty, m.confirmLeave = true, false
 	m.rows = []migrationRow{{kind: "node", label: "NODE ID", source: node.Path + ": id", before: id, after: id}}
-	var networks []string
-	if node.Host != "" {
-		host, _ := m.l.Inv.Host(node.Host)
-		networks = hostNetworks(host)
-	}
-	for _, name := range networks {
+	for _, name := range m.l.Inv.NetworksOf(node.Host) {
 		source := inventory.HostSource(node.Host) + ": network scope " + name
 		m.rows = append(m.rows, migrationRow{kind: "network", label: "NETWORK " + name, source: source, before: name, after: name, network: name})
 	}

@@ -41,6 +41,7 @@ conf/
 ├── networks.yaml
 ├── hosts.yaml
 ├── names.yaml              # optional DNS aliases
+├── naming.yaml             # optional naming rules
 ├── nodes/<group>/*.yaml
 ├── services/
 ├── routes.yaml
@@ -55,9 +56,18 @@ lease durations and DNS forwarding remain with the appropriate service instance.
 ## Configuration
 
 ```yaml
+# naming.yaml
+domain: example.com
+zones: [dev, vdev, cdev, idev]
+device_zone: idev
+interfaces: [wired, wifi, en]
+---
 # hosts.yaml
 hosts:
   host-a:
+    alias: host-a
+    zone: dev
+    primary: wired
     interfaces:
       wired:
         mac: "02:00:00:00:00:11"
@@ -66,10 +76,6 @@ hosts:
             network: home
             ip: 10.0.0.10
             dhcp_reservation: true
-            names: [host-a.home.test]
-          extra-v4:
-            network: home
-            ip: 10.0.0.12
       wifi:
         mac: "02:00:00:00:00:12"
         addresses:
@@ -77,7 +83,6 @@ hosts:
             network: home
             ip: 10.0.0.11
             dhcp_reservation: true
-            names: [host-a-wifi.home.test]
     endpoints:
       home:
         from: {interface: wired, address: home-v4}
@@ -88,6 +93,14 @@ hosts:
     endpoints:
       internet:
         address: host-b.example.net
+devices:
+  switch-1:
+    primary: en
+    interfaces:
+      en:
+        mac: "02:00:00:00:00:21"
+        addresses:
+          home-v4: {network: home, ip: 10.0.0.2, dhcp_reservation: true}
 ```
 
 ```yaml
@@ -103,7 +116,8 @@ Host/interface/address keys start with an ASCII letter or digit and continue
 with letters, digits, hyphens or underscores.
 
 Omitted maps/lists are empty. MAC is optional, reservations default to false,
-and names default to empty. A host can contain only endpoints, only interface
+and a host without `alias` publishes no name. `devices` holds appliances
+nothing is deployed to, keyed by alias, with no endpoints or `reaches`. A host can contain only endpoints, only interface
 facts, or MAC-only interfaces. No endpoint or interface address is selected
 implicitly. Host binding is explicit and one-to-one, even when identifiers match.
 
@@ -131,9 +145,8 @@ Invalid references produce diagnostics and no partial effective address set.
   MAC/network reserves at most one IPv4; other static IPs remain valid. Rows
   always identify `host/interface/address`, are address-ordered and retain typed
   source identities. Invalid inventory emits no reservation rows.
-- Address `names` requests interface DNS records for that particular IP and scope. A host
-  identifier is not automatically a DNS name, and names are not attached to all
-  interfaces. Service `ports.published` remains with services and preserves
+- Names are computed, never written: see [DNS layers](#dns-layers). A host
+  identifier is not a DNS name by itself. Service `ports.published` remains with services and preserves
   proxy-ingress derivation. Domain endpoints generate CNAMEs for published service names; endpoints alone
   do not request records.
 - Local bind/publication behavior stays with existing instance/deployment rules.
@@ -173,29 +186,25 @@ service, apply network settings or load any bundled deployment definition.
 
 ## DNS layers
 
-The DNS chain is service name → device name → interface name → IP. Interface
-names stay in address `names`; host-level `names` maps a device DNS name to a
-list of local `{interface, address}` references or `{endpoint: network}`
-references for public access endpoints:
+Host and device names are computed from `naming.yaml`, as rhumb's
+[names on a network](https://github.com/d0u9/rhumb/blob/master/docs/inventory.md#names-on-a-network)
+describes. With alias `a` in zone `z`, each interface `i` is
+`a-i.z.<domain>` on all its addresses (A and AAAA), and the primary interface
+also carries `a.z.<domain>`. Above, host-a is `host-a.dev.example.com` and
+`host-a-wired.dev.example.com` on 10.0.0.10, and `host-a-wifi.dev.example.com`
+on 10.0.0.11; switch-1 is `switch-1.idev.example.com` and
+`switch-1-en.idev.example.com`. Interface keys of a named host or device must
+be in its `interfaces`, a zone in its `zones`, and devices are in its
+`device_zone`.
 
-```yaml
-# Inside hosts.host-a:
-names:
-  host-a.dev.example.com:
-    - {interface: wired, address: home-v4}
-```
+`match` in `naming.yaml` declares the user's own identifier rules as regular
+expressions: `nodes`, `hosts` and `devices`. A named group `group` in `nodes`
+must equal the node's directory. `dgs conf --check` reports what breaks them.
 
-Each device name selects at most one target per network. An endpoint reference
-uses the endpoint's network and gives a stable device name without inventing
-interface facts. Domain endpoints produce CNAMEs, IP endpoints A/AAAA; local
-endpoint references preserve the interface-name chain when present. Mixed
-reference forms and missing endpoints are errors. Network renames update
-endpoint-name references too. It targets the first
-name on that address, which must exist. A service's published name uses the
-device name matching its answering host's endpoint reference; multiple matching
-device names fail validation, while no match uses the endpoint IP. Proxy routes
-use the proxy host. Domain endpoints generate CNAMEs for published service names; IP endpoints
-generate A/AAAA. No additional host-level name is required.
+A service's published name is a CNAME to the name of the interface its
+answering host's endpoint selects; with no such interface it uses the
+endpoint: A/AAAA for an IP, CNAME for a domain. Proxy routes use the proxy
+host. Any other name is an alias in `names.yaml`.
 
 ```yaml
 # Optional generator-root names.yaml:
@@ -204,7 +213,7 @@ names:
 ```
 
 Aliases follow targets into every network containing them, including alias
-chains. Targets absent everywhere, duplicate names (even across record types),
+chains. Targets absent everywhere, duplicate names (a name holds one A and one AAAA, never a CNAME beside them),
 missing internal targets, cycles and chains beyond 8 CNAME hops are errors.
 Explicit domain endpoints can terminate outside the inventory. `flatnames`
 refuses such chains without querying DNS.

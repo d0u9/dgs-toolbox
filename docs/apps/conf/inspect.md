@@ -9,9 +9,10 @@ this page is a way to look at it without reading YAML by hand.
 
 [Device network inventory](network-inventory.md) separates host interfaces and IPs
 from connection endpoints. Bound node details show the host/source, every
-interface MAC and named address, reservations, device names and endpoint targets.
-The connectivity graph shows a bound host with its node once; unbound devices,
-including domain-only and MAC-only hosts, remain visible with their authored facts.
+interface MAC, its computed names and named addresses, reservations and endpoint
+targets. The connectivity graph shows a bound host with its node once; unbound
+hosts, including domain-only and MAC-only ones, and every device remain visible
+with their authored facts.
 
 ## Why a separate command from `export`
 

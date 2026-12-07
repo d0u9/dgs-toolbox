@@ -30,13 +30,14 @@ func buildBoundHostRoot(t *testing.T) (string, string) {
 	writeFile(t, path, string(data))
 	writeFile(t, filepath.Join(root, "hosts.yaml"), `hosts:
   host-a:
-    names:
-      device.example.test: [{interface: wired, address: main}]
+    alias: device
+    zone: dev
+    primary: wired
     interfaces:
       wired:
         mac: "02:00:00:00:00:11"
         addresses:
-          main: {network: internet, ip: 203.0.113.10, dhcp_reservation: true, names: [wired.example.test]}
+          main: {network: internet, ip: 203.0.113.10, dhcp_reservation: true}
           extra: {network: backend, ip: 203.0.113.12}
       wifi:
         mac: "02:00:00:00:00:12"
@@ -52,15 +53,21 @@ func buildBoundHostRoot(t *testing.T) (string, string) {
         addresses:
           main: {network: internet, ip: 203.0.113.20}
   host-b:
-    names:
-      host-b.dev.example.test: [{endpoint: internet}]
     endpoints:
       internet: {address: host-b.example.test}
   host-c:
     interfaces:
       lan: {mac: "02:00:00:00:00:14"}
+devices:
+  sw-1:
+    primary: lan
+    interfaces:
+      lan:
+        addresses:
+          main: {network: backend, ip: 203.0.113.30}
 `)
 	writeFile(t, filepath.Join(root, "networks.yaml"), "networks: [{name: internet}, {name: edge}, {name: backend}]\nuniversal: internet\n")
+	writeFile(t, filepath.Join(root, "naming.yaml"), "domain: example.test\nzones: [dev, idev]\ndevice_zone: idev\ninterfaces: [wired, wifi, lan]\n")
 	return root, secrets
 }
 
@@ -74,7 +81,7 @@ func TestHostNodeDetailAndGraphInventory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"host-a", "hosts.yaml", "wired", "wifi", "203.0.113.10", "203.0.113.11", "203.0.113.12", "02:00:00:00:00:11", "02:00:00:00:00:12", "wired/main", "DHCP reservation", "wired.example.test", "device name device.example.test"} {
+	for _, want := range []string{"host-a", "hosts.yaml", "wired", "wifi", "203.0.113.10", "203.0.113.11", "203.0.113.12", "02:00:00:00:00:11", "02:00:00:00:00:12", "wired/main", "DHCP reservation", "device-wired.dev.example.test, device.dev.example.test", "device-wifi.dev.example.test"} {
 		if !strings.Contains(detail, want) {
 			t.Errorf("node detail missing %q: %s", want, detail)
 		}
@@ -87,19 +94,19 @@ func TestHostNodeDetailAndGraphInventory(t *testing.T) {
 		}
 		if strings.HasPrefix(n.ID, "hosts:") {
 			seen[n.ID] = true
-			want := map[string]string{"hosts:printer": "203.0.113.20", "hosts:host-b": "host-b.example.test", "hosts:host-c": "02:00:00:00:00:14"}[n.ID]
+			want := map[string]string{"hosts:printer": "203.0.113.20", "hosts:host-b": "host-b.example.test", "hosts:host-c": "02:00:00:00:00:14", "hosts:sw-1": "203.0.113.30"}[n.ID]
 			if want != "" && !strings.Contains(n.Tooltip, want) {
 				t.Errorf("host tooltip %s missing %s: %s", n.ID, want, n.Tooltip)
 			}
-			if n.ID == "hosts:host-b" && (!strings.Contains(n.Tooltip, "host-b.dev.example.test") || !strings.Contains(n.Tooltip, "endpoint internet")) {
-				t.Error("public device name reference missing from graph detail")
+			if n.ID == "hosts:sw-1" && !slices.Contains(n.Tags, "net:backend") {
+				t.Errorf("device missing its network tag: %+v", n)
 			}
-			if n.ID != "hosts:host-c" && !slices.Contains(n.Tags, "net:internet") {
+			if n.ID != "hosts:host-c" && n.ID != "hosts:sw-1" && !slices.Contains(n.Tags, "net:internet") {
 				t.Errorf("missing host network tag: %+v", n)
 			}
 		}
 	}
-	for _, id := range []string{"hosts:printer", "hosts:host-b", "hosts:host-c"} {
+	for _, id := range []string{"hosts:printer", "hosts:host-b", "hosts:host-c", "hosts:sw-1"} {
 		if !seen[id] {
 			t.Errorf("host absent: %s", id)
 		}
