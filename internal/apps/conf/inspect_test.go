@@ -894,7 +894,7 @@ func TestInspectRefreshReadsExternalChanges(t *testing.T) {
 	id := "secret:srv/ss-srv/main/alex/default"
 	m.list.SelectID(id)
 	writeFile(t, filepath.Join(secrets, "srv/ss-srv/main/alex/default"), "synthetic-secret")
-	writeFile(t, filepath.Join(root, "services/ssserver/confgen.yaml"), "template: templates/changed.tmpl\noutput: changed.json\nauth: per-principal\n")
+	writeFile(t, filepath.Join(root, "services/ssserver/confgen.yaml"), "template: templates/changed.tmpl\ndefaults: document\noutput: changed.json\nauth: per-principal\n")
 	m = reloadInspect(t, m)
 	if m.tab != tabSecrets || m.exportDir != "synthetic-export" || m.width != 100 {
 		t.Fatal("refresh lost workspace settings")
