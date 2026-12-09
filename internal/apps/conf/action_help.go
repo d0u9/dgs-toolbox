@@ -26,7 +26,8 @@ Use dgs conf --targets to discover targets and configure conf.root/secrets.
 --format yaml bundles stdout documents. --zip selects a ZIP destination.
 --bundle builds, under --to, one deploy bundle per matched instance with a
 manifest: ctl, compose.yaml and the rendered files. --download build fetches
-releases into the bundle now; install leaves it to ctl on the machine.
+releases into the bundle or builds a declared source with --go-toolchain.
+For releases, install leaves the download to ctl on the machine.
 --services (default conf.services) names the directory of deploy definitions.
 --install-root and --label-prefix (default conf.install_root, conf.label_prefix)
 set a Linux bundle's install root and the unit/launchd label prefix.
@@ -45,7 +46,9 @@ Reads only the export, not conf.root or conf.secrets.
 --to is required. A bundle already there is rebuilt; another bundle is refused.
 --platform defaults to the manifest's, else this machine's os/arch.
 --bin bundles a local program instead of downloading a release.
---download build fetches the release now; install leaves it to ctl install.
+--download build fetches the release or builds a source into the bundle.
+--go-toolchain selects a Go SDK executable for a Go source.
+For releases, --download install leaves the download to ctl install.
 --services (default conf.services) names the directory of deploy definitions;
 a service without one there is refused. --install-root (default conf.install_root, else /srv/rhumb)
 is where a Linux bundle with no deploy.dir installs, as <root>/<service>.
@@ -106,7 +109,7 @@ the tree is in step.`,
 	"dns": `Print backend-neutral DNS records as JSON.
 
 Example:
-  dgs conf dns internet
+  dgs conf dns internet --domain example.com
 
 Reads the configured inventory and prints {network, records}.
 Each record has name, type, value and source. CNAMEs are preserved,

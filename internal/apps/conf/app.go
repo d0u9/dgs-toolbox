@@ -105,6 +105,7 @@ func New() dgsapp.App {
 			Description:   "Print backend-neutral DNS records for a network as JSON.",
 			MinArgs:       1,
 			MaxArgs:       1,
+			Flags:         rhumbFlags([]string{"dns"}),
 			RunWithConfig: rhumbAction("dns"),
 		}, {
 			ID:            "reservations",

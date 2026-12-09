@@ -145,11 +145,11 @@ func TestBundleOptions_FromConf(t *testing.T) {
 	confsettings.Part.Update(&g, func(part *confsettings.Conf) {
 		part.Services, part.InstallRoot, part.LabelPrefix = "/srv/example/defs", "/srv/example", "example"
 	})
-	opt, err := bundleOptions(confFlags("export", map[string]any{"download": "build"}), g)
+	opt, err := bundleOptions(confFlags("export", map[string]any{"download": "build", "go-toolchain": "/opt/example/bin/go"}), g)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if opt.Services != "/srv/example/defs" || opt.InstallRoot != "/srv/example" || opt.LabelPrefix != "example" || opt.Download != "build" {
+	if opt.Services != "/srv/example/defs" || opt.InstallRoot != "/srv/example" || opt.LabelPrefix != "example" || opt.Download != "build" || opt.GoToolchain != "/opt/example/bin/go" {
 		t.Errorf("bundleOptions = %+v", opt)
 	}
 	m := InspectModel{bundleBase: configBundleOptions(g)}

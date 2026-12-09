@@ -100,7 +100,15 @@ or `RhumbBundle` plist keys. On each machine, in this order:
 New unlink and bundle-gc recognize only the configured tool. Do the same when
 changing `tool` later.
 
+A host service with a Go source uses `--bundle --download build` and a Go SDK
+executable selected by `--go-toolchain` or `RHUMB_GO_TOOLCHAIN`. The target
+extracts the executable with gzip. Keep service definitions in `conf.services`.
+
 ### DNS JSON export
+
+Use `--domain example.com` to filter by record name. A more specific domain
+declared in `naming.yaml` is excluded from its parent domain's output. Names
+are compared by DNS labels, ignoring case and a final dot.
 
 `dgs conf dns <network>` prints `{network, records}` to stdout. Records are
 sorted by name and use `name`, `type`, `value`, `source`. Services keep their

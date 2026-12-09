@@ -1,4 +1,4 @@
 # How host names are built; see rhumb's docs/inventory.md#names-on-a-network.
 domain: test
-zones: [home]
+zones: {home: {}}
 interfaces: [wired]

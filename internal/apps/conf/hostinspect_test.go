@@ -67,7 +67,7 @@ devices:
           main: {network: backend, ip: 203.0.113.30}
 `)
 	writeFile(t, filepath.Join(root, "networks.yaml"), "networks: [{name: internet}, {name: edge}, {name: backend}]\nuniversal: internet\n")
-	writeFile(t, filepath.Join(root, "naming.yaml"), "domain: example.test\nzones: [dev, idev]\ndevice_zone: idev\ninterfaces: [wired, wifi, lan]\n")
+	writeFile(t, filepath.Join(root, "naming.yaml"), "domain: example.test\nzones: {dev: {}, idev: {}}\ndevice_zone: idev\ninterfaces: [wired, wifi, lan]\n")
 	return root, secrets
 }
 

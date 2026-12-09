@@ -25,6 +25,9 @@ func hostMigrationRows(host string, h inventory.Host) []migrationRow {
 	}
 	for _, network := range slices.Sorted(maps.Keys(h.Endpoints)) {
 		e := h.Endpoints[network]
+		if e.Self != nil {
+			continue
+		}
 		kind, value := "host-endpoint", e.Address
 		field := ".address"
 		if e.From != nil {

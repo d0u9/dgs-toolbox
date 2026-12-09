@@ -1202,10 +1202,13 @@ func hostInventoryLines(l InspectData, a inventory.Attached) []string {
 	for _, network := range slices.Sorted(maps.Keys(h.Endpoints)) {
 		e := h.Endpoints[network]
 		source := e.Address
+		if e.Self != nil {
+			source = "self"
+		}
 		if e.From != nil {
 			source = e.From.Interface + "/" + e.From.Address
 		}
-		address, err := h.EndpointAddress(network)
+		address, err := h.EndpointAddress(network, l.Inv.Naming)
 		if err != nil {
 			address = "invalid: " + err.Error()
 		}
