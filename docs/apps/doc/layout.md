@@ -473,9 +473,7 @@ revisions:
 
 ## Open
 
-- Where a PDF goes when a key its `path` needs is empty and not in brackets:
-  refused at import, or a fallback such as the import date for a scan with no
-  event date.
+See the [Doc backlog](../../roadmap.md#doc).
 
 ### Independent Outline format and file sizes
 

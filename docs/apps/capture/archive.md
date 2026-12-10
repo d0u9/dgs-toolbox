@@ -206,7 +206,7 @@ same key. A folder that does not exist yet is created by the first move into
 it. Every key is listed in
 [`configuration/capture.md`](../../configuration/capture.md).
 
-Work deferred out of this session is listed in [`roadmap.md`](roadmap.md).
+Work deferred out of this session is listed in [Capture backlog](../../roadmap.md#capture).
 
 ## Path display
 

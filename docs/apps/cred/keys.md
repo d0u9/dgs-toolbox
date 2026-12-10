@@ -8,7 +8,7 @@ document covers those two, and the `dgs cred keys` page that shows them.
 
 The rest of `dgs cred` — browsing encrypted files, decrypting in memory,
 Actions, encrypting and changing recipients — is outlined in
-[`roadmap.md`](roadmap.md) and designed when it is reached.
+[Credentials backlog](../../roadmap.md#credentials) and designed when it is reached.
 
 ## Terms
 
@@ -402,39 +402,10 @@ Group membership is a shortcut for choosing hosts and keys when encrypting.
 Creating, changing, renaming or deleting a group never automatically
 re-encrypts existing vault files or changes their recorded recipients.
 
-## Milestones
-
-1. **A1 — Recipient folder.** Load `cred/config.json`, and load hosts and
-   groups with the errors and warnings above. `internal/cred/recipients`, with no
-   TUI code, tested on constructed folders.
-2. **A2 — Identities.** Discover and parse identities in the configured
-   directories, derive their public keys, match them against recipients.
-   `internal/cred/identities`.
-3. **A3 — Keys page.** The read-only page above, inside the `dgs cred` command.
-4. **A5 — Creating keys.** Writing identity files and adding keys to hosts,
-   in their packages; then the three actions on the page.
-5. **A4 — Unlocking protected identities.** Built with the vault's C2: a
-   passphrase is asked for in a masked field when a file needs it, unlocks the
-   identity for that one file or recipient change, and is not kept. See
-   [`vault.md`](vault.md#decrypting).
-6. **A6 — Managing groups.** Create, edit members, rename and trash groups
-   from the Groups tab, preserving unresolved members and checking for external
-   edits as described above. Built.
+Both standalone recipient encryption and the vault's recipient workflows refuse
+to proceed while the recipient folder reports errors. See
+[standalone encryption](actions.md#standalone-encryption-and-decryption).
 
 ## Deferred
 
-- **Refusing to encrypt with an incomplete folder.** A left-out file means a
-  host may silently be missing from a group. Encryption, when it is built, should
-  refuse or ask while the folder has errors.
-- **Recipient trust confirmation.** Only the owner writes the recipient folder,
-  so for now every recipient in it is trusted. If that changes, a key that is
-  new, replaced or renamed should be confirmed on this machine before it can be
-  encrypted for, in the manner of SSH's `known_hosts`. Decryption is unaffected
-  because it uses only local identities.
-- **More key metadata** — kind (SSH user or host key), status (active or
-  retired), history. Added when something needs them.
-- **Post-quantum age keys** (`age1pq1…`). Not used. age will not mix them with
-  other recipients in one file, so supporting them would shape how recipients
-  are chosen.
-- **Age plugin identities** — YubiKey, Secure Enclave, TPM. Would have to be
-  compiled into `dgs` rather than run as plugins.
+See the [Credentials backlog](../../roadmap.md#credentials).

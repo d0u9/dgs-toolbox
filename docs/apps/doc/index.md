@@ -26,7 +26,7 @@ browser's history entry for the page, beside what its address already holds.
 It uses a TUI plus a local web page served by the same
 process, where the interaction lives. Read [`../../tui.md`](../../tui.md) and
 [`../../web.md`](../../web.md) before changing either. Open decisions are recorded in
-[Doc 2.0](v2.md#deferred).
+[Doc backlog](../../roadmap.md#doc).
 
 The questions the page asks while a form is filled in are answered from a
 local cache of the tree, kept as [`cache.md`](cache.md) says.
@@ -1736,8 +1736,7 @@ one tag a step.
 
 ## Later
 
-- **Clone** — a sub-tree cloned from the full tree would remember the state it
-  was cloned from, so its merge could compare three sides, as git does.
+See the [Doc backlog](../../roadmap.md#doc).
 
 Its settings — `doc.trees`, `doc.web` — are in
 [`configuration/doc.md`](../../configuration/doc.md).

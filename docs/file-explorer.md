@@ -166,4 +166,4 @@ The status bar shows controls for the active Explorer state. While a bottom inpu
 
 ## Deferred design
 
-The Explorer does not currently provide recursive fuzzy search, zoxide integration, multi-selection, file previews, bookmarks, or recent locations. Do not add these without a confirmed design change.
+See the [File Explorer backlog](roadmap.md#file-explorer).

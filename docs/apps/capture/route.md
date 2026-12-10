@@ -481,4 +481,4 @@ index filename it shares with Scan. A Capture whose workflow matches no Recipe
 shows an empty `RECIPES` column rather than an error — it is simply not
 organizable yet.
 
-Work deferred out of this session is listed in [`roadmap.md`](roadmap.md).
+Work deferred out of this session is listed in [Capture backlog](../../roadmap.md#capture).

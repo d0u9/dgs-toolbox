@@ -21,8 +21,7 @@ link here; this is what a reader consults to find out *what* to write.
   and the inventory, its secrets tree, and where the destination form opens.
   [Device network inventory](conf.md) lists interface, address, reservation,
   device DNS names (interface or endpoint references), optional `names.yaml` aliases and endpoint keys with their defaults; the
-  [design](../apps/conf/network-inventory.md) and
-  [implementation plan](../apps/conf/network-inventory-plan.md) record the boundaries.
+  [design](../apps/conf/network-inventory.md) records the boundaries.
   [`dgs conf dns <network>`](conf.md#dns-json-export) exports generic DNS JSON
   for external DNS tools.
 - [Plugins](plugins.md) — the Obsidian vaults `dgs plugins` installs the

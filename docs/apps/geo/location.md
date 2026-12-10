@@ -4,7 +4,8 @@ Status: parked implementation checkpoint. The location Action is not registered,
 so `dgs geo location` is not available in the CLI, help or completion. Single-file
 macOS authorization remains unresolved. The examples below describe the tested
 prototype, not an enabled command. See
-[the investigation handoff](location-status.md).
+[the investigation handoff](location-status.md) and the
+[Geo backlog](../../roadmap.md#geo).
 
 The prototype `dgs geo location` prints the current device location once and exits. It is a
 CLI Action, outside the TUI picker. macOS builds with cgo call Core Location

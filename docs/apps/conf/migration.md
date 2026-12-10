@@ -1,4 +1,4 @@
-# Configuration: Node migration (proposal)
+# Configuration: Node migration
 
 This design covers moving
 the configuration represented by one node to a new location or machine, including
@@ -357,65 +357,6 @@ rather than a known change.
 - A broken target state, missing secret required for comparison, stale plan,
   failed write, and repeated apply each have an explicit, tested outcome.
 
-## Proposed milestones
+## Possible follow-ups
 
-Implementation status: the Migrate tab, its report, guarded local apply and
-the DNS and manual review items are implemented. The report compares each
-target with the existing export renderer, including deployment files, and
-reports changed export paths, content or modes. If `conf.secrets` is not
-configured, render comparisons and container mounts are marked unavailable.
-It lists literal old node IDs, network names and changed addresses found in
-service and node files for manual review, leaving out node-file lines whose
-match is a typed field the plan already covers; it never rewrites them. It
-also flags authored instance IDs containing an old node or network name.
-The report does not query or edit external DNS, and deployment and DNS
-commands remain operator work.
-
-Text matches are labelled `注释` when the line begins with `#` after
-whitespace, and `配置/模板内容` otherwise. This label describes the line in the
-source file; it does not decide whether a comment should be updated.
-
-1. **Read-only node plan.** Accept the old/new node IDs and repeatable per-network
-   addresses. Load and validate both inventory snapshots, show the exact
-   structured edits, including an explicit network rename and its references,
-   and changed route edges; reject collisions or
-   unreachable target states. No files are written. Acceptance: an IP-only
-   move names the affected edges; a same-node hop stays on loopback.
-2. **Service and export impact.** Compare old/new targets, secret paths,
-   container mappings and rendered output where secrets are available. Group
-   changed files by destination node, service and instance, with a reason and
-   a `render not compared` marker when applicable. Acceptance: an unrelated
-   service is absent, while a changed mapping or derived target path appears.
-3. **DNS and manual review.** List `published` names on affected ingress
-   nodes, old/new address candidates and exact old ID/IP occurrences in
-   opaque fields or templates. Distinguish confirmed inventory facts from
-   DNS checks requiring an authoritative lookup. Acceptance: a proxied
-   backend does not produce an asserted DNS change to its private address.
-4. **Guarded local apply and rollback.** Add apply, stale-plan checks,
-   same-directory replacement files, exact backups, post-write validation
-   and restoration after partial failure. Copy verified secrets for explicit
-   instance renames and retain the old paths. Block ambiguous changes. Acceptance:
-   repeated apply is harmless, a changed input invalidates a preview, and
-   injected write failure restores the original inventory.
-5. **Operator checklist.** Print preparation, per-node export/install/restart,
-   DNS review, route checks and rollback work in rollout order. Reuse `conf
-   export` selectors or name exact targets; do not run deployment or DNS
-   commands. Acceptance: the checklist names every changed target and no
-   unchanged target as required work, and says when render comparison was
-   unavailable.
-
-Each milestone has filesystem tests using a small inventory with local and
-remote hops, a container mapping and a published service name. Stop after
-the requested milestone is verified; applying local edits belongs only to
-milestone 4.
-
-## Decisions to confirm before implementation
-
-- Should the first version support only replacing one node, or also moving a
-  subset of instances between two nodes that both remain active?
-- Should DNS stay as a review checklist, or should a later design introduce a
-  DNS record inventory with ownership and authoritative readback?
-- Should a node file and its instance directory be renamed when their basename
-  equals the old node ID? The proposed first version keeps paths stable.
-- Should old secret paths be retired after a verified cutover? The current
-  implementation retains them for rollback and never deletes them automatically.
+See the [Configuration backlog](../../roadmap.md#configuration).

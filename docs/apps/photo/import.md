@@ -590,12 +590,7 @@ Parallelism remains an explicit user choice with default 1. Do not silently rais
 
 ### Remaining failure and conflict questions
 
-The core Processing engine is implemented. The following decisions must be settled before adding the corresponding conflict handling and recovery enhancements:
-
-- How Replace publishes atomically when a final destination already exists and how the previous file remains recoverable.
-- Whether to add a faster, weaker metadata-only mode; the implemented incremental
-  mode requires size and SHA-256 agreement for an existing-copy claim.
-- How to identify a Source file reliably when SD-card timestamps are coarse or unreliable.
+See the [Photo backlog](../../roadmap.md#photo) for conflict and recovery decisions.
 
 Example status values:
 
@@ -630,12 +625,7 @@ The fixture intentionally contains multiple screens of files in both Source and 
 
 ## Still undesigned
 
-- Review layout and file grouping.
-- Duplicate and conflict presentation.
-- Result-stage retry controls beyond starting a fresh import.
-- Cancellation and confirmation.
-- Partial-success, empty, warning, and error variants of Result.
-- Narrow-terminal layout beyond shared shrinking behavior.
-- Photo Encode screens.
+See the [Photo backlog](../../roadmap.md#photo) for interface and retry work.
 
-Do not fill these gaps speculatively.
+Cancellation and confirmation are covered by [Processing](#processing-screen).
+The separate [Photo Encode workflow](encode.md) describes its screens.

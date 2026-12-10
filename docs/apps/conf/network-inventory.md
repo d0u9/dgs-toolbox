@@ -6,8 +6,7 @@ inventory edits are a separate operator task; loading never rewrites files.
 
 The [configuration reference](../../configuration/conf.md) lists the keys and
 defaults. Rhumb owns parsing, reference resolution, validation and derivation;
-dgs displays their results. The [implementation plan](network-inventory-plan.md)
-records the delivery boundaries and acceptance checks.
+dgs displays their results.
 
 ## Purpose
 

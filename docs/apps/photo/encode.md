@@ -123,5 +123,4 @@ power-loss durability. No resume-state file or persistent cache is introduced.
 
 ## Deferred
 
-Additional output formats, RAW decoding, cropping, filters, target byte
-budgets, saved presets and HEIC GPS export are not part of this first version.
+See the [Photo backlog](../../roadmap.md#photo).

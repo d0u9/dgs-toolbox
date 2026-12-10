@@ -463,9 +463,9 @@ scrollback — survives, and does not claim to.
 
 ## Actions (D)
 
-Actions are catalogued, field by field, in [`actions.md`](actions.md). For now
-they cover key files and text: SSH private keys, SSH public keys, age identities
-and text. Binary files and directories have none yet. Adding a public key to
+Actions are catalogued in [`actions.md`](actions.md). They cover SSH keys,
+age identities, text, binary files and directories. Save a binary file with
+`file.save` or a directory with `dir.save`. Adding a public key to
 `authorized_keys` is deliberately not offered: it grants login to whoever holds
 the private key.
 
@@ -504,29 +504,3 @@ These are known and not handled.
   accepts, which is why copying is limited to 64 KiB.
 - **Leftover part files.** A `.dgs-part` file left by a crash mid-write is not
   cleaned up. The vault list ignores it, and it can be deleted by hand.
-
-## Milestones
-
-1. **B1 — Vault scan.** List the age files in a folder by the rules above.
-2. **B2 — Header inspection.** Read a header, list its stanzas, try identities,
-   match SSH tags, and give the status.
-3. **B3 — Vault page.** The browsing page, with scanning in the background.
-4. **E1 — Recipient record.** Read and write the record.
-5. **E2a — Sealing.** Archive, encrypt, verify and publish, with filesystem
-   tests.
-6. **E2b — Adding from the page.** The flow above.
-7. **C1 — Opening.** Decrypt into memory, expand archives, recognise entries, bound
-   sizes, clear on close. A package of its own.
-8. **C2 — Passphrases.** Passphrase files and protected SSH identities.
-9. **C3 — The opened page.** Three columns, preview and masking, idle close.
-10. **D1 — Actions.** Writing files safely, SSH configuration, the agent, in
-    their packages.
-11. **D2 — Actions on the page.** The menu, forms and confirmation.
-12. **E3a — Re-encrypting.** Decrypt, encrypt again, verify, replace, record.
-13. **E3b — Changing recipients from the page.** The flow above.
-14. **E5 — Deleting.** `d`, to the trash, with the record.
-15. **E6 — Publishing to git.** `p`: add, commit and push through the git on
-    `PATH`, with `internal/gitrepo` holding the steps.
-16. **E7 — Updating from git.** `f`: fetch, then a fast-forward only.
-17. **E8 — Renaming and moving.** `r`, with `internal/cred/vaultmove` holding
-    the rules and the file operations.

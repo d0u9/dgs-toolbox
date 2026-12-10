@@ -477,22 +477,6 @@ no checkboxes.
   for producing a document; if that turns out to be wanted, it is a small
   addition once the layout exists, not a reason to delay this.
 
-## Milestones
-
-1. **The graph model.** A package turning an inventory and its derivation into
-   containers, shapes and edges — no TUI, no HTTP, tests over the same worked
-   example [`inventory.md`](https://github.com/d0u9/rhumb/blob/master/docs/inventory.md) uses.
-2. **The six views, read-only.** Node, user, service, instance, port,
-   secret, values unread, cross-linked. No graph yet. Every index but Secrets is a
-   tree, folds with the File Explorer's keys, and hides its line numbers, per
-   [`scroll-lists.md`](../../scroll-lists.md#line-numbers).
-3. **Revealing a secret.** `Enter` on a secret view, the same warning
-   `export`'s preview already carries.
-4. **Editing.** `e` on a secret view, the three rules above.
-5. **The graph.** `internal/webgraph` — the embedded page, the vendored
-   library, the JSON contract — and the mapping from this inventory onto it.
-   Laid out with nested groups, keyed by kind.
-
 ## Exporting from the page
 
 Exporting from the TUI happens on the inspect page's Nodes and Users tabs,
