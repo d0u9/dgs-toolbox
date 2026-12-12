@@ -36,8 +36,10 @@ transport or exit bound is outside the initial supported set.
 - Open each referenced ciphertext once per request. Keep values that rotate
   together in one source record. Validate all selections before exposing any
   secret bytes. Bound the number of files and entries, the total decoded and
-  expanded bytes across the request, and the response size. Clear owned buffers
-  when the handoff ends.
+  expanded bytes across the request, and the response size. Hold decrypted
+  values in `[]byte`, never `string`, and zero those buffers when the
+  handoff ends. This is best effort: Go may already have copied them, so
+  the guarantee is only that dgs keeps no reference.
 - Prompt on the controlling terminal when interactive unlock is required.
   Fail promptly when the request cannot be unlocked without a terminal.
   Require a caller-created anonymous pipe for the response. Use one bounded,

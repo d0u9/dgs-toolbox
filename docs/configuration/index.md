@@ -20,7 +20,8 @@ link here; this is what a reader consults to find out *what* to write.
 - [Conf](conf.md) — the generator root `dgs conf` reads, holding the services
   and the inventory, its secrets tree, and where the destination form opens.
   [Device network inventory](conf.md) lists interface, address, reservation,
-  device DNS names (interface or endpoint references), optional `names.yaml` aliases and endpoint keys with their defaults; the
+  host `alias`/`zone`/`primary`, `devices`, endpoint keys including `self`,
+  `naming.yaml` keys and optional `names.yaml` aliases, with their defaults; the
   [design](../apps/conf/network-inventory.md) records the boundaries.
   [`dgs conf dns <network>`](conf.md#dns-json-export) exports generic DNS JSON
   for external DNS tools.
