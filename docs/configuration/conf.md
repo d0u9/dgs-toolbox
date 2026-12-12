@@ -80,6 +80,11 @@ bundle: `dgs conf bundle <export-dir>`, which is `rhumb deploy build`;
 two, `--services`, `--install-root`, `--label-prefix` and `--tool` override them for one
 run; `--services` on `dgs conf inspect` does too.
 
+Host release assets declared in these definitions are verified and bundled
+at build time. Both CLI commands report the resolved release tag.
+`--download` controls when the main binary is fetched. See
+[rhumb's host asset contract](https://github.com/d0u9/rhumb/blob/master/docs/export.md#host-release-assets).
+
 `dgs conf bundle-gc` finds launchd entries under `label_prefix`, or its own
 `--label-prefix`: run it with the prefix the bundles were built with. A bundle
 of the same instance built under another prefix is rebuilt only when replacing

@@ -812,6 +812,21 @@ func TestInspect_SecretsTabComparesBothDirections(t *testing.T) {
 	}
 }
 
+func TestInspect_SecretsConflictKeepsOtherRows(t *testing.T) {
+	dir := buildSecretsDir(t)
+	if err := os.MkdirAll(filepath.Join(dir, "srv", "ss-srv", "main", "alex", "default"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	m := newInspectModel(buildInspectRoot(t), dir)
+	m.setTab(tabSecrets)
+
+	blocked := itemByID(t, m.secretItems, "secret:srv/ss-srv/main/alex/default")
+	other := itemByID(t, m.secretItems, "secret:srv/ss-srv/main/yak/default")
+	if !strings.Contains(blocked.Detail, "conflict") || !strings.Contains(other.Detail, "present") {
+		t.Fatalf("blocked row = %q, other row = %q", blocked.Detail, other.Detail)
+	}
+}
+
 // TestInspect_SecretDetailNeverReadsTheValue covers the one thing this view
 // must not do. Revealing a credential is its own milestone; a view that
 // printed values on the way past would put every one of them in the

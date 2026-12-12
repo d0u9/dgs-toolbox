@@ -14,6 +14,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -143,7 +144,9 @@ type exportDoneMsg struct {
 	// noun is what files counts, "file" when empty.
 	noun  string
 	where string
-	err   error
+	// assets are the release assets the bundles carry, as repo@tag.
+	assets []string
+	err    error
 }
 
 // markedItems draws the checkbox beside each row's name. rows says which instances each row stands for.
@@ -705,21 +708,34 @@ func describeBundles(files []engine.File, opt deploy.Options) (map[string]string
 // writeBundles exports the instances into a private temporary directory and
 // builds each bundle from there. The temporary export holds every credential
 // in plaintext, so it is removed whatever happens.
-func writeBundles(r engine.Renderer, instances, dirs []string, where string, opt deploy.Options) error {
+func writeBundles(r engine.Renderer, instances, dirs []string, where string, opt deploy.Options) ([]deploy.BuildResult, error) {
 	tmp, err := os.MkdirTemp("", "dgs-conf-bundle-")
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer os.RemoveAll(tmp)
 	if err := rcli.ExportFolder(r, instances, tmp, false); err != nil {
-		return err
+		return nil, err
 	}
+	var targets []deploy.BuildTarget
 	for _, dir := range dirs {
-		if err := deploy.Build(filepath.Join(tmp, dir), filepath.Join(where, dir), opt); err != nil {
-			return fmt.Errorf("%s: %w", dir, err)
+		targets = append(targets, deploy.BuildTarget{Source: filepath.Join(tmp, dir), Destination: filepath.Join(where, dir)})
+	}
+	return deploy.BuildAll(targets, opt)
+}
+
+// bundleAssets names each release asset the written bundles carry once,
+// as repo@tag, in order.
+func bundleAssets(results []deploy.BuildResult) []string {
+	var out []string
+	for _, result := range results {
+		for _, asset := range result.Assets {
+			if name := asset.GitHub + "@" + asset.Tag; !slices.Contains(out, name) {
+				out = append(out, name)
+			}
 		}
 	}
-	return nil
+	return out
 }
 
 // brokenIn refuses a selection holding a target that cannot be rendered,
@@ -802,8 +818,8 @@ func (m InspectModel) runExport(flow exportFlow) tea.Cmd {
 	return func() tea.Msg {
 		var err error
 		if flow.bundle {
-			err = writeBundles(r, flow.instances, flow.bundles, flow.where, m.bundleOptions(flow.download, flow.overwrite))
-			return exportDoneMsg{files: len(flow.bundles), noun: "bundle", where: flow.where, err: err}
+			results, err := writeBundles(r, flow.instances, flow.bundles, flow.where, m.bundleOptions(flow.download, flow.overwrite))
+			return exportDoneMsg{files: len(flow.bundles), noun: "bundle", where: flow.where, assets: bundleAssets(results), err: err}
 		}
 		if flow.zip {
 			err = rcli.ExportZip(r, flow.instances, flow.where, flow.overwrite)
@@ -833,6 +849,9 @@ func (m *InspectModel) finishExport(msg exportDoneMsg) {
 	m.notice = fmt.Sprintf("exported %s to %s", text.Plural(msg.files, noun), msg.where)
 	if noun == "bundle" {
 		m.notice = fmt.Sprintf("built %s in %s · copy each to its machine and run ./ctl install", text.Plural(msg.files, noun), msg.where)
+		if len(msg.assets) > 0 {
+			m.notice += " · assets " + strings.Join(msg.assets, ", ")
+		}
 	}
 	m.refresh()
 }

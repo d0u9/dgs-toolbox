@@ -125,7 +125,9 @@ func exportBundles(in io.Reader, out io.Writer, args []string, flags dgsapp.Flag
 	// Replacing what is there was confirmed, by --overwrite or the
 	// question, so a bundle built under another label prefix is rebuilt.
 	opt.Relabel = len(existing) > 0
-	if err := writeBundles(r, instances, dirs, where, opt); err != nil {
+	results, err := writeBundles(r, instances, dirs, where, opt)
+	rcli.ReportBundleAssets(out, results)
+	if err != nil {
 		return err
 	}
 	fmt.Fprintf(out, "wrote %s; copy one to its machine and run ./ctl install there\n", text.Plural(len(dirs), "bundle"))

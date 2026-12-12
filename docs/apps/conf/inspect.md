@@ -145,7 +145,10 @@ Every other view reads the inventory. This one reads the store as well, and
 shows the two against each other: the tree is laid out as the store is —
 instance, then port or `own`, then one row per credential — and each row
 says whether the inventory implies it, whether a file is there, and both
-when they agree.
+when they agree. Instance credentials show the source group, node, instance
+and slot in their path below the port. A source node outside a group has no
+group segment. A path conflict is marked on the affected rows while other
+credentials remain visible.
 
 That comparison is the tab's reason to exist, because each way they can
 disagree is silent everywhere else. A path with no file renders an error in

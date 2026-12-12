@@ -27,12 +27,15 @@ const (
 	secretPresent secretState = iota
 	secretMissing
 	secretOrphaned
+	secretConflict
 )
 
 func (s secretState) String() string {
 	switch s {
 	case secretMissing:
 		return "missing — sync would generate it"
+	case secretConflict:
+		return "path conflict"
 	case secretOrphaned:
 		return "orphaned — nothing implies it; sync never deletes"
 	default:
@@ -46,6 +49,7 @@ type secretEntry struct {
 	path     secretstore.Path
 	state    secretState
 	previous time.Time // zero when there is no .previous beside it
+	conflict error
 }
 
 // secretPortGroup is one port of one instance, or its reserved own/ level,
@@ -70,8 +74,8 @@ type secretsModel struct {
 	loadErr error
 	// counts summarise the whole tree for the status bar, where the number
 	// that matters is how many paths are not in step.
-	present, missing, orphaned int
-	stale                      int // .previous files past the seven-day limit
+	present, missing, orphaned, conflicts int
+	stale                                 int // .previous files past the seven-day limit
 }
 
 // staleAfter is validate's rule 16: an overlap is a debt, not a state. See
@@ -105,6 +109,14 @@ func buildSecrets(l InspectData, dir string) secretsModel {
 		missing[p.String()] = true
 	}
 
+	conflicts := map[string]error{}
+	for _, conflict := range res.Conflicts {
+		conflicts[conflict.Path] = conflict
+		if conflict.Other != "" {
+			conflicts[conflict.Other] = conflict
+		}
+	}
+
 	byInstance := map[string]*secretGroup{}
 	var groups []*secretGroup
 	add := func(p secretstore.Path, state secretState) {
@@ -124,7 +136,10 @@ func buildSecrets(l InspectData, dir string) secretsModel {
 			g.ports = append(g.ports, secretPortGroup{port: p.Port})
 			port = &g.ports[len(g.ports)-1]
 		}
-		port.entries = append(port.entries, secretEntry{path: p, state: state, previous: previous[p.String()]})
+		if conflicts[p.String()] != nil {
+			state = secretConflict
+		}
+		port.entries = append(port.entries, secretEntry{path: p, state: state, previous: previous[p.String()], conflict: conflicts[p.String()]})
 	}
 
 	for _, p := range implied {
@@ -164,6 +179,8 @@ func buildSecrets(l InspectData, dir string) secretsModel {
 					m.missing++
 				case secretOrphaned:
 					m.orphaned++
+				case secretConflict:
+					m.conflicts++
 				default:
 					m.present++
 				}
@@ -285,6 +302,9 @@ func sharedHolders(l InspectData, instance, name, key string) []string {
 func (e secretEntry) detail(l InspectData) string {
 	var b strings.Builder
 	line(&b, e.path.String(), e.state.String())
+	if e.conflict != nil {
+		line(&b, e.conflict.Error())
+	}
 
 	held := "the instance's own"
 	account := ""
@@ -302,11 +322,8 @@ func (e secretEntry) detail(l InspectData) string {
 		// A node principal's ID carries its profile, and a node name may
 		// contain a hyphen of its own, so the answer comes from the grant
 		// that produced the path rather than from splitting the name.
-		for _, p := range l.Derived.Principals(e.path.Instance, e.path.Port) {
-			if p.Group == e.path.Group && p.Slot == e.path.Name {
-				account = p.Name
-				break
-			}
+		if p, ok := engine.PrincipalAt(l.Derived, e.path); ok {
+			account = p.Name
 		}
 		if account == "" {
 			if u, ok := l.Inv.User(e.path.Group); ok {
@@ -337,8 +354,11 @@ func (m secretsModel) secretsStatus() string {
 	if m.loadErr != nil {
 		return "secrets unreadable"
 	}
-	out := text.Plural(m.present+m.missing+m.orphaned, "credential")
+	out := text.Plural(m.present+m.missing+m.orphaned+m.conflicts, "credential")
 	var notes []string
+	if m.conflicts > 0 {
+		notes = append(notes, text.Plural(m.conflicts, "conflict"))
+	}
 	if m.missing > 0 {
 		notes = append(notes, fmt.Sprintf("%d missing", m.missing))
 	}

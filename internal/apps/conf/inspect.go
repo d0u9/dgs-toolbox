@@ -23,7 +23,6 @@ import (
 	"github.com/d0u9/rhumb/derive"
 	"github.com/d0u9/rhumb/inventory"
 	"github.com/d0u9/rhumb/resolve"
-	"github.com/d0u9/rhumb/secretstore"
 	"github.com/d0u9/rhumb/target"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -1304,12 +1303,13 @@ func textInstanceDetail(l InspectData, id, service, node, user string, inst inve
 	// reader can go straight to the file.
 	r := l.Manifests[service]
 	var secretRows [][]string
-	if r.Auth == confgen.AuthPerPrincipal {
-		for _, port := range sortedPortNames(ports) {
-			for _, principal := range l.Derived.Principals(id, port) {
-				path := secretstore.Path{Instance: id, Port: port, Group: principal.Group, Name: principal.Slot}
-				secretRows = append(secretRows, []string{path.String(), principal.Name})
-			}
+	for _, port := range sortedPortNames(ports) {
+		if !l.Derived.PortAuthenticates(id, port) {
+			continue
+		}
+		for _, principal := range l.Derived.Principals(id, port) {
+			path := engine.AccessPath(derive.Access{Instance: id, Port: port, Principal: principal})
+			secretRows = append(secretRows, []string{path.String(), principal.Name})
 		}
 	}
 	for _, path := range engine.SelfSecrets(r, id, inst) {
@@ -1397,10 +1397,10 @@ func renderUserDetail(l InspectData, id string) (string, error) {
 	var grantRows [][]string
 	seenAccess := map[string]bool{}
 	for g := range l.Derived.Accesses() {
-		if g.Principal.Kind != derive.PrincipalUser || g.Principal.Group != id {
+		if g.Principal.Kind != derive.PrincipalUser || g.Principal.Group != id || !l.Derived.PortAuthenticates(g.Instance, g.Port) {
 			continue
 		}
-		path := secretstore.Path{Instance: g.Instance, Port: g.Port, Group: g.Principal.Group, Name: g.Principal.Slot}
+		path := engine.AccessPath(g)
 		if seenAccess[path.String()] {
 			continue
 		}
@@ -1609,7 +1609,7 @@ func renderPortDetail(l InspectData, id string) (string, error) {
 	sort.Slice(principals, func(i, j int) bool { return principals[i].Name < principals[j].Name })
 	var rows [][]string
 	for _, principal := range principals {
-		path := secretstore.Path{Instance: instance, Port: port, Group: principal.Group, Name: principal.Slot}
+		path := engine.AccessPath(derive.Access{Instance: instance, Port: port, Principal: principal})
 		rows = append(rows, []string{principal.Name, path.String()})
 	}
 	section(&b, text.Plural(len(principals), "account")+", values not shown", columns(rows))
