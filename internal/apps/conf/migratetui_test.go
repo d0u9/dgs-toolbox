@@ -479,5 +479,8 @@ func TestMigrationRowKindsCoverEveryRow(t *testing.T) {
 		if !k.derived && (k.key == nil || k.apply == nil) {
 			t.Errorf("row kind %q is incomplete", kind)
 		}
+		if strings.HasPrefix(kind, "host-") && k.hostLabel == nil {
+			t.Errorf("host row kind %q has no label", kind)
+		}
 	}
 }
