@@ -1,6 +1,9 @@
 package conf
 
-import "github.com/d0u9/rhumb/migrate"
+import (
+	"github.com/d0u9/rhumb/inventory"
+	"github.com/d0u9/rhumb/migrate"
+)
 
 // migrationRowKind is one kind of row in the migration table: the section
 // it is listed under, the hint its detail shows, the key a saved plan finds
@@ -12,6 +15,8 @@ type migrationRowKind struct {
 	derived bool
 	key     func(migrationRow) string
 	apply   func(o *migrate.Options, row migrationRow)
+	// hostLabel names a host edit's row; only host kinds have one.
+	hostLabel func(h inventory.Host, c migrate.HostChange) string
 }
 
 func rowBefore(row migrationRow) string { return row.before }
@@ -19,6 +24,8 @@ func rowBefore(row migrationRow) string { return row.before }
 func hostRowKey(row migrationRow) string {
 	return row.host + "/" + row.iface + "/" + row.address + "/" + row.network
 }
+
+func endpointLabel(_ inventory.Host, c migrate.HostChange) string { return "ENDPOINT " + c.Network }
 
 func applyHostRow(o *migrate.Options, row migrationRow) {
 	o.Hosts = append(o.Hosts, hostChangeFromRow(row))
@@ -33,10 +40,14 @@ var migrationRowKinds = map[string]migrationRowKind{
 			o.Networks = append(o.Networks, migrate.Rename{From: row.network, To: row.after})
 		}},
 	"host-ip": {section: "INTERFACE ADDRESSES", key: hostRowKey, apply: applyHostRow,
-		hint: "This edits the interface IP. All references, DNS and reservations follow it."},
-	"host-mac":      {section: "INTERFACE ADDRESSES", key: hostRowKey, apply: applyHostRow},
-	"host-endpoint": {section: "CONNECTION ENDPOINTS", key: hostRowKey, apply: applyHostRow},
-	"host-target": {section: "CONNECTION ENDPOINTS", key: hostRowKey, apply: applyHostRow,
+		hint: "This edits the interface IP. All references, DNS and reservations follow it.",
+		hostLabel: func(h inventory.Host, c migrate.HostChange) string {
+			return "IP " + c.Interface + "/" + c.Address + " (" + h.Interfaces[c.Interface].Addresses[c.Address].Network + ")"
+		}},
+	"host-mac": {section: "INTERFACE ADDRESSES", key: hostRowKey, apply: applyHostRow,
+		hostLabel: func(_ inventory.Host, c migrate.HostChange) string { return "MAC " + c.Interface }},
+	"host-endpoint": {section: "CONNECTION ENDPOINTS", key: hostRowKey, apply: applyHostRow, hostLabel: endpointLabel},
+	"host-target": {section: "CONNECTION ENDPOINTS", key: hostRowKey, apply: applyHostRow, hostLabel: endpointLabel,
 		hint: "Target format: interface/address. This switches the endpoint; it does not edit either IP."},
 	"instance": {section: "INSTANCES", key: rowBefore,
 		apply: func(o *migrate.Options, row migrationRow) {

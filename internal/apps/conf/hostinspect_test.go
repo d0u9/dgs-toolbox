@@ -46,6 +46,7 @@ func buildBoundHostRoot(t *testing.T) (string, string) {
     endpoints:
       internet: {from: {interface: wired, address: main}}
       edge: {address: host-a.example.net}
+      backend: {self: true}
   printer:
     interfaces:
       lan:
@@ -81,7 +82,7 @@ func TestHostNodeDetailAndGraphInventory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"host-a", "hosts.yaml", "wired", "wifi", "203.0.113.10", "203.0.113.11", "203.0.113.12", "02:00:00:00:00:11", "02:00:00:00:00:12", "wired/main", "DHCP reservation", "device-wired.dev.example.test, device.dev.example.test", "device-wifi.dev.example.test"} {
+	for _, want := range []string{"host-a", "hosts.yaml", "wired", "wifi", "203.0.113.10", "203.0.113.11", "203.0.113.12", "02:00:00:00:00:11", "02:00:00:00:00:12", "wired/main", "DHCP reservation", "device-wired.dev.example.test, device.dev.example.test", "device-wifi.dev.example.test", "endpoint backend", "self", "resolved device.dev.example.test"} {
 		if !strings.Contains(detail, want) {
 			t.Errorf("node detail missing %q: %s", want, detail)
 		}
@@ -122,5 +123,25 @@ func TestHostNodeDetailAndGraphInventory(t *testing.T) {
 				t.Error("bound group missing network tag")
 			}
 		}
+	}
+}
+
+// A self endpoint names its host; migration has nothing of it to edit.
+func TestHostMigrationRowsSkipSelfEndpoint(t *testing.T) {
+	root, _ := buildBoundHostRoot(t)
+	m := newInspectModel(root, "")
+	h, ok := m.l.Inv.Host("host-a")
+	if !ok {
+		t.Fatal("host-a missing")
+	}
+	var endpoints []string
+	for _, row := range hostMigrationRows("host-a", h) {
+		if row.network != "" {
+			endpoints = append(endpoints, row.kind+" "+row.network+" "+row.label)
+		}
+	}
+	want := []string{"host-endpoint edge ENDPOINT edge", "host-target internet ENDPOINT internet"}
+	if !slices.Equal(endpoints, want) {
+		t.Fatalf("endpoint rows = %q, want %q", endpoints, want)
 	}
 }

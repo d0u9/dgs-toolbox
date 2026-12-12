@@ -1184,6 +1184,12 @@ func renderNodeDetail(l InspectData, id string) (string, error) {
 // the names derived for each interface, separately from a host's
 // connection entrances.
 func hostInventoryLines(l InspectData, a inventory.Attached) []string {
+	return append(attachmentLines(l, a), endpointLines(l, a.Key)...)
+}
+
+// attachmentLines are a host's or device's interfaces and addresses, with
+// the names derived for each interface.
+func attachmentLines(l InspectData, a inventory.Attached) []string {
 	var out []string
 	for _, name := range slices.Sorted(maps.Keys(a.Interfaces)) {
 		i := a.Interfaces[name]
@@ -1197,21 +1203,23 @@ func hostInventoryLines(l InspectData, a inventory.Attached) []string {
 			out = append(out, "  "+fields(aid, address.Network+" "+address.IP, reservation))
 		}
 	}
-	h, _ := l.Inv.Host(a.Key)
+	return out
+}
+
+// endpointLines are the connection entrances and reaches of host; a device
+// has none.
+func endpointLines(l InspectData, host string) []string {
+	h, ok := l.Inv.Host(host)
+	if !ok {
+		return nil
+	}
+	var out []string
 	for _, network := range slices.Sorted(maps.Keys(h.Endpoints)) {
-		e := h.Endpoints[network]
-		source := e.Address
-		if e.Self != nil {
-			source = "self"
-		}
-		if e.From != nil {
-			source = e.From.Interface + "/" + e.From.Address
-		}
 		address, err := h.EndpointAddress(network, l.Inv.Naming)
 		if err != nil {
 			address = "invalid: " + err.Error()
 		}
-		out = append(out, fields("endpoint "+network, source, field("resolved", address)))
+		out = append(out, fields("endpoint "+network, h.Endpoints[network].Source(), field("resolved", address)))
 	}
 	if len(h.Reaches) > 0 {
 		out = append(out, "reaches "+strings.Join(h.Reaches, ", "))
