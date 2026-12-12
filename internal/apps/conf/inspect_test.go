@@ -822,7 +822,7 @@ func TestInspect_SecretsConflictKeepsOtherRows(t *testing.T) {
 
 	blocked := itemByID(t, m.secretItems, "secret:srv/ss-srv/main/alex/default")
 	other := itemByID(t, m.secretItems, "secret:srv/ss-srv/main/yak/default")
-	if !strings.Contains(blocked.Detail, "conflict") || !strings.Contains(other.Detail, "present") {
+	if !strings.Contains(blocked.Detail, "conflict") || !strings.Contains(blocked.Detail, "missing") || !strings.Contains(other.Detail, "present") {
 		t.Fatalf("blocked row = %q, other row = %q", blocked.Detail, other.Detail)
 	}
 }

@@ -27,15 +27,12 @@ const (
 	secretPresent secretState = iota
 	secretMissing
 	secretOrphaned
-	secretConflict
 )
 
 func (s secretState) String() string {
 	switch s {
 	case secretMissing:
 		return "missing — sync would generate it"
-	case secretConflict:
-		return "path conflict"
 	case secretOrphaned:
 		return "orphaned — nothing implies it; sync never deletes"
 	default:
@@ -136,9 +133,6 @@ func buildSecrets(l InspectData, dir string) secretsModel {
 			g.ports = append(g.ports, secretPortGroup{port: p.Port})
 			port = &g.ports[len(g.ports)-1]
 		}
-		if conflicts[p.String()] != nil {
-			state = secretConflict
-		}
 		port.entries = append(port.entries, secretEntry{path: p, state: state, previous: previous[p.String()], conflict: conflicts[p.String()]})
 	}
 
@@ -179,10 +173,11 @@ func buildSecrets(l InspectData, dir string) secretsModel {
 					m.missing++
 				case secretOrphaned:
 					m.orphaned++
-				case secretConflict:
-					m.conflicts++
 				default:
 					m.present++
+				}
+				if e.conflict != nil {
+					m.conflicts++
 				}
 				if !e.previous.IsZero() && time.Since(e.previous) > staleAfter {
 					m.stale++
@@ -247,6 +242,9 @@ func (e secretEntry) leaf() string {
 // reports and nothing else surfaces.
 func (e secretEntry) summary() string {
 	out := e.state.String()
+	if e.conflict != nil {
+		out = "path conflict · " + out
+	}
 	if e.previous.IsZero() {
 		return out
 	}
@@ -354,7 +352,7 @@ func (m secretsModel) secretsStatus() string {
 	if m.loadErr != nil {
 		return "secrets unreadable"
 	}
-	out := text.Plural(m.present+m.missing+m.orphaned+m.conflicts, "credential")
+	out := text.Plural(m.present+m.missing+m.orphaned, "credential")
 	var notes []string
 	if m.conflicts > 0 {
 		notes = append(notes, text.Plural(m.conflicts, "conflict"))
