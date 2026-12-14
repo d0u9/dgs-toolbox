@@ -10,10 +10,28 @@ under `internal/webui/assets/`. `TestOwnershipTable` in
 `internal/architecture` fails when one of them no longer exists, so a row is
 removed or renamed in the change that moves its owner.
 
+## Process boundary
+
+`gitrepo.Runner` decides which repository operations to perform, in what
+order, and how to interpret their output. It owns repository state, timeout
+policy and the decisions to fetch, fast-forward, commit or push.
+
+`processgate` owns the approved executable and argument forms for each
+external operation. Its Git constructors are the command allowlist. Callers
+supply values such as a commit message, never free-form Git arguments.
+Fixing the executable alone would still let a caller pass Git configuration
+overrides or select an unreviewed subcommand. Review new forms in the gate
+and keep repository workflow decisions in `gitrepo`. Only a failed PATH
+lookup means Git is unavailable. Preserve working-directory errors.
+
 ## Files and the desktop
 
 | To | Use | Not |
 | --- | --- | --- |
+| decide and interpret repository operations | `internal/gitrepo` `Runner` | workflow decisions in the process gate |
+| construct an approved Git command | `internal/processgate` `GitCommand` | caller-provided command lines |
+| dispatch a desktop operation | `internal/processgate` `Desktop` | starting a platform launcher directly |
+| launch an approved external operation | `internal/processgate` `Run` | external commands in callers |
 | write or replace a file | `internal/atomicfile` `Write` | `os.WriteFile`, a temporary file and `os.Rename` |
 | create a file that must not exist | `internal/atomicfile` `Create` | `os.OpenFile` with `O_EXCL` |
 | say whether a file can be rebuilt | `internal/atomicfile` `Durability` | a sync chosen by hand |

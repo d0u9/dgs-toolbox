@@ -13,7 +13,7 @@ import (
 // check without it.
 func gitRunner(t *testing.T) Runner {
 	t.Helper()
-	if _, err := exec.LookPath(DefaultBinary); err != nil {
+	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not installed")
 	}
 	return Runner{}
@@ -36,7 +36,10 @@ func initRepo(t *testing.T, r Runner) string {
 
 func run(t *testing.T, r Runner, dir string, args ...string) string {
 	t.Helper()
-	out, err := r.run(dir, args...)
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	data, err := cmd.Output()
+	out := string(data)
 	if err != nil {
 		t.Fatalf("git %s: %v", strings.Join(args, " "), err)
 	}
@@ -110,13 +113,6 @@ func TestStatus_NotARepository(t *testing.T) {
 	r := gitRunner(t)
 	if _, err := r.Status(t.TempDir()); err != ErrNotARepository {
 		t.Fatalf("Status err = %v, want ErrNotARepository", err)
-	}
-}
-
-func TestStatus_NoGitBinary(t *testing.T) {
-	r := Runner{Binary: filepath.Join(t.TempDir(), "no-such-git")}
-	if _, err := r.Status(t.TempDir()); err != ErrNotInstalled {
-		t.Fatalf("Status err = %v, want ErrNotInstalled", err)
 	}
 }
 

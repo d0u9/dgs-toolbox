@@ -1,4 +1,4 @@
-package desktop
+package processgate
 
 import (
 	"reflect"
@@ -9,8 +9,8 @@ func TestCommands(t *testing.T) {
 	tests := []struct {
 		got, want []string
 	}{
-		{openCommand("darwin", "http://x/"), []string{"open", "http://x/"}},
-		{openCommand("linux", "http://x/"), []string{"xdg-open", "http://x/"}},
+		{openCommand("darwin", "https://example.com/"), []string{"open", "https://example.com/"}},
+		{openCommand("linux", "https://example.com/"), []string{"xdg-open", "https://example.com/"}},
 		{revealCommand("darwin", "/a/b.gpx"), []string{"open", "-R", "/a/b.gpx"}},
 		{revealCommand("windows", `C:\a\b.gpx`), []string{"explorer", `/select,C:\a\b.gpx`}},
 		{revealCommand("linux", "/a/b.gpx"), []string{"xdg-open", "/a"}},

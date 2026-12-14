@@ -121,6 +121,13 @@ second caller exists; with one, a plain function is enough.
   installed executable: copying it must suffice. Embed runtime assets and native
   integrations; no required or optional helper executable or script on `PATH`.
   Native APIs use platform/cgo build tags and clear unsupported fallbacks.
+- Only `internal/processgate` may launch external programs.
+  `TestProcessGate` enforces this boundary. The approved exceptions to
+  single-executable operation are Git for repository operations and platform desktop
+  launchers for opening, previewing and revealing files. Callers use typed operations.
+  Never expose executable selection, raw arguments or a shell to callers.
+  Each new integration requires explicit approval, a registry entry, an
+  ownership row and a guard review.
 - Follow confirmed app designs in [docs/apps/](docs/apps/). Do not expand Photo
   Encode beyond JPEG exports, GPX beyond confirmed milestones, or add runtime
   plugin loading or speculative infrastructure. Bundled plugin management is

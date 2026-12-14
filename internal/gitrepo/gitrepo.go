@@ -9,24 +9,19 @@
 package gitrepo
 
 import (
-	"bytes"
 	"context"
+	"dgs-toolbox/internal/processgate"
 	"errors"
 	"fmt"
 	"io/fs"
-	"os/exec"
+
 	"strconv"
 	"strings"
 	"time"
 )
 
-// DefaultBinary is the git looked up on PATH, and DefaultTimeout how long one
-// git command is given. Push talks to a server, so the timeout has to be a
-// network one rather than a local-command one.
-const (
-	DefaultBinary  = "git"
-	DefaultTimeout = 2 * time.Minute
-)
+// DefaultTimeout includes network operations.
+const DefaultTimeout = 2 * time.Minute
 
 // ErrNotInstalled is returned when no git is on PATH, and ErrNotARepository
 // when the directory is not inside a working tree.
@@ -79,20 +74,8 @@ type Snapshot struct {
 // Clean reports whether nothing is waiting to be committed.
 func (s Snapshot) Clean() bool { return len(s.Changes) == 0 }
 
-// Runner runs git. The zero value uses DefaultBinary and DefaultTimeout, so
-// gitrepo.Runner{}.Status(dir) is the ordinary call; the fields are here so a
-// test can point at another binary and a caller can shorten the wait.
-type Runner struct {
-	Binary  string
-	Timeout time.Duration
-}
-
-func (r Runner) binary() string {
-	if r.Binary != "" {
-		return r.Binary
-	}
-	return DefaultBinary
-}
+// Runner uses system Git and defaults to DefaultTimeout.
+type Runner struct{ Timeout time.Duration }
 
 func (r Runner) timeout() time.Duration {
 	if r.Timeout > 0 {
@@ -104,35 +87,27 @@ func (r Runner) timeout() time.Duration {
 // run executes one git command in dir and returns its standard output. A
 // failing command carries git's own standard error, which says more about why
 // than an exit code does.
-func (r Runner) run(dir string, args ...string) (string, error) {
+func (r Runner) run(dir string, command processgate.GitCommand) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), r.timeout())
 	defer cancel()
-	cmd := exec.CommandContext(ctx, r.binary(), args...)
-	cmd.Dir = dir
-	var out, errs bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &errs
-	err := cmd.Run()
-	if err != nil {
-		// No git to run at all: PATH has none (exec.ErrNotFound), or the
-		// binary named is not there (a PathError from the exec itself).
-		var execErr *exec.Error
-		var pathErr *fs.PathError
-		if errors.As(err, &execErr) || errors.As(err, &pathErr) {
-			return "", ErrNotInstalled
-		}
-		if ctx.Err() != nil {
-			return "", fmt.Errorf("git %s timed out after %s", args[0], r.timeout())
-		}
-		message := strings.TrimSpace(errs.String())
-		if message == "" {
-			message = strings.TrimSpace(out.String())
-		}
-		if message == "" {
-			return "", fmt.Errorf("git %s: %w", args[0], err)
-		}
-		return "", fmt.Errorf("git %s: %s", args[0], firstLines(message, 3))
+	out, stderr, err := command.Execute(ctx, dir)
+	if err == nil {
+		return out, nil
 	}
-	return out.String(), nil
+	if errors.Is(err, processgate.ErrGitUnavailable) {
+		return "", ErrNotInstalled
+	}
+	if ctx.Err() != nil {
+		return "", fmt.Errorf("git %s timed out after %s", command.Name(), r.timeout())
+	}
+	message := strings.TrimSpace(stderr)
+	if message == "" {
+		message = strings.TrimSpace(out)
+	}
+	if message == "" {
+		return "", fmt.Errorf("git %s: %w", command.Name(), err)
+	}
+	return "", fmt.Errorf("git %s: %s", command.Name(), firstLines(message, 3))
 }
 
 // firstLines keeps a command's message short enough for one dialog.
@@ -148,20 +123,21 @@ func firstLines(s string, n int) string {
 // ErrNotARepository, and no git on PATH is ErrNotInstalled; both are told
 // apart from a real failure so a caller can say which.
 func (r Runner) Status(dir string) (Snapshot, error) {
-	root, err := r.run(dir, "rev-parse", "--show-toplevel")
+	root, err := r.run(dir, processgate.GitRoot())
 	if err != nil {
-		if errors.Is(err, ErrNotInstalled) {
+		var pathErr *fs.PathError
+		if errors.Is(err, ErrNotInstalled) || errors.As(err, &pathErr) {
 			return Snapshot{}, err
 		}
 		return Snapshot{}, ErrNotARepository
 	}
 	snap := Snapshot{Root: strings.TrimSpace(root)}
 
-	branch, err := r.run(dir, "rev-parse", "--abbrev-ref", "HEAD")
+	branch, err := r.run(dir, processgate.GitBranch())
 	if err != nil {
 		// A repository with no commit yet has a branch but no HEAD to resolve.
 		snap.Unborn = true
-		if name, nameErr := r.run(dir, "symbolic-ref", "--short", "HEAD"); nameErr == nil {
+		if name, nameErr := r.run(dir, processgate.GitSymbolicBranch()); nameErr == nil {
 			snap.Branch = strings.TrimSpace(name)
 		}
 	} else {
@@ -171,22 +147,22 @@ func (r Runner) Status(dir string) (Snapshot, error) {
 		}
 	}
 
-	if upstream, err := r.run(dir, "rev-parse", "--abbrev-ref", "@{upstream}"); err == nil {
+	if upstream, err := r.run(dir, processgate.GitUpstream()); err == nil {
 		snap.Upstream = strings.TrimSpace(upstream)
 		snap.Remote, _, _ = strings.Cut(snap.Upstream, "/")
-		if counts, err := r.run(dir, "rev-list", "--left-right", "--count", "@{upstream}...HEAD"); err == nil {
+		if counts, err := r.run(dir, processgate.GitCounts()); err == nil {
 			behind, ahead, _ := strings.Cut(strings.TrimSpace(counts), "\t")
 			snap.Behind, _ = strconv.Atoi(strings.TrimSpace(behind))
 			snap.Ahead, _ = strconv.Atoi(strings.TrimSpace(ahead))
 		}
-	} else if remotes, err := r.run(dir, "remote"); err == nil {
+	} else if remotes, err := r.run(dir, processgate.GitRemotes()); err == nil {
 		names := strings.Fields(remotes)
 		if len(names) == 1 {
 			snap.Remote = names[0]
 		}
 	}
 
-	porcelain, err := r.run(dir, "status", "--porcelain=v1", "-z")
+	porcelain, err := r.run(dir, processgate.GitStatus())
 	if err != nil {
 		return snap, err
 	}
@@ -250,7 +226,7 @@ func (r Runner) Fetch(dir string) (FetchResult, error) {
 	if snap.Remote == "" {
 		return FetchResult{Snapshot: snap, Note: "no remote to fetch from"}, nil
 	}
-	if _, err := r.run(snap.Root, "fetch", snap.Remote); err != nil {
+	if _, err := r.run(snap.Root, processgate.GitFetch(snap.Remote)); err != nil {
 		return FetchResult{Snapshot: snap}, err
 	}
 	// The counts are read again: fetching is what makes them true.
@@ -266,8 +242,8 @@ func (r Runner) Fetch(dir string) (FetchResult, error) {
 	if snap.Behind == 0 {
 		return result, nil
 	}
-	limit := strconv.Itoa(FetchLimit)
-	if out, err := r.run(snap.Root, "log", "--max-count="+limit, "--format=%h%x00%s", "HEAD..@{upstream}"); err == nil {
+
+	if out, err := r.run(snap.Root, processgate.GitLog(FetchLimit)); err == nil {
 		for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
 			hash, subject, found := strings.Cut(line, "\x00")
 			if found {
@@ -275,7 +251,7 @@ func (r Runner) Fetch(dir string) (FetchResult, error) {
 			}
 		}
 	}
-	if out, err := r.run(snap.Root, "diff", "--name-status", "-z", "HEAD..@{upstream}"); err == nil {
+	if out, err := r.run(snap.Root, processgate.GitIncoming()); err == nil {
 		result.Files = parseNameStatus(out, FetchLimit)
 	}
 	return result, nil
@@ -327,7 +303,7 @@ func (r Runner) FastForward(dir string) (Snapshot, error) {
 	case snap.Ahead > 0:
 		return snap, ErrDiverged
 	}
-	if _, err := r.run(snap.Root, "merge", "--ff-only", "@{upstream}"); err != nil {
+	if _, err := r.run(snap.Root, processgate.GitFastForward()); err != nil {
 		return snap, err
 	}
 	return r.Status(dir)
@@ -377,24 +353,24 @@ func (r Runner) Publish(req PublishRequest) (Result, error) {
 		if strings.TrimSpace(req.Message) == "" {
 			return result, errors.New("a commit message is required")
 		}
-		if _, err := r.run(snap.Root, "add", "-A", "--", "."); err != nil {
+		if _, err := r.run(snap.Root, processgate.GitStageAll()); err != nil {
 			return result, err
 		}
 		// Staging can find nothing after all — every change may be ignored by
 		// a gitignore rule that `status` still listed as untracked directory
 		// content — so what is committed is counted from the index.
-		staged, err := r.run(snap.Root, "diff", "--cached", "--name-only", "-z")
+		staged, err := r.run(snap.Root, processgate.GitStaged())
 		if err != nil {
 			return result, err
 		}
 		names := strings.FieldsFunc(staged, func(r rune) bool { return r == '\x00' })
 		result.Staged = len(names)
 		if result.Staged > 0 {
-			if _, err := r.run(snap.Root, "commit", "-m", req.Message); err != nil {
+			if _, err := r.run(snap.Root, processgate.GitCommit(req.Message)); err != nil {
 				return result, err
 			}
 			result.Committed = true
-			if hash, err := r.run(snap.Root, "rev-parse", "--short", "HEAD"); err == nil {
+			if hash, err := r.run(snap.Root, processgate.GitShortHead()); err == nil {
 				result.Commit = strings.TrimSpace(hash)
 			}
 		}
@@ -411,11 +387,7 @@ func (r Runner) Publish(req PublishRequest) (Result, error) {
 		result.Note = "no branch to push"
 		return result, nil
 	}
-	args := []string{"push", snap.Remote, snap.Branch}
-	if snap.Upstream == "" {
-		args = []string{"push", "--set-upstream", snap.Remote, snap.Branch}
-	}
-	if _, err := r.run(snap.Root, args...); err != nil {
+	if _, err := r.run(snap.Root, processgate.GitPush(snap.Remote, snap.Branch, snap.Upstream == "")); err != nil {
 		return result, err
 	}
 	result.Pushed = true

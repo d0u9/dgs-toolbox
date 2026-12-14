@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"dgs-toolbox/internal/cred/record"
-	"dgs-toolbox/internal/gitrepo"
 
 	"filippo.io/age"
 	tea "github.com/charmbracelet/bubbletea"
@@ -187,7 +186,7 @@ func TestVaultDelete_CancelKeepsTheFile(t *testing.T) {
 func TestVaultPublish_NoGitSaysSo(t *testing.T) {
 	root := t.TempDir()
 	m := vaultWith(t, root)
-	m.gitRunner = gitrepo.Runner{Binary: filepath.Join(root, "no-such-git")}
+	t.Setenv("PATH", t.TempDir())
 
 	m = send(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("p")})
 	if m.git != nil {
@@ -443,7 +442,7 @@ func TestVaultUpdate_UpToDateSaysSo(t *testing.T) {
 func TestVaultUpdate_NoGitSaysSo(t *testing.T) {
 	root := t.TempDir()
 	m := vaultWith(t, root)
-	m.gitRunner = gitrepo.Runner{Binary: filepath.Join(root, "no-such-git")}
+	t.Setenv("PATH", t.TempDir())
 
 	m = send(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("f")})
 	if m.update != nil {
