@@ -32,6 +32,8 @@ lookup means Git is unavailable. Preserve working-directory errors.
 | construct an approved Git command | `internal/processgate` `GitCommand` | caller-provided command lines |
 | dispatch a desktop operation | `internal/processgate` `Desktop` | starting a platform launcher directly |
 | launch an approved external operation | `internal/processgate` `Run` | external commands in callers |
+| publish a verified remote file | `internal/processgate` `Publish` | direct remote writes in apps |
+| open usable age identities | `internal/cred/identities` `OpenUsable` | repeated discovery loops |
 | write or replace a file | `internal/atomicfile` `Write` | `os.WriteFile`, a temporary file and `os.Rename` |
 | create a file that must not exist | `internal/atomicfile` `Create` | `os.OpenFile` with `O_EXCL` |
 | say whether a file can be rebuilt | `internal/atomicfile` `Durability` | a sync chosen by hand |

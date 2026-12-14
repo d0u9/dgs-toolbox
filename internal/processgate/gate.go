@@ -11,7 +11,7 @@ import (
 // The type set is the exhaustive registry. Even a type embedding a registered
 // operation cannot choose a program or override its arguments.
 type operation interface {
-	gitOperation | desktopOperation
+	sshOperation | gitOperation | desktopOperation
 	command() invocation
 }
 

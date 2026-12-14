@@ -175,6 +175,9 @@ func TestOpenWithProtectedSSHKey(t *testing.T) {
 	signer, _ := ssh.NewSignerFromKey(private)
 	recipient, _ := agessh.NewEd25519Recipient(signer.PublicKey())
 	encryptTo(t, filepath.Join(f.vaultDir, "server.age"), []byte("root password"), recipient)
+	if _, err := vaultPlaintext(f.path, "server.age"); err == nil || !strings.Contains(err.Error(), "matching identity is protected") {
+		t.Fatal(err)
+	}
 
 	m := newVaultModel()
 	m.path = f.path

@@ -10,6 +10,7 @@ Examples:
   dgs cred key groups
   dgs cred e notes.txt -H host-a -H host-b -G g-team -o backup.age
   dgs cred d notes.txt.age -o restored.txt
+  dgs cred send secret.age host-a:~/.ssh/key
 
 Without a subcommand, open the Keys/Vault picker. Settings come from
 <config-directory>/cred/config.json. See each command's help for its workflow.

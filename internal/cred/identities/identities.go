@@ -363,3 +363,19 @@ func Unlock(identity Identity, passphrase []byte) (age.Identity, error) {
 func PassphraseIdentity(passphrase string) (age.Identity, error) {
 	return age.NewScryptIdentity(passphrase)
 }
+
+// OpenUsable opens unlocked identities, optionally filtering by public key.
+func (s Scan) OpenUsable(accept func(string) bool) ([]age.Identity, error) {
+	var ids []age.Identity
+	for _, identity := range s.Identities {
+		if identity.Status != Usable || (accept != nil && !accept(identity.Public.Key)) {
+			continue
+		}
+		id, err := Open(identity)
+		if err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
+}

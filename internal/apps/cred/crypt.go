@@ -15,7 +15,7 @@ import (
 	"dgs-toolbox/internal/cred/identities"
 	"dgs-toolbox/internal/cred/recipients"
 	"dgs-toolbox/internal/cred/seal"
-	"filippo.io/age"
+	"slices"
 )
 
 func cryptAction(kind string) dgsapp.Action {
@@ -85,29 +85,12 @@ func runCryptContext(ctx context.Context, out io.Writer, configPath, kind, sourc
 			return err
 		}
 	}
-	var ids []age.Identity
 	scan := identities.Discover(settings.Identities, identities.Options{})
-	for _, identity := range scan.Identities {
-		if identity.Status != identities.Usable {
-			continue
-		}
-		if kind == "encrypt" {
-			matches := false
-			for _, recipient := range selected {
-				if recipient.PublicKey == identity.Public.Key {
-					matches = true
-					break
-				}
-			}
-			if !matches {
-				continue
-			}
-		}
-		id, err := identities.Open(identity)
-		if err != nil {
-			return err
-		}
-		ids = append(ids, id)
+	ids, err := scan.OpenUsable(func(key string) bool {
+		return kind != "encrypt" || slices.ContainsFunc(selected, func(r seal.Recipient) bool { return r.PublicKey == key })
+	})
+	if err != nil {
+		return err
 	}
 	if kind == "encrypt" {
 		result, err := seal.Encrypt(ctx, source, destination, selected, ids, settings.Skip())

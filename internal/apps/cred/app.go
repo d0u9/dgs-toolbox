@@ -20,7 +20,7 @@ func New() dgsapp.App {
 		Help:        appHelp,
 		Name:        "Credentials",
 		Description: "age identities, recipients and encrypted files",
-		Actions:     []dgsapp.Action{cryptAction("encrypt"), cryptAction("decrypt"), {ID: "key", Description: "List recipient hosts and groups.", Help: "List public recipients without opening a vault.\nExamples:\n  dgs cred key hosts\n  dgs cred key groups", Actions: []dgsapp.Action{listAction("hosts"), listAction("groups")}}},
+		Actions:     []dgsapp.Action{cryptAction("encrypt"), cryptAction("decrypt"), sendAction(), {ID: "key", Description: "List recipient hosts and groups.", Help: "List public recipients without opening a vault.\nExamples:\n  dgs cred key hosts\n  dgs cred key groups", Actions: []dgsapp.Action{listAction("hosts"), listAction("groups")}}},
 		Commands: []dgsapp.Command{{
 			ID:          "keys",
 			Help:        keysHelp,

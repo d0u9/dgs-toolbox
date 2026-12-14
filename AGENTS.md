@@ -123,8 +123,9 @@ second caller exists; with one, a plain function is enough.
   Native APIs use platform/cgo build tags and clear unsupported fallbacks.
 - Only `internal/processgate` may launch external programs.
   `TestProcessGate` enforces this boundary. The approved exceptions to
-  single-executable operation are Git for repository operations and platform desktop
-  launchers for opening, previewing and revealing files. Callers use typed operations.
+  single-executable operation are system OpenSSH for the fixed Cred Send
+  receiver, Git for repository operations, and platform desktop launchers
+  for opening, previewing and revealing files. Callers use typed operations.
   Never expose executable selection, raw arguments or a shell to callers.
   Each new integration requires explicit approval, a registry entry, an
   ownership row and a guard review.

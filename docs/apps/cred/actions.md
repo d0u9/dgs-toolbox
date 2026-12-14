@@ -13,6 +13,47 @@ diagnostics on stderr after printing the loaded entries; the listing may be
 incomplete. Warnings are printed on stdout after the table and do not change
 the successful exit status. These commands change nothing.
 
+## Send a vault file
+
+```sh
+dgs cred send secret.age host-a:~/.ssh/key
+dgs cred send --force --mode 0400 secret.age alice@host-a:~/private/key
+```
+
+`send` decrypts one vault-relative regular file with configured unlocked
+identities, using the vault memory limit (64 MiB). It sends the authenticated
+bytes unchanged, including binary files and archives. It writes no local
+plaintext file. Use an SSH alias or `user@alias` and a final filename.
+Use `~/` for the login home, a relative path for the login directory or an
+absolute path. Dot components, empty components and control characters are
+rejected. There is no shell expansion of path data.
+
+The approved process gate invokes system OpenSSH once with host key checking
+required. This deliberately overrides `accept-new`. Verify the host key and
+record it in known_hosts before the first send. SSH diagnostics go to stderr.
+A login banner before the final confirmation is allowed. Use trusted SSH configuration, remote login
+accounts and parent directories. The receiver runs under the login user
+without elevation. It creates missing directories with 0700 and leaves
+existing directory modes alone. It rejects symlinks in the destination path
+but cannot protect against concurrent directory substitution by another writer.
+
+A fixed remote shell script receives metadata and plaintext over stdin, stages
+a private file beside its destination under umask 077, checks SHA-256 by
+rereading the file, and verifies its mode (default 0600, octal 0000–0777).
+A hard link publishes without overwriting. `--force` uses a same-directory move
+to replace a regular file. This gives atomic visibility, without a power-loss
+durability guarantee. Interruptions can leave directories or a temporary file.
+If SSH loses confirmation, check the target before retrying.
+
+Every symlink in the target path is rejected, including a linked `~/.ssh` or
+system aliases such as macOS `/tmp` and `/var`. Specify the real path instead.
+
+The login shell must accept sh-compatible multiline single-quoted commands.
+This excludes csh and tcsh even if /bin/sh is installed. The remote account
+needs shell access, /bin/sh, standard Unix file utilities,
+mktemp, GNU or BSD stat, and sha256sum, shasum or sha256. Default creation
+requires hard links. SFTP-only accounts are unsupported. No remote dgs is needed.
+
 ## Standalone encryption and decryption
 
 ```sh
