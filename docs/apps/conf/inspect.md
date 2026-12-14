@@ -659,3 +659,7 @@ Use one exact node and artifact name, and a new directory or archive.
 The output contains `host-a/tools/`. The command uses the generator root
 and rhumb's node artifact manifest. It opens no secrets store. Only include
 non-sensitive source files and values. Service export is unchanged.
+
+`dgs conf --check` validates every declared artifact. Keep the configured
+secrets directory outside all artifact sources and vice versa. Each directory
+selected by `each` must contain at least one file.

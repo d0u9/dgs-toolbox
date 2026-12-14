@@ -3,6 +3,7 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -25,6 +26,13 @@ func TestConfArtifact(t *testing.T) {
 		if err := os.WriteFile(file, []byte(data), 0600); err != nil {
 			t.Fatal(err)
 		}
+	}
+	blocked := filepath.Join(dir, "blocked")
+	if out, err := runDGS(t, "conf", "artifact", "export", "node:host-a", "tools", "--root", root, "--secrets", filepath.Join(root, "artifacts", "tools", "store"), "--to", blocked); err == nil || !strings.Contains(err.Error()+out, "overlaps") {
+		t.Fatal(out, err)
+	}
+	if _, err := os.Stat(blocked); !os.IsNotExist(err) {
+		t.Fatal("wrote rejected artifact")
 	}
 	dest := filepath.Join(dir, "out")
 	if out, err := runDGS(t, "conf", "artifact", "export", "node:host-a", "tools", "--root", root, "--to", dest); err != nil {
