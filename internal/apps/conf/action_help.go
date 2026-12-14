@@ -133,3 +133,10 @@ host/interface/address identifier.
 Invalid inventory is refused before any reservation rows are printed.
 It does not configure or contact a router.`,
 }
+
+const artifactHelp = `Write one declared node artifact without opening the secrets store.
+Use a new destination. Existing directories and archives are refused.
+
+Examples:
+  dgs conf artifact export node:host-a tools --to ./out
+  dgs conf artifact export node:host-a tools --zip ./tools.zip`

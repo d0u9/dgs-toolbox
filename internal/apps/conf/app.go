@@ -33,6 +33,9 @@ func New() dgsapp.App {
 			Run:         writeTargetReport,
 		}},
 		Actions: []dgsapp.Action{{
+			ID: "artifact", Help: artifactHelp, Description: "Export node artifacts without service credentials.",
+			Actions: []dgsapp.Action{{ID: "export", Usage: "node:<id> <name>", Args: 2, Description: "Write one node artifact to a new directory or ZIP.", Help: artifactHelp, Flags: rhumbFlags([]string{"artifact", "export"}), RunWithConfig: rhumbAction("artifact", "export")}},
+		}, {
 			ID:            "init",
 			Help:          actionHelp["init"],
 			Usage:         "[<dir>]",

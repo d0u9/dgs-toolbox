@@ -647,3 +647,15 @@ Refresh is unavailable inside export forms and migration editing flows.
 Save or discard an unsaved migration draft before refreshing; a successful
 refresh rebuilds the migration workspace from the new inventory. In a migration
 table, `r` continues to mean Report.
+
+## Node artifacts
+
+```sh
+dgs conf artifact export node:host-a tools --to ./out
+dgs conf artifact export node:host-a tools --zip ./tools.zip
+```
+
+Use one exact node and artifact name, and a new directory or archive.
+The output contains `host-a/tools/`. The command uses the generator root
+and rhumb's node artifact manifest. It opens no secrets store. Only include
+non-sensitive source files and values. Service export is unchanged.
