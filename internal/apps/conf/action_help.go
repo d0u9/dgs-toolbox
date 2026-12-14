@@ -1,6 +1,11 @@
 package conf
 
 var actionHelp = map[string]string{
+	"nodes": `List declared nodes in ID order from conf.root or --root.
+
+Examples:
+  dgs conf nodes --json
+  dgs conf nodes --node host-a --json`,
 	"init": `Write the scaffold a generator root starts from, overwriting nothing.
 
 Examples:

@@ -58,5 +58,23 @@ func runDGS(t *testing.T, args ...string) (string, error) {
 	command.SetOut(&out)
 	command.SetErr(&out)
 	command.SetArgs(args)
-	return out.String(), command.Execute()
+	err := command.Execute()
+	return out.String(), err
+}
+
+func TestConfNodesJSON(t *testing.T) {
+	dir := t.TempDir()
+	root := filepath.Join(dir, "inventory")
+	if out, err := runDGS(t, "conf", "init", root, "--secrets", filepath.Join(dir, "secrets")); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	args := []string{"conf", "nodes", "--json", "--root", root}
+	out, err := runDGS(t, args...)
+	var data struct{ Nodes []struct{ ID string } }
+	if err != nil || json.Unmarshal([]byte(out), &data) != nil || data.Nodes == nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	if _, err := runDGS(t, append(args, "--node", "missing-node")...); err == nil {
+		t.Fatal("unknown node accepted")
+	}
 }

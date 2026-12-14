@@ -436,6 +436,10 @@ The count is the error's own message rather than a line of the report: the
 report is stdout and the error is stderr, and printing it in both puts the
 same sentence in two places.
 
+`dgs conf nodes --json` lists all declared nodes in ID order, including those
+without targets. Use `--node host-a` to select one. Both return the same
+`nodes` array from rhumb using `conf.root` or `--root`.
+
 `dgs conf --targets` is the other report: what the generator root holds,
 grouped by node, per
 [export.md](https://github.com/d0u9/rhumb/blob/master/docs/export.md#targets-and-selectors).

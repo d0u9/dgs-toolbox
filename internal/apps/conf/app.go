@@ -99,6 +99,12 @@ func New() dgsapp.App {
 				RunWithConfig: rhumbAction("migrate", "node"),
 			}},
 		}, {
+			ID:            "nodes",
+			Help:          actionHelp["nodes"],
+			Description:   "List declared nodes as JSON, including nodes without targets.",
+			Flags:         rhumbFlags([]string{"nodes"}),
+			RunWithConfig: rhumbAction("nodes"),
+		}, {
 			ID:            "dns",
 			Help:          actionHelp["dns"],
 			Usage:         "<network>",
