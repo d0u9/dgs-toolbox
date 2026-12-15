@@ -655,10 +655,25 @@ dgs conf artifact export node:host-a tools --to ./out
 dgs conf artifact export node:host-a tools --zip ./tools.zip
 ```
 
-Use one exact node and artifact name, and a new directory or archive.
+Use one exact node and artifact name, and a directory or archive.
+Existing directories are reused. Confirm replacements or use `--overwrite --yes`.
+Unrelated files, including previously exported files no longer selected, remain.
 The output contains `host-a/tools/`. The command uses the generator root
-and rhumb's node artifact manifest. It opens no secrets store. Only include
-non-sensitive source files and values. Service export is unchanged.
+and rhumb's node artifact manifest. Keep source files and values non-sensitive.
+To include an existing user export, declare it on the receiving node:
+
+```yaml
+artifacts:
+  tools:
+    exports:
+      private/token.json: {user: alice, export: notify}
+```
+
+Only this binding needs `conf.secrets`. Select exactly one personal export
+or one for this node. The rendered file goes to `host-a/tools/private/token.json`
+with mode `0600`. It is never passed to artifact templates. Both directory
+and ZIP outputs contain plaintext. Use a fresh directory after removing
+credentials from the binding.
 
 `dgs conf --check` validates every declared artifact. Keep the configured
 secrets directory outside all artifact sources and vice versa. Each directory

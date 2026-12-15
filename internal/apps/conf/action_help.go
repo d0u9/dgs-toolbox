@@ -134,8 +134,9 @@ Invalid inventory is refused before any reservation rows are printed.
 It does not configure or contact a router.`,
 }
 
-const artifactHelp = `Write one declared node artifact without opening the secrets store.
-Use a new destination. Existing directories and archives are refused.
+const artifactHelp = `Write one node artifact. Explicit exports include plaintext credentials.
+Only bindings with exports require conf.secrets.
+Existing directories are reused. Confirm replacements or use --overwrite --yes.
 
 Examples:
   dgs conf artifact export node:host-a tools --to ./out

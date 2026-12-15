@@ -35,10 +35,17 @@ func TestConfArtifact(t *testing.T) {
 		t.Fatal("wrote rejected artifact")
 	}
 	dest := filepath.Join(dir, "out")
-	if out, err := runDGS(t, "conf", "artifact", "export", "node:host-a", "tools", "--root", root, "--to", dest); err != nil {
+	if out, err := runDGS(t, "conf", "artifact", "export", "node:host-a", "tools", "--root", root, "--to", dest, "--yes"); err != nil {
 		t.Fatal(out, err)
 	}
-	if data, err := os.ReadFile(filepath.Join(dest, "host-a/tools/note.txt")); err != nil || string(data) != "only this" {
+	target := filepath.Join(dest, "host-a/tools/note.txt")
+	if err := os.WriteFile(target, []byte("old"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runDGS(t, "conf", "artifact", "export", "node:host-a", "tools", "--root", root, "--to", dest, "--overwrite", "--yes"); err != nil {
+		t.Fatal(out, err)
+	}
+	if data, err := os.ReadFile(target); err != nil || string(data) != "only this" {
 		t.Fatal(err)
 	}
 }
