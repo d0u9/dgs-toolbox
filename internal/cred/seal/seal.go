@@ -22,9 +22,9 @@ import (
 	"time"
 
 	"filippo.io/age"
-	"filippo.io/age/agessh"
 	"filippo.io/age/armor"
 
+	"dgs-toolbox/internal/cred/recipients"
 	"dgs-toolbox/internal/cred/record"
 )
 
@@ -40,9 +40,23 @@ const ArchiveSuffix = ".tar.gz"
 
 // Recipient is a public key to encrypt to, with its names for the record.
 type Recipient struct {
+	parseErr    error
+	parsed      recipients.PublicKey
 	PublicKey   string
 	Host        string
 	Description string
+}
+
+// ForKey keeps the parsed encryption key alongside its record fields.
+func ForKey(host string, key recipients.Key) Recipient {
+	return Recipient{PublicKey: key.Key, Host: host, Description: key.Description, parsed: key.PublicKey}
+}
+
+// FromRecord resolves a key absent from the folder once for the picker.
+// An invalid key remains visible so it can be unchecked before encryption.
+func FromRecord(r record.Recipient) Recipient {
+	key, err := recipients.ParsePublicKey(r.PublicKey)
+	return Recipient{PublicKey: r.PublicKey, Host: r.Host, Description: r.Description, parsed: key, parseErr: err}
 }
 
 // Request is one file or folder to add.
@@ -210,18 +224,9 @@ func encryptTo(keys []Recipient, passphrase string) ([]age.Recipient, []age.Iden
 			return nil, nil, err
 		}
 		return []age.Recipient{scrypt}, []age.Identity{identity}, nil
-	case len(keys) == 0:
-		return nil, nil, errors.New("no recipients")
 	}
-	recipients := make([]age.Recipient, 0, len(keys))
-	for _, r := range keys {
-		parsed, err := parseRecipient(r.PublicKey)
-		if err != nil {
-			return nil, nil, fmt.Errorf("recipient %s: %w", r.PublicKey, err)
-		}
-		recipients = append(recipients, parsed)
-	}
-	return recipients, nil, nil
+	parsed, err := encryptionKeys(keys, false)
+	return parsed, nil, err
 }
 
 func setEncryption(rec *record.Record, keys []Recipient, passphrase string) {
@@ -235,11 +240,47 @@ func setEncryption(rec *record.Record, keys []Recipient, passphrase string) {
 	}
 }
 
-func parseRecipient(key string) (age.Recipient, error) {
-	if strings.HasPrefix(key, "age1") {
-		return age.ParseX25519Recipient(key)
+// CheckRecipients refuses post-quantum keys combined with any other key: one
+// classic recipient would leave the file open to a quantum computer. It names
+// the classic keys, and none is dropped for the caller.
+func CheckRecipients(keys []Recipient) error {
+	_, err := encryptionKeys(keys, false)
+	return err
+}
+
+// encryptionKeys applies the policy to the same keys age will encrypt to.
+func encryptionKeys(keys []Recipient, requirePQ bool) ([]age.Recipient, error) {
+	if len(keys) == 0 {
+		return nil, errors.New("no recipients")
 	}
-	return agessh.ParseRecipient(key)
+	parsed := make([]age.Recipient, len(keys))
+	var classic []string
+	for i, r := range keys {
+		if r.parseErr != nil {
+			return nil, fmt.Errorf("recipient %s: %w", r.PublicKey, r.parseErr)
+		}
+		key := r.parsed
+		if key.Recipient() == nil || key.Key != r.PublicKey {
+			var err error
+			key, err = recipients.ParsePublicKey(r.PublicKey)
+			if err != nil {
+				return nil, fmt.Errorf("recipient %s: %w", r.PublicKey, err)
+			}
+		}
+		parsed[i] = key.Recipient()
+		if key.PostQuantum() {
+			continue
+		}
+		name := strings.Trim(r.Host+" · "+r.Description, " ·")
+		if name == "" {
+			name = r.PublicKey
+		}
+		classic = append(classic, fmt.Sprintf("%s (%s)", name, key.Type))
+	}
+	if len(classic) == 0 || (!requirePQ && len(classic) == len(keys)) {
+		return parsed, nil
+	}
+	return nil, fmt.Errorf("post-quantum keys required for every recipient; not post-quantum: %s", strings.Join(classic, ", "))
 }
 
 func readLimited(path string, maxSize int64) ([]byte, error) {
@@ -424,10 +465,21 @@ func writePartFormat(part string, plaintext []byte, recipients []age.Recipient, 
 	if err != nil {
 		return err
 	}
-	var dst io.Writer = file
+	err = encryptFormat(file, plaintext, recipients, armored)
+	if err == nil {
+		err = file.Sync()
+	}
+	if closeErr := file.Close(); err == nil {
+		err = closeErr
+	}
+	return err
+}
+
+// encryptFormat writes plaintext as a complete age file, binary or armored.
+func encryptFormat(dst io.Writer, plaintext []byte, recipients []age.Recipient, armored bool) error {
 	var armorWriter io.WriteCloser
 	if armored {
-		armorWriter = armor.NewWriter(file)
+		armorWriter = armor.NewWriter(dst)
 		dst = armorWriter
 	}
 	encrypted, err := age.Encrypt(dst, recipients...)
@@ -439,12 +491,6 @@ func writePartFormat(part string, plaintext []byte, recipients []age.Recipient, 
 	}
 	if err == nil && armorWriter != nil {
 		err = armorWriter.Close()
-	}
-	if err == nil {
-		err = file.Sync()
-	}
-	if closeErr := file.Close(); err == nil {
-		err = closeErr
 	}
 	return err
 }
@@ -461,7 +507,12 @@ func verifyContext(ctx context.Context, part string, want [32]byte, identities [
 		return err
 	}
 	defer file.Close()
-	decrypted, err := age.Decrypt(armoredOrNot(file), identities...)
+	return verifyReader(ctx, file, want, identities)
+}
+
+func verifyReader(ctx context.Context, file io.Reader, want [32]byte, identities []age.Identity) error {
+	ciphertext, _ := armoredOrNot(file)
+	decrypted, err := age.Decrypt(ciphertext, identities...)
 	if err != nil {
 		return fmt.Errorf("the written file does not decrypt back: %w", err)
 	}
@@ -489,12 +540,12 @@ func replaceWith(part, path string) error {
 const armorIntro = "-----BEGIN AGE ENCRYPTED FILE-----"
 
 // armoredOrNot reads an age file in either format.
-func armoredOrNot(src io.Reader) io.Reader {
+func armoredOrNot(src io.Reader) (io.Reader, bool) {
 	buffered := bufio.NewReader(src)
 	if peek, _ := buffered.Peek(len(armorIntro)); bytes.Equal(peek, []byte(armorIntro)) {
-		return armor.NewReader(buffered)
+		return armor.NewReader(buffered), true
 	}
-	return buffered
+	return buffered, false
 }
 
 // ResealRequest changes the recipients of a file already in the vault.
@@ -536,23 +587,11 @@ func Reseal(request ResealRequest) (Result, error) {
 	if len(request.Verify) == 0 {
 		return Result{}, errors.New("replacing a vault file requires an identity to verify the new ciphertext")
 	}
-	original, err := os.ReadFile(request.Path)
+	plaintext, armored, err := decryptFile(request.Path, request.MaxSize, request.Open)
 	if err != nil {
 		return Result{}, err
 	}
-	armored := bytes.HasPrefix(original, []byte(armorIntro))
-	decrypted, err := age.Decrypt(armoredOrNot(bytes.NewReader(original)), request.Open...)
-	if err != nil {
-		return Result{}, fmt.Errorf("the file does not decrypt: %w", err)
-	}
-	plaintext, err := io.ReadAll(io.LimitReader(decrypted, request.MaxSize+1))
 	defer clear(plaintext)
-	if err != nil {
-		return Result{}, fmt.Errorf("the file does not decrypt: %w", err)
-	}
-	if int64(len(plaintext)) > request.MaxSize {
-		return Result{}, fmt.Errorf("%s is larger than %d MiB", request.Path, request.MaxSize>>20)
-	}
 
 	result := Result{Path: request.Path, RecordPath: record.PathFor(request.Path), PlaintextSize: int64(len(plaintext)), SHA256: sha256.Sum256(plaintext)}
 	part := request.Path + PartSuffix
@@ -576,10 +615,7 @@ func Reseal(request ResealRequest) (Result, error) {
 
 	rec, err := record.Read(result.RecordPath)
 	if err != nil {
-		rec = record.Record{Created: request.Now}
-		if bytes.HasPrefix(plaintext, []byte{0x1f, 0x8b}) {
-			rec.Archive = record.ArchiveTarGz
-		}
+		rec = record.Record{Created: request.Now, Archive: archiveOf(plaintext)}
 	}
 	now := request.Now
 	rec.Updated = &now
@@ -588,4 +624,37 @@ func Reseal(request ResealRequest) (Result, error) {
 		return result, fmt.Errorf("%s was re-encrypted, but its record was not updated: %w", request.Path, err)
 	}
 	return result, nil
+}
+
+// decryptFile reads an age file's plaintext into memory, and says whether the
+// file is armored. The caller clears the plaintext.
+func decryptFile(path string, maxSize int64, identities []age.Identity) (plaintext []byte, armored bool, err error) {
+	original, err := os.Open(path)
+	if err != nil {
+		return nil, false, err
+	}
+	defer original.Close()
+	ciphertext, armored := armoredOrNot(original)
+	decrypted, err := age.Decrypt(ciphertext, identities...)
+	if err != nil {
+		return nil, false, fmt.Errorf("the file does not decrypt: %w", err)
+	}
+	plaintext, err = io.ReadAll(io.LimitReader(decrypted, maxSize+1))
+	if err != nil {
+		clear(plaintext)
+		return nil, false, fmt.Errorf("the file does not decrypt: %w", err)
+	}
+	if int64(len(plaintext)) > maxSize {
+		clear(plaintext)
+		return nil, false, fmt.Errorf("%s is larger than %d MiB", path, maxSize>>20)
+	}
+	return plaintext, armored, nil
+}
+
+// archiveOf is the record's archive kind for a file that has no record.
+func archiveOf(plaintext []byte) string {
+	if bytes.HasPrefix(plaintext, []byte{0x1f, 0x8b}) {
+		return record.ArchiveTarGz
+	}
+	return ""
 }

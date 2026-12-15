@@ -34,8 +34,60 @@ func Stream(ctx context.Context, path string, perm, dirPerm fs.FileMode, write f
 	if err := os.MkdirAll(dir, dirPerm); err != nil {
 		return err
 	}
+	files := partFiles{os.OpenFile, os.Open, os.Lstat, os.Remove}
+	return stream(ctx, files, path, perm, write, verify, func(part string) error {
+		if err := verifiedcopy.Publish(part, path); err != nil {
+			if errors.Is(err, fs.ErrExist) {
+				return fmt.Errorf("%s: %w", path, fs.ErrExist)
+			}
+			return err
+		}
+		return atomicfile.SyncDirectory(dir)
+	})
+}
+
+// InDirectory publishes a single file under a pinned directory. Link creates
+// the final name exclusively, even if another writer raced the readback.
+func InDirectory(dir *os.Root, name string, perm fs.FileMode, write func(io.Writer) error, verify func(io.Reader) error) error {
+	if !filepath.IsLocal(name) || filepath.Base(name) != name || name == "." {
+		return fmt.Errorf("expected a file name: %q", name)
+	}
+	var check func(string) error
+	if verify != nil {
+		check = func(part string) error {
+			file, err := dir.Open(part)
+			if err != nil {
+				return err
+			}
+			defer file.Close()
+			return verify(file)
+		}
+	}
+	files := partFiles{dir.OpenFile, dir.Open, dir.Lstat, dir.Remove}
+	return stream(context.Background(), files, name, perm, write, check, func(part string) error {
+		parent, err := dir.Open(".")
+		if err != nil {
+			return err
+		}
+		defer parent.Close()
+		if err := dir.Link(part, name); err != nil {
+			return err
+		}
+		return atomicfile.SyncOpenDirectory(parent)
+	})
+}
+
+// partFiles binds all temporary file operations to the same filesystem scope.
+type partFiles struct {
+	OpenFile func(string, int, fs.FileMode) (*os.File, error)
+	Open     func(string) (*os.File, error)
+	Lstat    func(string) (fs.FileInfo, error)
+	Remove   func(string) error
+}
+
+func stream(ctx context.Context, dir partFiles, path string, perm fs.FileMode, write func(io.Writer) error, verify, publish func(string) error) error {
 	part := path + ".dgs-part"
-	file, err := os.OpenFile(part, os.O_WRONLY|os.O_CREATE|os.O_EXCL, perm)
+	file, err := dir.OpenFile(part, os.O_WRONLY|os.O_CREATE|os.O_EXCL, perm)
 	if err != nil {
 		return err
 	}
@@ -45,8 +97,8 @@ func Stream(ctx context.Context, path string, perm, dirPerm fs.FileMode, write f
 		return err
 	}
 	defer func() {
-		if current, err := os.Lstat(part); err == nil && os.SameFile(current, written) {
-			_ = os.Remove(part)
+		if current, err := dir.Lstat(part); err == nil && os.SameFile(current, written) {
+			_ = dir.Remove(part)
 		}
 	}()
 	hash := sha256.New()
@@ -66,7 +118,7 @@ func Stream(ctx context.Context, path string, perm, dirPerm fs.FileMode, write f
 	if err != nil {
 		return err
 	}
-	back, err := os.Open(part)
+	back, err := dir.Open(part)
 	if err != nil {
 		return err
 	}
@@ -97,20 +149,14 @@ func Stream(ctx context.Context, path string, perm, dirPerm fs.FileMode, write f
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	current, err := os.Lstat(part)
+	current, err := dir.Lstat(part)
 	if err != nil {
 		return err
 	}
 	if !verifiedcopy.SameVersion(current, written) {
 		return fmt.Errorf("temporary file was replaced or changed before publication")
 	}
-	if err := verifiedcopy.Publish(part, path); err != nil {
-		if errors.Is(err, fs.ErrExist) {
-			return fmt.Errorf("%s: %w", path, fs.ErrExist)
-		}
-		return err
-	}
-	return atomicfile.SyncDirectory(dir)
+	return publish(part)
 }
 
 type contextWriter struct {

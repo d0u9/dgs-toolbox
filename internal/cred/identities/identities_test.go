@@ -104,6 +104,7 @@ func TestParseSSH(t *testing.T) {
 func TestParseAge(t *testing.T) {
 	first, _ := age.GenerateX25519Identity()
 	second, _ := age.GenerateX25519Identity()
+	hybrid, _ := age.GenerateHybridIdentity()
 	data := strings.Join([]string{
 		"# created: 2026-09-15",
 		"# public key: " + first.Recipient().String(),
@@ -114,6 +115,7 @@ func TestParseAge(t *testing.T) {
 		"AGE-SECRET-KEY-PQ-1QQQQ",
 		"AGE-SECRET-KEY-1NOTAKEY",
 		"something else",
+		hybrid.String(),
 	}, "\n")
 	found := Parse([]byte(data))
 	want := []struct {
@@ -124,9 +126,10 @@ func TestParseAge(t *testing.T) {
 		{3, Usable, first.Recipient().String()},
 		{5, Usable, second.Recipient().String()},
 		{6, Unsupported, ""},
-		{7, Unsupported, ""},
+		{7, Invalid, ""},
 		{8, Invalid, ""},
 		{9, Invalid, ""},
+		{10, Usable, hybrid.Recipient().String()},
 	}
 	if len(found) != len(want) {
 		t.Fatalf("found %+v", found)
@@ -244,7 +247,7 @@ func TestMatches(t *testing.T) {
 func TestOpen(t *testing.T) {
 	dir := t.TempDir()
 	first, _ := age.GenerateX25519Identity()
-	second, _ := age.GenerateX25519Identity()
+	second, _ := age.GenerateHybridIdentity()
 	_, edPrivate, _ := ed25519.GenerateKey(rand.Reader)
 	block, err := ssh.MarshalPrivateKey(edPrivate, "")
 	if err != nil {
@@ -263,15 +266,7 @@ func TestOpen(t *testing.T) {
 			t.Fatalf("%s:%d: %v", found.Path, found.Line, err)
 		}
 		// The opened identity decrypts what its derived public key encrypts to.
-		var recipient age.Recipient
-		if found.Line > 0 {
-			recipient, err = age.ParseX25519Recipient(found.Public.Key)
-		} else {
-			recipient, err = agessh.ParseRecipient(found.Public.Key)
-		}
-		if err != nil {
-			t.Fatal(err)
-		}
+		recipient := found.Public.Recipient()
 		var out strings.Builder
 		w, err := age.Encrypt(&out, recipient)
 		if err != nil {

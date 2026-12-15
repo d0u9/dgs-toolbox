@@ -592,10 +592,19 @@ func (m *keysModel) syncKeys() {
 }
 
 // keyText is how a key is shown in a row: an SSH key's fingerprint, an age
-// key whole.
+// key as shownKey shows it.
 func keyText(key recipients.PublicKey) string {
 	if key.Fingerprint != "" {
 		return key.Fingerprint
+	}
+	return shownKey(key)
+}
+
+// shownKey is a key as text to read: whole, except a post-quantum key, whose
+// two thousand characters would fill the page. Copying always copies it whole.
+func shownKey(key recipients.PublicKey) string {
+	if key.PostQuantum() {
+		return shortenText(key.Key)
 	}
 	return key.Key
 }
@@ -754,7 +763,7 @@ func (m keysModel) keysPane(width, height int) string {
 	lines := []string{text.Fit(m.keys.View(focused, titleStyle, mutedStyle), listRows, inner), ""}
 	if key, ok := m.selectedKey(); ok {
 		lines = append(lines, keyMetaLines(key.Meta, inner)...)
-		lines = append(lines, text.Wrapped(mutedStyle.Render(key.Key), inner)...)
+		lines = append(lines, text.Wrapped(mutedStyle.Render(shownKey(key.PublicKey)), inner)...)
 	}
 	return fieldset.ViewFocused("KEYS", text.Fit(strings.Join(lines, "\n"), height-2, inner), width, focused)
 }
@@ -785,7 +794,7 @@ func (m keysModel) identityDetail(identity identities.Identity, width int) []str
 	}
 	if identity.Public.Key != "" {
 		lines = append(lines, "", titleStyle.Render("Public key"))
-		lines = append(lines, text.Wrapped(identity.Public.Key, width)...)
+		lines = append(lines, text.Wrapped(shownKey(identity.Public), width)...)
 		if identity.Public.Fingerprint != "" {
 			lines = append(lines, mutedStyle.Render(identity.Public.Fingerprint))
 		}

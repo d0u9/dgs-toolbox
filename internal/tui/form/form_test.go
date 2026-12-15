@@ -223,6 +223,21 @@ func TestTextAreaWrapsValueWithinWidth(t *testing.T) {
 	}
 }
 
+func TestLongTextAreaKeepsItsHeight(t *testing.T) {
+	m := New(Field{ID: "key", Kind: TextArea, Label: "Public key"})
+	m.SetFocusID("key")
+	m.HandleInteraction("enter")
+	m.Paste(strings.Repeat("a", 2000) + "end")
+	view := m.ViewFocusedWidth([]string{"key"}, true, 60)
+	if rows := strings.Split(view, "\n"); len(rows) != textAreaMaxRows || !strings.Contains(view, "end") || !strings.Contains(rows[0], "Public key") {
+		t.Fatalf("%d rows:\n%s", len(rows), view)
+	}
+	m.HandleInteraction("enter")
+	if len(m.Value("key")) != 2003 {
+		t.Fatalf("value cut to %d", len(m.Value("key")))
+	}
+}
+
 func TestComboChoosesAnExistingValue(t *testing.T) {
 	m := New(Field{ID: "host", Kind: Combo, Label: "Host", Options: []string{"alpha", "beta"}})
 	m.SetFocusID("host")

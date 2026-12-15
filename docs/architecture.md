@@ -34,6 +34,9 @@ lookup means Git is unavailable. Preserve working-directory errors.
 | launch an approved external operation | `internal/processgate` `Run` | external commands in callers |
 | publish a verified remote file | `internal/processgate` `Publish` | direct remote writes in apps |
 | open usable age identities | `internal/cred/identities` `OpenUsable` | repeated discovery loops |
+| parse a recipient key for age | `internal/cred/recipients` `ParsePublicKey` | a prefix check and an age parser |
+| publish a verified file inside an open directory | `internal/cred/publish` `InDirectory` | reopening an unchecked destination path |
+| enforce recipient mixing and post-quantum copy rules | `internal/cred/seal` `CheckRecipients` | comparing key types in a flow |
 | write or replace a file | `internal/atomicfile` `Write` | `os.WriteFile`, a temporary file and `os.Rename` |
 | create a file that must not exist | `internal/atomicfile` `Create` | `os.OpenFile` with `O_EXCL` |
 | say whether a file can be rebuilt | `internal/atomicfile` `Durability` | a sync chosen by hand |

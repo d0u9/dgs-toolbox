@@ -55,7 +55,7 @@ type Identity struct {
 	// file, since one file holds any number; it is 0 for an SSH key.
 	Path string
 	Line int
-	// Kind names the format: "age", "ssh-ed25519", "ssh-rsa", or what an
+	// Kind names the format: "age", "age post-quantum", "ssh-ed25519", "ssh-rsa", or what an
 	// unsupported key is.
 	Kind   string
 	Status Status
@@ -209,29 +209,47 @@ func parseAge(data []byte) []Identity {
 		case line == "" || strings.HasPrefix(line, "#"):
 			continue
 		case strings.HasPrefix(line, agePQPrefix):
-			identity.Kind, identity.Status = "age post-quantum", Unsupported
-			identity.Message = "post-quantum age identities are not supported"
+			identity.Kind = "age post-quantum"
+			deriveAge(&identity, line)
 		case strings.HasPrefix(line, agePluginPrefix):
 			identity.Kind, identity.Status = "age plugin", Unsupported
 			identity.Message = "age plugin identities are not supported"
 		case strings.HasPrefix(line, ageSecretPrefix):
-			key, err := age.ParseX25519Identity(line)
-			if err != nil {
-				identity.Status, identity.Message = Invalid, err.Error()
-				break
-			}
-			public, err := recipients.ParsePublicKey(key.Recipient().String())
-			if err != nil {
-				identity.Status, identity.Message = Invalid, err.Error()
-				break
-			}
-			identity.Public = public
+			deriveAge(&identity, line)
 		default:
 			identity.Status, identity.Message = Invalid, "line is not an age identity"
 		}
 		found = append(found, identity)
 	}
 	return found
+}
+
+// parseAgeKey parses a native age private key and returns its public key.
+func parseAgeKey(line string) (age.Identity, string, error) {
+	if strings.HasPrefix(line, agePQPrefix) {
+		key, err := age.ParseHybridIdentity(line)
+		if err != nil {
+			return nil, "", err
+		}
+		return key, key.Recipient().String(), nil
+	}
+	key, err := age.ParseX25519Identity(line)
+	if err != nil {
+		return nil, "", err
+	}
+	return key, key.Recipient().String(), nil
+}
+
+// deriveAge sets the public key of the age private key on line, or marks the
+// identity invalid.
+func deriveAge(identity *Identity, line string) {
+	_, public, err := parseAgeKey(line)
+	if err == nil {
+		identity.Public, err = recipients.ParsePublicKey(public)
+	}
+	if err != nil {
+		identity.Status, identity.Message = Invalid, err.Error()
+	}
 }
 
 func parseSSH(data []byte) Identity {
@@ -321,7 +339,8 @@ func Open(identity Identity) (age.Identity, error) {
 	scanner := bufio.NewScanner(bytes.NewReader(data))
 	for number := 1; scanner.Scan(); number++ {
 		if number == identity.Line {
-			return age.ParseX25519Identity(strings.TrimSpace(scanner.Text()))
+			key, _, err := parseAgeKey(strings.TrimSpace(scanner.Text()))
+			return key, err
 		}
 	}
 	return nil, fmt.Errorf("%s has no line %d", identity.Path, identity.Line)

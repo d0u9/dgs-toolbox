@@ -185,7 +185,7 @@ type Report struct {
 	// Protected names protected identities whose tag the header carries.
 	Protected []string
 	// Hosts names host keys whose tag the header carries: a hint, since tags
-	// can collide and X25519 recipients carry none.
+	// can collide and age recipients carry none.
 	Hosts []string
 	// Message explains a damaged file.
 	Message string
@@ -194,7 +194,7 @@ type Report struct {
 // maxHeader bounds how much is read looking for a header's end.
 const maxHeader = 1 << 20
 
-var supported = map[string]bool{"X25519": true, "ssh-ed25519": true, "ssh-rsa": true, "scrypt": true}
+var supported = map[string]bool{"mlkem768x25519": true, "X25519": true, "ssh-ed25519": true, "ssh-rsa": true, "scrypt": true}
 
 // Inspect reads the header of the file at path and checks it against ring.
 func Inspect(path string, ring Keyring) Report {

@@ -19,7 +19,7 @@ func TestGenerate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(written.PublicKeys) != 1 || !strings.HasPrefix(written.PublicKeys[0], "age1") {
+	if len(written.PublicKeys) != 1 || !strings.HasPrefix(written.PublicKeys[0], "age1pq1") {
 		t.Fatalf("written %+v", written)
 	}
 	data, err := os.ReadFile(written.Path)
@@ -27,7 +27,7 @@ func TestGenerate(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(data)
-	if !strings.HasPrefix(text, "# created: 2026-09-15T14:00:00Z\n# public key: "+written.PublicKeys[0]+"\nAGE-SECRET-KEY-1") {
+	if !strings.HasPrefix(text, "# created: 2026-09-15T14:00:00Z\n# public key: "+written.PublicKeys[0]+"\nAGE-SECRET-KEY-PQ-1") {
 		t.Errorf("content:\n%s", text)
 	}
 	for path, want := range map[string]os.FileMode{dir: 0o700, written.Path: 0o600} {
@@ -42,6 +42,10 @@ func TestGenerate(t *testing.T) {
 	entries, _ := os.ReadDir(dir)
 	if len(entries) != 1 {
 		t.Errorf("left behind: %v", entries)
+	}
+
+	if imported, err := Import(written.Path, filepath.Join(dir, "elsewhere"), "copy.txt"); err != nil || imported.PublicKeys[0] != written.PublicKeys[0] {
+		t.Errorf("import: %+v %v", imported, err)
 	}
 
 	if _, err := Generate(dir, "laptop.txt", now); err == nil || !strings.Contains(err.Error(), "already exists") {

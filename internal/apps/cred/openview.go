@@ -627,7 +627,7 @@ func (m vaultModel) previewBody(entry opened.Entry, width int) []string {
 		for _, identity := range identities.Parse(entry.Data) {
 			if identity.Public.Key != "" {
 				lines = append(lines, "")
-				lines = append(lines, sharedtext.Wrapped(property("Public", identity.Public.Key), width)...)
+				lines = append(lines, sharedtext.Wrapped(property("Public", shownKey(identity.Public)), width)...)
 				if identity.Public.Fingerprint != "" {
 					lines = append(lines, property("SHA256", strings.TrimPrefix(identity.Public.Fingerprint, "SHA256:")))
 				}

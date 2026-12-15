@@ -47,7 +47,6 @@ internal/apps/photo/postprocess/postprocess.go newLayoutPlan
 internal/apps/plugins/bootstrap.go check
 internal/cli/completion_test.go TestCredShellCompletion
 internal/cli/cred_crypt_test.go TestCredCryptCLI
-internal/cred/publish/stream.go Stream
 internal/cred/seal/seal.go Seal
 internal/cred/seal/stream.go Encrypt
 internal/cred/seal/stream_test.go TestStreamingBeyondVaultLimit

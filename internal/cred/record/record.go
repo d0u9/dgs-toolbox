@@ -6,6 +6,7 @@ package record
 import (
 	"bytes"
 	"dgs-toolbox/internal/atomicfile"
+	"dgs-toolbox/internal/cred/publish"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -80,16 +81,33 @@ func Read(path string) (Record, error) {
 	return r, nil
 }
 
+func encode(r Record) ([]byte, error) {
+	r.Version = Version
+	data, err := json.MarshalIndent(r, "", "  ")
+	return append(data, '\n'), err
+}
+
+// CreateIn creates a record beside a vault copy in the same pinned directory.
+func CreateIn(dir *os.Root, name string, r Record) error {
+	data, err := encode(r)
+	if err != nil {
+		return err
+	}
+	return publish.InDirectory(dir, name, 0o644, func(w io.Writer) error {
+		_, err := w.Write(data)
+		return err
+	}, nil)
+}
+
 // Create writes a record that must not already exist. It is written to a
 // temporary name beside it and linked into place, so a reader never sees half
 // a record and an existing one is never replaced.
 func Create(path string, r Record) error {
-	r.Version = Version
-	data, err := json.MarshalIndent(r, "", "  ")
+	data, err := encode(r)
 	if err != nil {
 		return err
 	}
-	if err := atomicfile.Create(path, append(data, '\n'), 0o755, atomicfile.Options{Mode: 0o644, Durability: atomicfile.Truth}); err != nil {
+	if err := atomicfile.Create(path, data, 0o755, atomicfile.Options{Mode: 0o644, Durability: atomicfile.Truth}); err != nil {
 		if errors.Is(err, fs.ErrExist) {
 			return fmt.Errorf("record %s already exists", path)
 		}
@@ -101,12 +119,11 @@ func Create(path string, r Record) error {
 // Replace writes a record whether or not one exists, through a temporary file
 // renamed into place.
 func Replace(path string, r Record) error {
-	r.Version = Version
-	data, err := json.MarshalIndent(r, "", "  ")
+	data, err := encode(r)
 	if err != nil {
 		return err
 	}
-	return atomicfile.Write(path, append(data, '\n'), atomicfile.Options{Mode: atomicfile.ModeOf(path, 0o644), Durability: atomicfile.Truth})
+	return atomicfile.Write(path, data, atomicfile.Options{Mode: atomicfile.ModeOf(path, 0o644), Durability: atomicfile.Truth})
 }
 
 // Usage is which files in a vault were encrypted to a key, by their records.

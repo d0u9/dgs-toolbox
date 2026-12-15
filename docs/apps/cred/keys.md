@@ -32,7 +32,8 @@ machine, so they live in a separate folder that can be shared.
 Identity directories are searched recursively. A file is recognised by its
 content, never by its name:
 
-- an age X25519 key file: one or more `AGE-SECRET-KEY-1…` lines;
+- an age key file: one or more `AGE-SECRET-KEY-PQ-1…` (post-quantum) or
+  `AGE-SECRET-KEY-1…` (X25519) lines;
 - an OpenSSH private key (`-----BEGIN OPENSSH PRIVATE KEY-----`), ed25519 or RSA;
 - a PEM RSA private key.
 
@@ -51,8 +52,7 @@ Rules:
   encryption, so a protected one is still matched against recipients; a legacy
   encrypted PEM key does not, and is matched only once unlocked.
 - A private key age cannot decrypt with — ECDSA, an RSA key shorter than 2048
-  bits — is listed as unsupported with the reason. So is a post-quantum age
-  identity.
+  bits — is listed as unsupported with the reason.
 - In an age key file, a line that is neither a key, a comment nor blank is
   listed as invalid, since age refuses such a file.
 - An age plugin identity (`AGE-PLUGIN-…`) is recognised and listed as
@@ -113,13 +113,13 @@ the name; it is not repeated inside the file.
   that is shared, so it holds no secret. `dgs` never writes it by itself; it is
   edited on the keys page or by hand, and is kept as it is when a key is added,
   removed or the host is renamed.
-- `public_key` is an age X25519 recipient (`age1…`), or an `ssh-ed25519` or
+- `public_key` is an age recipient, post-quantum (`age1pq1…`) or X25519
+  (`age1…`), or an `ssh-ed25519` or
   `ssh-rsa` public key. A trailing comment on an SSH key is not part of the key.
   An RSA key shorter than 2048 bits is an error. Other SSH key types, which age
   cannot encrypt to (`ecdsa-sha2-*`, `sk-ssh-ed25519@openssh.com`), are an
-  error, as are `authorized_keys` options before an SSH key. Post-quantum
-  (`age1pq1…`) and plugin (`age1yubikey1…`) recipients are an error naming what
-  they are.
+  error, as are `authorized_keys` options before an SSH key. Plugin
+  (`age1yubikey1…`) recipients are an error naming what they are.
 - The same public key twice in one host is an error.
 - `description` is required and must not be blank: a key is never shown as
   only a string of characters.
@@ -223,7 +223,7 @@ still edited by hand.
 
 | Key | Where | Action |
 | --- | --- | --- |
-| `n` | Identities | **Generate** a new age X25519 identity and register its public key. |
+| `n` | Identities | **Generate** a new age identity and register its public key. |
 | `i` | Identities | **Import** an age identity file from elsewhere and register its keys. |
 | `r` | Identities | **Register** the unregistered identity under the cursor, where it is. |
 | `d` | Identities | **Delete** the identity under the cursor, or only unregister it; see below. |
@@ -242,8 +242,15 @@ directory is not among `identities`, the confirmation says so, since the new
 key would not be found again until it is added; `dgs` does not edit
 `cred/config.json` itself.
 
+- A generated identity has the type `age-keygen` generates by default,
+  post-quantum ML-KEM-768 + X25519 since age v1.4.0. There is no choice of type.
+  age's library exports no default, so `internal/cred/keygen` names the type in
+  one place, reviewed when age is upgraded.
+- A post-quantum public key is about two thousand characters. The page shows it
+  shortened; copying copies it whole. Decrypting with the key elsewhere needs
+  age v1.3.0 or later.
 - A generated file has the layout `age-keygen` writes: `# created:` and
-  `# public key:` comments above the `AGE-SECRET-KEY-1…` line.
+  `# public key:` comments above the `AGE-SECRET-KEY-PQ-1…` line.
 - An imported file must be an age identity file with at least one usable key;
   its content is copied as it is. Importing SSH private keys is not offered —
   they belong in `~/.ssh`.
@@ -279,7 +286,8 @@ For a machine that never runs `dgs`, its public key is pasted in. The form asks
 for the host (the host under the cursor to start with, and choosable from the
 existing hosts), the public key — an `age1…` recipient or an `ssh-ed25519` /
 `ssh-rsa` line — and the description. The public key is a text area: it is
-longer than the form is wide, so it wraps over as many rows as it needs. It is recorded with
+longer than the form is wide, so it wraps, over six rows at most, which
+follow the cursor. It is recorded with
 origin `added`, the date, and an SSH line's comment. The key
 is checked when continuing, and one already listed under any host is refused.
 

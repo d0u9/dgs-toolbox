@@ -499,7 +499,7 @@ func (m keysModel) keyFlowView() string {
 		case actionAdd:
 			lines = append(lines, titleStyle.Render(title), mutedStyle.Render("A public key from another machine: paste an age1… key or an ssh-ed25519 / ssh-rsa line"))
 		default:
-			lines = append(lines, titleStyle.Render(title), mutedStyle.Render("A new age X25519 identity in "+tilde(m.snap.settings.NewIdentityDir)))
+			lines = append(lines, titleStyle.Render(title), mutedStyle.Render("A new post-quantum age identity in "+tilde(m.snap.settings.NewIdentityDir)))
 		}
 		ids := m.fieldIDs()
 		lines = append(lines, "", flow.form.ViewFocusedWidth(ids[:len(ids)-1], true, inner), "")

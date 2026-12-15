@@ -201,6 +201,10 @@ func (m vaultModel) updateAddRecipients(key string) (tea.Model, tea.Cmd) {
 		case len(m.chosenRecipients()) == 0:
 			flow.err = "Check at least one key, or press p for a passphrase."
 		default:
+			if err := seal.CheckRecipients(m.chosenRecipients()); err != nil {
+				flow.err = sentence(err).Error()
+				return m, nil
+			}
 			flow.withPassphrase = false
 			return m, flow.toName()
 		}

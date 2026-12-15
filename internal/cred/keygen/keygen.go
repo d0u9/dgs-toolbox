@@ -25,10 +25,11 @@ type Written struct {
 	PublicKeys []string
 }
 
-// Generate creates a new X25519 identity in dir/name, in the layout
-// age-keygen writes.
+// Generate creates a new identity in dir/name, of the type and in the layout
+// age-keygen writes by default. age exports no default type, so this is the
+// one place that names it: ML-KEM-768 + X25519 since age v1.4.0.
 func Generate(dir, name string, now time.Time) (Written, error) {
-	identity, err := age.GenerateX25519Identity()
+	identity, err := age.GenerateHybridIdentity()
 	if err != nil {
 		return Written{}, err
 	}

@@ -59,18 +59,25 @@ func (m *vaultModel) startMove() {
 		}
 		return
 	}
-	folder := path.Dir(file.Path)
+	flow := &moveFlow{from: file.Path, stage: keyForm}
+	flow.form = newDestinationForm(file.Path, "Move")
+	m.move = flow
+}
+
+// newDestinationForm asks for a name and a folder in the vault, starting as
+// those of from, with the name being edited.
+func newDestinationForm(from, button string) form.Model {
+	folder := path.Dir(from)
 	if folder == "." {
 		folder = ""
 	}
-	flow := &moveFlow{from: file.Path, stage: keyForm}
-	flow.form = form.New(
-		form.Field{ID: vaultNameFieldID, Kind: form.Text, Label: "Name", Value: path.Base(file.Path)},
+	f := form.New(
+		form.Field{ID: vaultNameFieldID, Kind: form.Text, Label: "Name", Value: path.Base(from)},
 		form.Field{ID: vaultFolderFieldID, Kind: form.Text, Label: "Folder", Value: folder},
-		form.Field{ID: continueFieldID, Kind: form.Button, Label: "Move"},
+		form.Field{ID: continueFieldID, Kind: form.Button, Label: button},
 	)
-	flow.form.HandleInteraction("enter")
-	m.move = flow
+	f.HandleInteraction("enter")
+	return f
 }
 
 func moveFieldIDs() []string {
@@ -106,35 +113,10 @@ func (m vaultModel) updateMove(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m vaultModel) updateMoveForm(key string) (tea.Model, tea.Cmd) {
 	flow := m.move
-	ids := moveFieldIDs()
-	if flow.form.IsActive() {
-		// As on the keys page: Enter keeps the edit and goes on, so the form
-		// is filled in one pass.
-		switch key {
-		case "enter", "tab", "down", "shift+tab", "up":
-			flow.form.HandleInteraction("enter")
-			direction := "down"
-			if key == "shift+tab" || key == "up" {
-				direction = "up"
-			}
-			if direction == "down" && flow.form.FocusedID() == ids[len(ids)-2] {
-				flow.form.SetFocusID(continueFieldID)
-				return m, nil
-			}
-			flow.form.UpdateNavigationWithin(ids, direction)
-			if flow.form.FocusedID() != continueFieldID {
-				flow.form.HandleInteraction("enter")
-			}
-			return m, nil
-		}
-		flow.form.HandleInteraction(key)
-		return m, nil
-	}
-	if key == "esc" {
+	switch updateDestinationForm(&flow.form, key) {
+	case destinationCancelled:
 		m.move = nil
-		return m, nil
-	}
-	if flow.form.FocusedID() == continueFieldID && (key == "enter" || key == " ") {
+	case destinationContinued:
 		if err := m.checkMoveForm(); err != nil {
 			flow.err = err.Error()
 			return m, nil
@@ -142,19 +124,65 @@ func (m vaultModel) updateMoveForm(key string) (tea.Model, tea.Cmd) {
 		flow.err = ""
 		flow.dialog = confirm.New(m.moveConfirmConfig())
 		flow.stage = keyConfirm
-		return m, nil
 	}
-	if flow.form.HandleInteraction(key) {
-		return m, nil
-	}
-	flow.form.UpdateNavigationWithin(ids, key)
 	return m, nil
 }
 
+// destinationDecision is what a key did to a destination form.
+type destinationDecision int
+
+const (
+	destinationEditing destinationDecision = iota
+	destinationCancelled
+	destinationContinued
+)
+
+// updateDestinationForm handles a key on a form newDestinationForm made.
+func updateDestinationForm(f *form.Model, key string) destinationDecision {
+	ids := moveFieldIDs()
+	if f.IsActive() {
+		// As on the keys page: Enter keeps the edit and goes on, so the form
+		// is filled in one pass.
+		switch key {
+		case "enter", "tab", "down", "shift+tab", "up":
+			f.HandleInteraction("enter")
+			direction := "down"
+			if key == "shift+tab" || key == "up" {
+				direction = "up"
+			}
+			if direction == "down" && f.FocusedID() == ids[len(ids)-2] {
+				f.SetFocusID(continueFieldID)
+				return destinationEditing
+			}
+			f.UpdateNavigationWithin(ids, direction)
+			if f.FocusedID() != continueFieldID {
+				f.HandleInteraction("enter")
+			}
+			return destinationEditing
+		}
+		f.HandleInteraction(key)
+		return destinationEditing
+	}
+	if key == "esc" {
+		return destinationCancelled
+	}
+	if f.FocusedID() == continueFieldID && (key == "enter" || key == " ") {
+		return destinationContinued
+	}
+	if !f.HandleInteraction(key) {
+		f.UpdateNavigationWithin(ids, key)
+	}
+	return destinationEditing
+}
+
 // moveDestination is where the file goes, relative to the vault root.
-func (m vaultModel) moveDestination() string {
-	name := strings.TrimSpace(m.move.form.Value(vaultNameFieldID))
-	folder := strings.Trim(strings.TrimSpace(m.move.form.Value(vaultFolderFieldID)), "/")
+func (m vaultModel) moveDestination() string { return formDestination(m.move.form) }
+
+// formDestination is the path a destination form names, relative to the vault
+// root.
+func formDestination(f form.Model) string {
+	name := strings.TrimSpace(f.Value(vaultNameFieldID))
+	folder := strings.Trim(strings.TrimSpace(f.Value(vaultFolderFieldID)), "/")
 	folder = filepath.ToSlash(folder)
 	if folder == "" || folder == "." {
 		return name
@@ -163,14 +191,23 @@ func (m vaultModel) moveDestination() string {
 }
 
 func (m vaultModel) checkMoveForm() error {
-	name := strings.TrimSpace(m.move.form.Value(vaultNameFieldID))
+	if m.moveDestination() == m.move.from {
+		return errors.New("It is already there.")
+	}
+	return m.checkDestinationForm(m.move.form)
+}
+
+// checkDestinationForm refuses a destination the vault would not list, one
+// outside it, and one that exists.
+func (m vaultModel) checkDestinationForm(f form.Model) error {
+	name := strings.TrimSpace(f.Value(vaultNameFieldID))
 	if name == "" {
 		return errors.New("Name is required.")
 	}
 	if err := vaultmove.CheckName(name); err != nil {
 		return sentence(err)
 	}
-	folder := strings.Trim(strings.TrimSpace(m.move.form.Value(vaultFolderFieldID)), "/")
+	folder := strings.Trim(strings.TrimSpace(f.Value(vaultFolderFieldID)), "/")
 	for _, part := range strings.Split(filepath.ToSlash(folder), "/") {
 		if part == ".." {
 			return errors.New("The folder must stay inside the vault.")
@@ -179,12 +216,9 @@ func (m vaultModel) checkMoveForm() error {
 	if err := vaultmove.CheckFolder(folder); err != nil {
 		return sentence(err)
 	}
-	if m.moveDestination() == m.move.from {
-		return errors.New("It is already there.")
-	}
 	for _, file := range m.listing.Files {
-		if file.Path == m.moveDestination() {
-			return fmt.Errorf("%s already exists.", m.moveDestination())
+		if file.Path == formDestination(f) {
+			return fmt.Errorf("%s already exists.", file.Path)
 		}
 	}
 	return nil

@@ -115,7 +115,8 @@ func Decrypt(ctx context.Context, source, destination string, ids []age.Identity
 		return err
 	}
 	defer file.Close()
-	decrypted, err := age.Decrypt(armoredOrNot(file), ids...)
+	ciphertext, _ := armoredOrNot(file)
+	decrypted, err := age.Decrypt(ciphertext, ids...)
 	if err != nil {
 		return err
 	}

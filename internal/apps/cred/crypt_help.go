@@ -7,7 +7,8 @@ The long command name encrypt is an alias for e.
 
 Choose at least one host or group. Hosts contribute all their public keys;
 groups contribute all their hosts. Repeat -H and -G to combine recipients;
-duplicate keys are used once. Shared-key warnings do not block encryption. Names ignore case; groups include their g- prefix.
+duplicate keys are used once. Post-quantum keys (age1pq1...) cannot be
+combined with other keys: a host listing both kinds is refused. Shared-key warnings do not block encryption. Names ignore case; groups include their g- prefix.
 Use dgs cred key hosts and dgs cred key groups to list available names.
 
 By default, a file becomes <source>.age beside the source. A directory becomes

@@ -121,3 +121,35 @@ func TestStreamRejectsPartChangesAndCancellation(t *testing.T) {
 		})
 	}
 }
+
+func TestPinnedPublication(t *testing.T) {
+	root, outside := t.TempDir(), t.TempDir()
+	parent := filepath.Join(root, "parent")
+	if err := os.Mkdir(parent, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	dir, err := os.OpenRoot(parent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dir.Close()
+	moved := filepath.Join(root, "moved")
+	err = InDirectory(dir, "copy", 0o600, func(w io.Writer) error {
+		_, err := io.WriteString(w, "synthetic")
+		return err
+	}, func(io.Reader) error {
+		if err := os.Rename(parent, moved); err != nil {
+			return err
+		}
+		return os.Symlink(outside, parent)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(filepath.Join(moved, "copy")); err != nil || string(data) != "synthetic" {
+		t.Fatalf("pinned copy: %q %v", data, err)
+	}
+	if entries, err := os.ReadDir(outside); err != nil || len(entries) != 0 {
+		t.Fatalf("outside directory: %v %v", entries, err)
+	}
+}

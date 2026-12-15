@@ -34,7 +34,7 @@ page opens with no folder and asks for one.
 
 Only the header is read; the payload is not.
 
-- **X25519 recipients (`age1…`) are anonymous.** The header carries a fresh
+- **age recipients (`age1pq1…`, `age1…`) are anonymous.** The header carries a fresh
   ephemeral key per recipient, so the only way to know whether a file is for an
   identity is to try that identity.
 - **SSH recipients carry a four-byte tag** of the public key they are for. A tag
@@ -43,7 +43,7 @@ Only the header is read; the payload is not.
   recipient folder names that host.
 
   Such a match is shown as a hint, labelled as SSH keys only, matched by tag and
-  incomplete: four bytes can collide, and X25519 recipients never appear.
+  incomplete: four bytes can collide, and age recipients never appear.
   A complete record of who a file is for belongs to encrypting (E).
 - **A passphrase-encrypted file** (`age -p`) has a single scrypt stanza.
 
@@ -57,7 +57,7 @@ Each file gets one status, the first that applies:
 | **decryptable** | A usable identity on this machine opens it. The identity is named. |
 | **needs passphrase** | An SSH tag matches a passphrase-protected identity on this machine. |
 | **passphrase** | Encrypted with a passphrase rather than to recipients. |
-| **unsupported** | Every recipient is of a kind `dgs` does not handle: a plugin or post-quantum recipient. |
+| **unsupported** | Every recipient is of a kind `dgs` does not handle: such as a plugin recipient. |
 | **not for this machine** | None of the above. |
 
 The list marks each with a symbol as well as a colour: `✓` decryptable, `⚿`
@@ -78,6 +78,18 @@ selected file: its path, size and modification time, status and the identity
 that opens it, the recipient stanzas in its header by kind and count, and the
 SSH hints above.
 
+## Post-quantum keys
+
+A post-quantum key (`age1pq1…`) is never combined with another kind: one X25519
+or SSH recipient would leave the file open to a quantum computer. When one
+recipient is post-quantum, all must be. Adding, changing recipients, saving a
+copy and `dgs cred e` refuse a mix before writing and name the keys
+that are not post-quantum; none is dropped silently. A file for X25519 and SSH
+keys alone is still written. The rule is `seal.CheckRecipients`.
+
+Checking a host or a group checks all its keys, so one that lists old and new
+keys is refused until one kind is unchecked.
+
 ## Adding a file or folder (E2)
 
 Built before opening files, so the vault has something in it. Changing the
@@ -95,7 +107,7 @@ recipients of a file already there is E3 and not part of this.
    narrow widths shorten or omit that information. Checking a group or a host
    checks every key under it, and a key can then be unchecked on its own; a group or host shows `[x]`, `[-]` or `[ ]` for all,
    some or none of its keys. The keys this machine holds an identity for start
-   checked.
+   checked, only the post-quantum ones when it holds any.
    - `p` opens **Passphrase** instead: the passphrase and a repeat of it, in
      masked fields; an empty one or a mismatch is refused. age does not combine
      a passphrase with recipients, so the checked keys are not used. `Esc`
@@ -238,6 +250,33 @@ Re-encrypting:
    has passed. No copy of the old version is kept: it is exactly what a removed key can still open.
 5. The record is rewritten through a temporary file: `created` and `archive`
    kept, `updated` set, `recipients` replaced. A file without a record gains one.
+
+## Saving a post-quantum copy
+
+`s` on a file encrypts it again, to post-quantum keys, as **another file**. The
+original and its record are only read, so old files are retired one at a time,
+with `d`, once their copies are known to work.
+
+- A **decryptable** file starts straight away; one that **needs a passphrase**
+  asks for that of its protected identity. A **passphrase** file and other
+  statuses are refused.
+- The checklist offers only post-quantum keys. Those of this machine and of the
+  hosts in the file's record start checked. A host without one stays listed,
+  with no keys. At least one checked key must belong to this machine.
+- The **Name** and the **Folder** in the vault follow the rules for moving a
+  file, and start as the original's, which is taken: choosing a free place is
+  the user's part. A destination or record that exists is refused, never
+  replaced. A missing folder is created. A symlink cannot redirect the copy
+  outside the vault. Both files are created in the same open directory.
+  Saving a copy requires hard links for exclusive publication.
+- The confirmation names the recipients, and the recorded ones whose host has no
+  checked key: they open the original but not the copy.
+- The copy is written to a `.dgs-part`, decrypted back with this machine's
+  identities, compared by SHA-256, and only then named. It keeps the format,
+  binary or armored. Its record keeps `comment` and `archive`, and has its own
+  `created`.
+- The two files are independent afterwards: a change to one does not reach the
+  other. Deleting the original does not remove it from git history or a backup.
 
 ## Changing a passphrase
 

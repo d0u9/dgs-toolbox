@@ -619,6 +619,10 @@ func (m Model) render(field Field, focused bool, width int) string {
 // labelWidth is the cell width every label column is rendered in.
 const labelWidth = 16
 
+// textAreaMaxRows is how many rows of a TextArea show at once, so a very long
+// value does not push the other fields off the form.
+const textAreaMaxRows = 6
+
 // textAreaRows lays a one-line value out over as many rows as its width needs.
 // The first row carries the label; continuation rows are indented under the
 // value column.
@@ -644,8 +648,15 @@ func (m Model) textAreaRows(field Field, focused bool, width int) []string {
 		cursor = m.editor.Position()
 	}
 	chunks := chunkRunes(value, inner)
-	rows := make([]string, 0, len(chunks))
-	for index, chunk := range chunks {
+	first, last := 0, len(chunks)
+	if last > textAreaMaxRows {
+		// The rows shown end with the cursor's, or start the value without one.
+		first = max(0, min(cursor/inner, len(chunks)-1)-textAreaMaxRows+1)
+		last = first + textAreaMaxRows
+	}
+	rows := make([]string, 0, last-first)
+	for index := first; index < last; index++ {
+		chunk := chunks[index]
 		text := string(chunk)
 		if cursor >= 0 {
 			start := index * inner
@@ -657,7 +668,7 @@ func (m Model) textAreaRows(field Field, focused bool, width int) []string {
 			}
 		}
 		prefix := strings.Repeat(" ", indent)
-		if index == 0 {
+		if index == first {
 			prefix = marker + labelStyle.Render(field.Label)
 		}
 		rows = append(rows, prefix+style.Render(text))

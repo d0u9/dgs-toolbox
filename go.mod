@@ -3,7 +3,7 @@ module dgs-toolbox
 go 1.27.0
 
 require (
-	filippo.io/age v1.3.2
+	filippo.io/age v1.4.0
 	github.com/aymanbagabas/go-osc52/v2 v2.0.1
 	github.com/blacktop/go-termimg v0.1.26
 	github.com/charmbracelet/bubbles v0.21.1

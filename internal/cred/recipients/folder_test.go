@@ -106,6 +106,11 @@ func hasProblem(t *testing.T, folder Folder, severity Severity, file, fragment s
 func TestParsePublicKey(t *testing.T) {
 	x25519 := ageKey(t)
 	ed := ed25519Key(t)
+	pq, err := age.GenerateHybridIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	hybrid := pq.Recipient().String()
 	for name, test := range map[string]struct {
 		text    string
 		typ     KeyType
@@ -121,7 +126,8 @@ func TestParsePublicKey(t *testing.T) {
 		"garbage":             {text: "hello", refused: "not an age or SSH public key"},
 		"bad age checksum":    {text: x25519[:len(x25519)-1] + otherLast(x25519), refused: "malformed"},
 		"plugin":              {text: "age1yubikey1qwt50d05nh5vutpdzmlg5wn80xq5negm4uj9ghv0snvdd3yysf5yw3rhl3t", refused: "plugin recipients (age1yubikey1…)"},
-		"post-quantum":        {text: "age1pq1qqqq", refused: "post-quantum"},
+		"post-quantum":        {text: hybrid, typ: TypeHybrid, key: hybrid},
+		"bad post-quantum":    {text: "age1pq1qqqq", refused: "malformed"},
 		"options":             {text: `no-pty ` + ed, refused: "options"},
 		"two keys":            {text: ed + "\n" + ed, refused: "more than one"},
 	} {
@@ -142,7 +148,7 @@ func TestParsePublicKey(t *testing.T) {
 		if test.key != "" && key.Key != test.key {
 			t.Errorf("%s: key %q, want %q", name, key.Key, test.key)
 		}
-		if (key.Type == TypeX25519) != (key.Fingerprint == "") {
+		if strings.HasPrefix(key.Key, "age1") != (key.Fingerprint == "") {
 			t.Errorf("%s: fingerprint %q", name, key.Fingerprint)
 		}
 	}

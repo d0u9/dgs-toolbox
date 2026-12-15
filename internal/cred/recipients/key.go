@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"filippo.io/age"
+	"filippo.io/age/agessh"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -14,6 +15,8 @@ import (
 type KeyType string
 
 const (
+	// TypeHybrid is age's post-quantum ML-KEM-768 + X25519 key.
+	TypeHybrid  KeyType = "age-mlkem768x25519"
 	TypeX25519  KeyType = "age-x25519"
 	TypeED25519 KeyType = "ssh-ed25519"
 	TypeRSA     KeyType = "ssh-rsa"
@@ -30,11 +33,19 @@ type PublicKey struct {
 	// Key, so it is what keys are compared by.
 	Key string
 	// Fingerprint is the SHA256 fingerprint ssh-keygen -l shows, for SSH keys.
-	// An age key is short enough to be shown whole and has none.
+	// An age key has none.
 	Fingerprint string
+	recipient   age.Recipient
 }
 
-// ParsePublicKey parses one recipient as written in a host file: an age X25519
+// PostQuantum reports whether a file encrypted to the key resists a quantum
+// computer. Such a key is never combined with one that does not.
+func (k PublicKey) PostQuantum() bool { return k.Type == TypeHybrid }
+
+// Recipient returns the encryption key built when this public key was parsed.
+func (k PublicKey) Recipient() age.Recipient { return k.recipient }
+
+// ParsePublicKey parses one recipient as written in a host file: an age
 // recipient, or an ssh-ed25519 or ssh-rsa public key with an optional trailing
 // comment. Anything age cannot encrypt to is refused with the reason.
 func ParsePublicKey(text string) (PublicKey, error) {
@@ -51,18 +62,24 @@ func ParsePublicKey(text string) (PublicKey, error) {
 func parseAge(text string) (PublicKey, error) {
 	// Bech32's human-readable part runs to the last "1": "age" for an X25519
 	// key, "age1pq" for a post-quantum one, "age1<name>" for a plugin's.
-	switch hrp := text[:strings.LastIndex(text, "1")]; {
-	case hrp == "age":
-	case hrp == "age1pq":
-		return PublicKey{}, errors.New("post-quantum age recipients (age1pq1…) are not supported")
+	var parsed PublicKey
+	var err error
+	switch hrp := text[:strings.LastIndex(text, "1")]; hrp {
+	case "age":
+		parsed.Type = TypeX25519
+		parsed.recipient, err = age.ParseX25519Recipient(text)
+	case "age1pq":
+		parsed.Type = TypeHybrid
+		parsed.recipient, err = age.ParseHybridRecipient(text)
 	default:
 		return PublicKey{}, fmt.Errorf("age plugin recipients (%s1…) are not supported", hrp)
 	}
-	recipient, err := age.ParseX25519Recipient(text)
 	if err != nil {
 		return PublicKey{}, err
 	}
-	return PublicKey{Type: TypeX25519, Key: recipient.String()}, nil
+	// age accepts one spelling of a recipient, so the text is canonical.
+	parsed.Key = text
+	return parsed, nil
 }
 
 func parseSSH(text string) (PublicKey, error) {
@@ -83,6 +100,7 @@ func parseSSH(text string) (PublicKey, error) {
 	}
 	switch key.Type() {
 	case ssh.KeyAlgoED25519:
+		parsed.recipient, err = agessh.NewEd25519Recipient(key)
 	case ssh.KeyAlgoRSA:
 		crypto, ok := key.(ssh.CryptoPublicKey)
 		if !ok {
@@ -95,8 +113,12 @@ func parseSSH(text string) (PublicKey, error) {
 		if bits := rsaKey.N.BitLen(); bits < MinRSABits {
 			return PublicKey{}, fmt.Errorf("RSA key is %d bits, shorter than %d", bits, MinRSABits)
 		}
+		parsed.recipient, err = agessh.NewRSARecipient(key)
 	default:
 		return PublicKey{}, fmt.Errorf("age cannot encrypt to %s keys; use ssh-ed25519, ssh-rsa or an age key", key.Type())
+	}
+	if err != nil {
+		return PublicKey{}, err
 	}
 	return parsed, nil
 }

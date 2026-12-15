@@ -167,7 +167,7 @@ func selectRecipients(folder recipients.Folder, flags dgsapp.Flags) ([]seal.Reci
 				continue
 			}
 			seen[key.Key] = true
-			selected = append(selected, seal.Recipient{PublicKey: key.Key, Host: host.Name, Description: key.Description})
+			selected = append(selected, seal.ForKey(host.Name, key))
 		}
 	}
 	if len(selected) == 0 {

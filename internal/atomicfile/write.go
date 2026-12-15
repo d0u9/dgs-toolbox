@@ -163,6 +163,11 @@ func SyncDirectory(path string) error {
 		return err
 	}
 	defer directory.Close()
+	return SyncOpenDirectory(directory)
+}
+
+// SyncOpenDirectory flushes a pinned directory without resolving its path again.
+func SyncOpenDirectory(directory *os.File) error {
 	if err := directory.Sync(); err != nil && !errors.Is(err, syscall.EINVAL) && !errors.Is(err, syscall.ENOTSUP) {
 		return err
 	}

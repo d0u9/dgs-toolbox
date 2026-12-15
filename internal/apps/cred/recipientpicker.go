@@ -3,6 +3,7 @@ package cred
 import (
 	"dgs-toolbox/internal/text"
 	"fmt"
+	"slices"
 
 	"dgs-toolbox/internal/cred/recipients"
 	"dgs-toolbox/internal/cred/record"
@@ -26,7 +27,7 @@ type recipientRow struct {
 	group   recipients.Group
 	host    recipients.Host
 	key     recipients.Key
-	outside record.Recipient
+	outside seal.Recipient
 }
 
 // recipientPicker is the checklist of groups, hosts and keys a file is
@@ -41,12 +42,13 @@ type recipientPicker struct {
 
 // newRecipientPicker lists the folder's groups and hosts, then the recorded
 // keys it no longer lists. initial are the keys checked to start with; nil
-// checks the keys this machine holds.
+// checks the keys this machine holds, only the post-quantum ones when it holds
+// any, since the two kinds are not combined.
 func newRecipientPicker(folder recipients.Folder, held map[string]bool, initial map[string]bool, outside []record.Recipient) *recipientPicker {
 	p := &recipientPicker{folder: folder, held: held, checked: map[string]bool{}, list: scrolllist.New()}
 	p.list.InlineDetail(true)
 	if initial == nil {
-		initial = held
+		initial = preferPostQuantum(folder, held)
 	}
 	for _, group := range folder.Groups {
 		p.rows = append(p.rows, recipientRow{kind: rowGroup, group: group})
@@ -61,13 +63,40 @@ func newRecipientPicker(folder recipients.Folder, held map[string]bool, initial 
 		}
 	}
 	for _, r := range outside {
-		p.rows = append(p.rows, recipientRow{kind: rowOutside, outside: r})
+		p.rows = append(p.rows, recipientRow{kind: rowOutside, outside: seal.FromRecord(r)})
 		if initial[r.PublicKey] {
 			p.checked[r.PublicKey] = true
 		}
 	}
 	p.refresh()
 	return p
+}
+
+func preferPostQuantum(folder recipients.Folder, held map[string]bool) map[string]bool {
+	preferred := map[string]bool{}
+	for _, host := range postQuantumFolder(folder).Hosts {
+		for _, key := range host.Keys {
+			if held[key.Key] {
+				preferred[key.Key] = true
+			}
+		}
+	}
+	if len(preferred) == 0 {
+		return held
+	}
+	return preferred
+}
+
+// postQuantumFolder is the folder with only its post-quantum keys. A host left
+// without a key stays, so it is seen to be missing.
+func postQuantumFolder(folder recipients.Folder) recipients.Folder {
+	hosts := make([]recipients.Host, len(folder.Hosts))
+	for i, host := range folder.Hosts {
+		host.Keys = slices.DeleteFunc(slices.Clone(host.Keys), func(key recipients.Key) bool { return !key.PostQuantum() })
+		hosts[i] = host
+	}
+	folder.Hosts = hosts
+	return folder
 }
 
 // rowKeys are the public keys a row stands for.
@@ -169,10 +198,10 @@ func (p *recipientPicker) chosen() []seal.Recipient {
 		switch {
 		case row.kind == rowKey && p.checked[row.key.Key] && !seen[row.key.Key]:
 			seen[row.key.Key] = true
-			chosen = append(chosen, seal.Recipient{PublicKey: row.key.Key, Host: row.host.Name, Description: row.key.Description})
+			chosen = append(chosen, seal.ForKey(row.host.Name, row.key))
 		case row.kind == rowOutside && p.checked[row.outside.PublicKey] && !seen[row.outside.PublicKey]:
 			seen[row.outside.PublicKey] = true
-			chosen = append(chosen, seal.Recipient{PublicKey: row.outside.PublicKey, Host: row.outside.Host, Description: row.outside.Description})
+			chosen = append(chosen, row.outside)
 		}
 	}
 	return chosen

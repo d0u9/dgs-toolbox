@@ -20,9 +20,9 @@ has its own implementation plan.
   because it uses only local identities.
 - **More key metadata** — kind (SSH user or host key), status (active or
   retired), history. Added when something needs them.
-- **Post-quantum age keys** (`age1pq1…`). Not used. age will not mix them with
-  other recipients in one file, so supporting them would shape how recipients
-  are chosen.
+- **Marking files still encrypted to X25519 or SSH keys** in the vault list, to
+  show what is left to retire.
+- **Saving a passphrase file as a post-quantum copy.**
 - **Age plugin identities** — YubiKey, Secure Enclave, TPM. Would have to be
   compiled into `dgs` rather than run as plugins.
 

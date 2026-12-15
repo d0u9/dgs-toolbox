@@ -471,6 +471,9 @@ func (m vaultModel) updateKey(key string) (tea.Model, tea.Cmd) {
 	case "e":
 		cmd := m.startEdit()
 		return m, cmd
+	case "s":
+		cmd := m.startCopy()
+		return m, cmd
 	case "m":
 		cmd := m.startComment()
 		return m, cmd
@@ -869,7 +872,7 @@ func (m vaultModel) fileDetail(file vault.File, report vault.Report, width int) 
 		for _, host := range report.Hosts {
 			lines = append(lines, host)
 		}
-		lines = append(lines, text.Wrapped(mutedStyle.Render("SSH keys only, matched by a four-byte tag; X25519 recipients are not shown."), width)...)
+		lines = append(lines, text.Wrapped(mutedStyle.Render("SSH keys only, matched by a four-byte tag; age recipients are not shown."), width)...)
 	}
 	return lines
 }
@@ -911,6 +914,9 @@ func (m vaultModel) Status() workspace.Status {
 	}
 	if m.edit != nil && m.edit.rekey {
 		return workspace.Status{Left: "CHANGE PASSPHRASE", Center: m.edit.file.Path, Right: "tab Field  ↵ Continue  esc Cancel"}
+	}
+	if m.edit != nil && m.edit.saveCopy {
+		return m.copyStatus()
 	}
 	if m.edit != nil {
 		return workspace.Status{Left: "CHANGE RECIPIENTS", Center: m.edit.file.Path, Right: "↑↓ Move  space Check  ↵ Continue  esc Cancel"}
@@ -955,7 +961,7 @@ func (m vaultModel) Status() workspace.Status {
 	if center == "" {
 		center = m.summary()
 	}
-	right := "↑↓ Move  ↵ Open  e Recipients  m Comment  r Rename  d Delete  a Add  p Publish"
+	right := "↑↓ Move  ↵ Open  e Recipients  s Save copy  m Comment  r Rename  d Delete  a Add  p Publish"
 	if _, report, ok := m.selectedFile(); ok && report.Status == vault.Passphrase {
 		right = "↑↓ Move  ↵ Open  e Passphrase  m Comment  r Rename  d Delete  a Add  p Publish"
 	}

@@ -14,6 +14,7 @@ import (
 	"dgs-toolbox/internal/cred/seal"
 	"dgs-toolbox/internal/cred/vault"
 	"dgs-toolbox/internal/tui/confirm"
+	"dgs-toolbox/internal/tui/form"
 	"dgs-toolbox/internal/tui/pageactions"
 
 	"dgs-toolbox/internal/tui/textedit"
@@ -29,14 +30,21 @@ const (
 	// editChangePassphrase asks for the current passphrase of a passphrase
 	// file and the new one, twice.
 	editChangePassphrase
+	// editDestination asks where a copy goes.
+	editDestination
 	editConfirm
 	editRunning
 )
 
 // editFlow is changing the recipients of a file already in the vault, or the
-// passphrase of a file encrypted with one.
+// passphrase of a file encrypted with one, or saving a copy of a file for
+// post-quantum keys.
 type editFlow struct {
 	stage editStage
+	// saveCopy writes another file and leaves this one as it is; destination
+	// is the form naming it.
+	saveCopy    bool
+	destination form.Model
 	// rekey is changing a passphrase; fields are the current, new and repeated
 	// passphrases and field the one focused.
 	rekey  bool
@@ -70,12 +78,14 @@ type resealedMsg struct {
 }
 
 // startEdit begins changing the recipients of the file under the cursor.
-func (m *vaultModel) startEdit() tea.Cmd {
+func (m *vaultModel) startEdit() tea.Cmd { return m.beginEdit(false) }
+
+func (m *vaultModel) beginEdit(saveCopy bool) tea.Cmd {
 	file, report, ok := m.selectedFile()
 	if !ok {
 		return nil
 	}
-	flow := &editFlow{file: file, path: filepath.Join(m.root, filepath.FromSlash(file.Path))}
+	flow := &editFlow{saveCopy: saveCopy, file: file, path: filepath.Join(m.root, filepath.FromSlash(file.Path))}
 	switch report.Status {
 	case vault.Decryptable:
 		flow.stage = editRecipients
@@ -96,6 +106,10 @@ func (m *vaultModel) startEdit() tea.Cmd {
 		flow.input.EchoCharacter = '•'
 		flow.input.Focus()
 	case vault.Passphrase:
+		if saveCopy {
+			m.notice = "! A passphrase file has no keys to replace; e changes its passphrase"
+			return nil
+		}
 		flow.rekey = true
 		flow.stage = editChangePassphrase
 		for i := range flow.fields {
@@ -111,7 +125,7 @@ func (m *vaultModel) startEdit() tea.Cmd {
 		m.notice = "Still checking this file"
 		return nil
 	default:
-		m.notice = "! Recipients can only be changed for a file this machine opens; this is " + report.Status.String()
+		m.notice = "! Only a file this machine opens can be re-encrypted; this is " + report.Status.String()
 		return nil
 	}
 
@@ -130,6 +144,9 @@ func (m *vaultModel) startEdit() tea.Cmd {
 		}
 	}
 	flow.choose = newRecipientPicker(m.snap.folder, m.snap.held, initial, outside)
+	if saveCopy {
+		flow.choose = m.copyPicker(flow.recorded)
+	}
 	m.edit = flow
 	if flow.stage == editPassphrase {
 		return textedit.Blink
@@ -158,6 +175,8 @@ func (m vaultModel) updateEdit(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	switch flow.stage {
+	case editDestination:
+		return m.updateCopyDestination(key)
 	case editPassphrase:
 		switch key.String() {
 		case "esc":
@@ -184,6 +203,9 @@ func (m vaultModel) updateEdit(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "esc":
 			m.edit = nil
 		case "enter":
+			if flow.saveCopy {
+				return m.toCopyDestination()
+			}
 			return m.confirmEdit()
 		default:
 			flow.choose.update(key.String())
@@ -196,6 +218,9 @@ func (m vaultModel) updateEdit(msg tea.Msg) (tea.Model, tea.Cmd) {
 			flow.stage = editRecipients
 			if flow.rekey {
 				flow.stage = editChangePassphrase
+			}
+			if flow.saveCopy {
+				flow.stage = editDestination
 			}
 		case confirm.Confirmed:
 			flow.stage = editRunning
@@ -285,19 +310,30 @@ func describe(r seal.Recipient) string {
 	return name
 }
 
+// checkEditKeys refuses checked keys the file cannot be encrypted to and
+// checked with.
+func (m vaultModel) checkEditKeys() error {
+	chosen := m.edit.choose.chosen()
+	switch {
+	case m.snap.folder.Errors():
+		return errors.New("The recipient folder has errors; fix them in dgs cred keys first.")
+	case len(chosen) == 0:
+		return errors.New("Check at least one key.")
+	case !m.edit.choose.mine():
+		return errors.New("Keep at least one key this machine can decrypt, so the new file can be verified.")
+	}
+	if err := seal.CheckRecipients(chosen); err != nil {
+		return sentence(err)
+	}
+	return nil
+}
+
 // confirmEdit checks the new recipients and asks before re-encrypting.
 func (m vaultModel) confirmEdit() (tea.Model, tea.Cmd) {
 	flow := m.edit
 	chosen := flow.choose.chosen()
-	switch {
-	case m.snap.folder.Errors():
-		flow.err = "The recipient folder has errors; fix them in dgs cred keys first."
-		return m, nil
-	case len(chosen) == 0:
-		flow.err = "Check at least one key."
-		return m, nil
-	case !flow.choose.mine():
-		flow.err = "Keep at least one key this machine can decrypt, so the replacement can be verified."
+	if err := m.checkEditKeys(); err != nil {
+		flow.err = err.Error()
 		return m, nil
 	}
 	after := map[string]bool{}
@@ -363,7 +399,11 @@ func (m vaultModel) runEdit() tea.Cmd {
 			return resealedMsg{result: result, err: err}
 		}
 	}
-	request := seal.ResealRequest{Path: flow.path, Recipients: flow.choose.chosen()}
+	chosen := flow.choose.chosen()
+	source, destination := flow.path, ""
+	if flow.saveCopy {
+		destination = filepath.Join(m.root, filepath.FromSlash(formDestination(flow.destination)))
+	}
 	unlocked, snap := flow.unlocked, m.snap
 	return func() tea.Msg {
 		var usable []age.Identity
@@ -377,9 +417,14 @@ func (m vaultModel) runEdit() tea.Cmd {
 		if unlocked != nil {
 			usable = append(usable, unlocked)
 		}
-		request.Open, request.Verify = usable, usable
-		result, err := seal.Reseal(request)
-		return resealedMsg{result: result, count: len(request.Recipients), err: err}
+		var result seal.Result
+		var err error
+		if destination != "" {
+			result, err = seal.Copy(seal.CopyRequest{Root: m.root, Source: source, Destination: destination, Open: usable, Recipients: chosen, Verify: usable})
+		} else {
+			result, err = seal.Reseal(seal.ResealRequest{Path: source, Open: usable, Recipients: chosen, Verify: usable})
+		}
+		return resealedMsg{result: result, count: len(chosen), err: err}
 	}
 }
 
@@ -388,6 +433,9 @@ func (m vaultModel) finishEdit(msg resealedMsg) (tea.Model, tea.Cmd) {
 	if msg.err != nil {
 		flow.stage = editRecipients
 		flow.err = msg.err.Error()
+		if flow.saveCopy {
+			flow.stage = editDestination
+		}
 		if flow.rekey {
 			flow.stage = editChangePassphrase
 			var noMatch *age.NoIdentityMatchError
@@ -409,6 +457,11 @@ func (m vaultModel) finishEdit(msg resealedMsg) (tea.Model, tea.Cmd) {
 	if flow.rekey {
 		m.notice = fmt.Sprintf("Changed the passphrase of %s (%s)", name, state)
 	}
+	if flow.saveCopy {
+		to := formDestination(flow.destination)
+		m.notice = fmt.Sprintf("Saved %s for %s (%s) · %s is unchanged", to, text.Plural(msg.count, "key"), state, name)
+		m.selectPath = to
+	}
 	scan := m.scan(m.root)
 	return m, scan
 }
@@ -417,6 +470,9 @@ func (m vaultModel) editView() string {
 	flow := m.edit
 	if flow.stage == editConfirm {
 		return flow.dialog.ViewSize(min(96, m.width-4), m.height)
+	}
+	if flow.saveCopy && flow.stage != editPassphrase {
+		return m.copyView()
 	}
 	w, h := pickerSize(m.width, m.height)
 	inner := max(1, w-4)
