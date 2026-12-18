@@ -52,7 +52,9 @@ Rules:
   encryption, so a protected one is still matched against recipients; a legacy
   encrypted PEM key does not, and is matched only once unlocked.
 - A private key age cannot decrypt with — ECDSA, an RSA key shorter than 2048
-  bits — is listed as unsupported with the reason.
+  bits — is listed as unsupported with the reason. Its SSH public key and
+  fingerprint are still shown when available. Press `c` to copy the public
+  key. This does not make it eligible for age registration or encryption.
 - In an age key file, a line that is neither a key, a comment nor blank is
   listed as invalid, since age refuses such a file.
 - An age plugin identity (`AGE-PLUGIN-…`) is recognised and listed as
@@ -60,7 +62,7 @@ Rules:
   external program, which `dgs` does not do.
 
 The public key of each identity is derived from it. An identity whose public
-key matches a recipient belongs to that recipient's host; one matching no
+key matches a recipient belongs to that recipient's host; an eligible age key matching no
 recipient is shown as **unregistered**, with its public key, so it can be added
 to the recipient folder.
 
@@ -190,7 +192,8 @@ the left, the selected entry on the right.
   `:line` for an age key), then its type, status and the host it matches or
   *unregistered*. The right shows the path, type, status and reason, matching
   host and key description, warnings, the full public key and an SSH key's
-  fingerprint. An unregistered identity says to add its public key to
+  fingerprint. Use `PgUp` and `PgDn` to scroll long details.
+  An unregistered identity says to add its public key to
   `hosts/<name>.json`.
 - **Hosts** — each host, marked `!` when it has warnings. The right shows the
   file, the groups it belongs to, its comment or that it has none, its warnings, and its keys as a list: the

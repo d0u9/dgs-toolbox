@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"dgs-toolbox/internal/cred/opened"
 	"dgs-toolbox/internal/cred/seal"
 
 	"filippo.io/age"
@@ -67,7 +68,7 @@ func TestOpenArchiveAndMask(t *testing.T) {
 	folder := filepath.Join(t.TempDir(), "nas-keys")
 	_, private, _ := ed25519.GenerateKey(rand.Reader)
 	block, _ := ssh.MarshalPrivateKey(private, "")
-	writeFile(t, filepath.Join(folder, "id_ed25519"), string(pem.EncodeToMemory(block)), 0o600)
+	writeFile(t, filepath.Join(folder, "id_ed25519"), "# example\n"+string(pem.EncodeToMemory(block)), 0o600)
 	writeFile(t, filepath.Join(folder, "notes.txt"), "line one\n\x1b[31mred\x1b[0m\n", 0o644)
 	if _, err := seal.Seal(seal.Request{Source: folder, Destination: filepath.Join(f.vaultDir, "nas-keys.tar.gz.age"), Recipients: []seal.Recipient{{PublicKey: f.mine.Recipient().String(), Host: "laptop", Description: "Main"}}}); err != nil {
 		t.Fatal(err)
@@ -98,7 +99,7 @@ func TestOpenArchiveAndMask(t *testing.T) {
 	// the second the folder inside it.
 	m = vaultKeys(t, m, "j", "j")
 	screen = ansi.Strip(m.View())
-	if !strings.Contains(screen, "Content hidden") || strings.Contains(screen, "BEGIN OPENSSH") || !strings.Contains(screen, "ssh-ed25519") {
+	if !strings.Contains(screen, "Content hidden") || strings.Contains(screen, "BEGIN OPENSSH") || !strings.Contains(screen, "ssh-ed25519") || !strings.Contains(screen, "Public key · c Copy") {
 		t.Errorf("masked preview:\n%s", screen)
 	}
 	m = vaultKeys(t, m, "v")
@@ -113,7 +114,7 @@ func TestOpenArchiveAndMask(t *testing.T) {
 		t.Errorf("escape sequence reached the view")
 	}
 
-	// c copies text, and refuses the private key.
+	// c copies text or the public part of a private key.
 	var copied []string
 	m.copy = func(text string) error {
 		copied = append(copied, text)
@@ -125,7 +126,8 @@ func TestOpenArchiveAndMask(t *testing.T) {
 	}
 	m = vaultKeys(t, m, "k")
 	m = send(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("c")})
-	if len(copied) != 1 || !strings.Contains(m.notice, "Private keys are not copied") {
+	signer, _ := ssh.NewSignerFromKey(private)
+	if len(copied) != 2 || copied[1] != strings.TrimSpace(string(ssh.MarshalAuthorizedKey(signer.PublicKey()))) {
 		t.Errorf("copy key: %q notice %q", copied, m.notice)
 	}
 	m = vaultKeys(t, m, "j")
@@ -224,5 +226,33 @@ func TestIdleCloseAndShellClose(t *testing.T) {
 	m.Close()
 	if !bytes.Equal(data, []byte{0, 0, 0}) {
 		t.Error("Close did not clear")
+	}
+}
+
+func TestCopyAgePublicKeys(t *testing.T) {
+	first, _ := age.GenerateX25519Identity()
+	second, _ := age.GenerateHybridIdentity()
+	for _, tc := range []struct{ data, want string }{
+		{first.String() + "\n" + second.String(), first.Recipient().String() + "\n" + second.Recipient().String()},
+		{"AGE-SECRET-KEY-1INVALID", ""},
+		{"# example\n-----BEGIN OPENSSH PRIVATE KEY-----\ninvalid", ""},
+	} {
+		file, err := opened.Expand("keys", []byte(tc.data), 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := newVaultModel()
+		m.open = &openFile{opened: file}
+		m.rebuildContents()
+		var copied string
+		m.copy = func(value string) error { copied = value; return nil }
+		cmd := m.copyEntry()
+		if cmd != nil {
+			cmd()
+		}
+		if copied != tc.want || (tc.want == "" && cmd != nil) {
+			t.Fatal("expected only derived public keys, no copy on parse failure")
+		}
+		file.Close()
 	}
 }

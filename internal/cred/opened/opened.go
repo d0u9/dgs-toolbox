@@ -72,6 +72,8 @@ type Entry struct {
 	SHA256 [32]byte
 	// Unsafe explains a KindUnsafe entry.
 	Unsafe string
+	// Identities holds public metadata parsed once from this entry.
+	Identities []identities.Identity
 }
 
 // Opened is a decrypted file held in memory.
@@ -329,7 +331,8 @@ func closeEntries(entries []Entry) {
 // fileEntry copies content into a new entry and recognises it.
 func fileEntry(name string, mode fs.FileMode, content []byte) Entry {
 	data := append([]byte(nil), content...)
-	return Entry{Path: name, Kind: Classify(data), Mode: mode, Size: int64(len(data)), Data: data, SHA256: sha256.Sum256(data)}
+	ids := identities.Parse(data)
+	return Entry{Path: name, Kind: classify(data, ids), Identities: ids, Mode: mode, Size: int64(len(data)), Data: data, SHA256: sha256.Sum256(data)}
 }
 
 // withParents adds the directories an archive's names imply but it does not
@@ -353,16 +356,24 @@ func withParents(entries []Entry) []Entry {
 	return entries
 }
 
-// Classify recognises content as a key, text or something else.
-func Classify(data []byte) Kind {
-	for _, identity := range identities.Parse(data) {
-		if identity.Line == 0 {
+// PublicKeys returns only derived public keys, in file order.
+func (e Entry) PublicKeys() []string {
+	var keys []string
+	for _, id := range e.Identities {
+		if id.Public.Key != "" {
+			keys = append(keys, id.Public.Key)
+		}
+	}
+	return keys
+}
+
+func classify(data []byte, ids []identities.Identity) Kind {
+	// A malformed key must never fall through to plain text copying.
+	if len(ids) > 0 {
+		if ids[0].Line == 0 {
 			return KindSSHPrivate
 		}
-		// A note that merely mentions AGE-SECRET-KEY-1 is text, not a key.
-		if identity.Status != identities.Invalid {
-			return KindAgeKey
-		}
+		return KindAgeKey
 	}
 	if _, _, _, _, err := ssh.ParseAuthorizedKey(data); err == nil {
 		return KindSSHPublic

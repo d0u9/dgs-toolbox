@@ -99,7 +99,7 @@ func (m *keysModel) startKeyFlow(action keyAction) tea.Cmd {
 	switch action {
 	case actionRegister:
 		identity, ok := m.selectedIdentity()
-		if !ok || identity.Public.Key == "" || len(identities.Matches(identity, m.snap.folder)) > 0 {
+		if !ok || !identity.CanRegister(m.snap.folder) {
 			m.notice = "! Select an unregistered identity to register it"
 			return nil
 		}

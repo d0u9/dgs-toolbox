@@ -251,7 +251,7 @@ func TestClassify(t *testing.T) {
 		"binary":       {"a\x00b", KindOther},
 		"invalid utf8": {"\xff\xfe", KindOther},
 	} {
-		if got := Classify([]byte(test.data)); got != test.kind {
+		if got := fileEntry(name, 0, []byte(test.data)).Kind; got != test.kind {
 			t.Errorf("%s: %s, want %s", name, got, test.kind)
 		}
 	}

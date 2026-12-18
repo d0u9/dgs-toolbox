@@ -73,10 +73,11 @@ type keysModel struct {
 	// within the same host keeps the key selection.
 	keysHost string
 
-	fields    datafield.Navigator
-	pendingGG bool
-	notice    string
-	copy      func(string) error
+	fields       datafield.Navigator
+	detailOffset int
+	pendingGG    bool
+	notice       string
+	copy         func(string) error
 	// keyFlow is generating, importing or registering a key while it is open.
 	keyFlow *keyFlow
 	// deleteFlow is the confirmation in front of a delete while it is open.
@@ -201,6 +202,10 @@ func (m keysModel) updateKey(key string) (tea.Model, tea.Cmd) {
 	m.notice = ""
 	if m.tab == tabGroups && (key == "n" || key == "e" || key == "r") {
 		m.startGroupFlow(key)
+		return m, nil
+	}
+	if m.tab == tabIdentities && (key == "pgup" || key == "pgdown") {
+		m.scrollIdentity(key)
 		return m, nil
 	}
 	switch key {
@@ -514,7 +519,7 @@ func identityLabel(identity identities.Identity) string {
 
 func (m keysModel) identitySummary(identity identities.Identity) string {
 	parts := []string{identity.Kind, identity.Status.String()}
-	if identity.Public.Key != "" {
+	if identity.Public.Recipient() != nil {
 		if matches := identities.Matches(identity, m.snap.folder); len(matches) > 0 {
 			parts = append(parts, matches[0].Host)
 		} else {
@@ -565,6 +570,7 @@ func (m keysModel) selectedKey() (recipients.Key, bool) {
 
 // syncKeys rebuilds the Hosts key list when the selected host changes.
 func (m *keysModel) syncKeys() {
+	m.detailOffset = 0
 	host, ok := m.selectedHost()
 	if !ok {
 		m.keys.SetItems(nil)
@@ -744,7 +750,12 @@ func (m keysModel) rightColumn(width int) string {
 	switch m.tab {
 	case tabIdentities:
 		identity := m.snap.scan.Identities[index]
-		return fieldset.View(strings.ToUpper(filepath.Base(identity.Path)), text.Fit(strings.Join(m.identityDetail(identity, inner), "\n"), m.height-2, inner), width)
+		lines, offset := m.identityPage(identity, inner, m.detailOffset)
+		legend := strings.ToUpper(filepath.Base(identity.Path))
+		if offset > 0 || len(lines) > m.height-2 {
+			legend += " · PgUp/PgDn"
+		}
+		return fieldset.View(legend, text.Fit(strings.Join(lines, "\n"), m.height-2, inner), width)
 	case tabHosts:
 		host := m.snap.folder.Hosts[index]
 		top := m.headerHeight()
@@ -768,6 +779,25 @@ func (m keysModel) keysPane(width, height int) string {
 	return fieldset.ViewFocused("KEYS", text.Fit(strings.Join(lines, "\n"), height-2, inner), width, focused)
 }
 
+func (m *keysModel) scrollIdentity(key string) {
+	identity, ok := m.selectedIdentity()
+	if !ok || m.tooSmall() {
+		return
+	}
+	_, width := m.columns()
+	step := m.height - 2
+	if key == "pgup" {
+		step = -step
+	}
+	_, m.detailOffset = m.identityPage(identity, width-4, m.detailOffset+step)
+}
+
+func (m keysModel) identityPage(identity identities.Identity, width, offset int) ([]string, int) {
+	lines := m.identityDetail(identity, width)
+	offset = max(0, min(offset, len(lines)-(m.height-2)))
+	return lines[offset:], offset
+}
+
 func (m keysModel) identityDetail(identity identities.Identity, width int) []string {
 	path := tilde(identity.Path)
 	if identity.Line > 0 {
@@ -779,7 +809,7 @@ func (m keysModel) identityDetail(identity identities.Identity, width int) []str
 		status += " — " + identity.Message
 	}
 	lines = append(lines, text.Wrapped(property("Status", status), width)...)
-	if identity.Public.Key != "" {
+	if identity.Public.Recipient() != nil {
 		matches := identities.Matches(identity, m.snap.folder)
 		if len(matches) == 0 {
 			lines = append(lines, warnStyle.Render(property("Host", "unregistered")))
@@ -794,7 +824,7 @@ func (m keysModel) identityDetail(identity identities.Identity, width int) []str
 	}
 	if identity.Public.Key != "" {
 		lines = append(lines, "", titleStyle.Render("Public key"))
-		lines = append(lines, text.Wrapped(shownKey(identity.Public), width)...)
+		lines = append(lines, text.Wrapped(identity.Public.Key, width)...)
 		if identity.Public.Fingerprint != "" {
 			lines = append(lines, mutedStyle.Render(identity.Public.Fingerprint))
 		}
@@ -855,7 +885,7 @@ func (m keysModel) Status() workspace.Status {
 		right = "↑↓ Move  n New  i Import  [ ] Tab"
 		if identity, ok := m.selectedIdentity(); ok && identity.Public.Key != "" {
 			right = "↑↓ Move  c Copy  d Delete  n New  i Import"
-			if len(identities.Matches(identity, m.snap.folder)) == 0 {
+			if identity.CanRegister(m.snap.folder) {
 				right = "↑↓ Move  r Register  c Copy  d Delete  n New"
 			}
 		}
@@ -868,7 +898,7 @@ func (m keysModel) summary() string {
 	case tabIdentities:
 		unregistered := 0
 		for _, identity := range m.snap.scan.Identities {
-			if identity.Public.Key != "" && len(identities.Matches(identity, m.snap.folder)) == 0 {
+			if identity.CanRegister(m.snap.folder) {
 				unregistered++
 			}
 		}

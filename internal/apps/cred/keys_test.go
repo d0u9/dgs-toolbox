@@ -1,7 +1,9 @@
 package cred
 
 import (
+	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/elliptic"
 	"crypto/rand"
 	"encoding/pem"
 	"errors"
@@ -648,5 +650,58 @@ func TestHostComment(t *testing.T) {
 	}
 	if view := ansi.Strip(m.View()); !strings.Contains(view, "under the desk") {
 		t.Errorf("hosts view:\n%s", view)
+	}
+}
+
+func TestIdentityDetailPaging(t *testing.T) {
+	f := newFixture(t)
+	key, _ := age.GenerateHybridIdentity()
+	writeFile(t, filepath.Join(filepath.Dir(f.path), "keys", "a.txt"), key.String(), 0o600)
+	m := loadedModel(t, f.path)
+	updated, _ := m.Update(tea.WindowSizeMsg{Width: 80, Height: 15})
+	m = updated.(keysModel)
+	first := view(m)
+	m, _ = press(t, m, "pgdown")
+	if view(m) == first || !strings.Contains(first, "PgUp/PgDn") {
+		t.Fatal("long public key must be scrollable")
+	}
+	m, _ = press(t, m, "pgup")
+	if view(m) != first {
+		t.Fatal("page up did not restore the first page")
+	}
+}
+
+func TestECDSAPublicKeyWithoutAgeRegistration(t *testing.T) {
+	f := newFixture(t)
+	key, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	block, err := ssh.MarshalPrivateKeyWithPassphrase(key, "", []byte("example"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(filepath.Dir(f.path), "keys", "a.pem"), string(pem.EncodeToMemory(block)), 0o600)
+	m := loadedModel(t, f.path)
+	public, err := ssh.NewPublicKey(&key.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if screen := view(m); !strings.Contains(screen, ssh.FingerprintSHA256(public)) || strings.Contains(m.Status().Right, "Register") {
+		t.Fatal("expected SSH fingerprint and no age registration")
+	}
+	var copied string
+	m.copy = func(value string) error { copied = value; return nil }
+	m, cmd := press(t, m, "c")
+	if cmd == nil {
+		t.Fatal("copy unavailable")
+	}
+	cmd()
+	if copied != strings.TrimSpace(string(ssh.MarshalAuthorizedKey(public))) {
+		t.Fatal("wrong SSH public key")
+	}
+	m, _ = press(t, m, "r")
+	if m.keyFlow != nil {
+		t.Fatal("ECDSA registration opened")
 	}
 }

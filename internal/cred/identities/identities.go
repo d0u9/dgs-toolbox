@@ -6,7 +6,6 @@
 package identities
 
 import (
-	"bufio"
 	"bytes"
 	"crypto/ed25519"
 	"crypto/rsa"
@@ -162,21 +161,20 @@ func Discover(dirs []string, options Options) Scan {
 // Parse returns the identities in one file's content, with no Path. Content
 // that is not a private key returns none.
 func Parse(data []byte) []Identity {
-	trimmed := bytes.TrimSpace(data)
-	switch {
-	case bytes.HasPrefix(trimmed, []byte("-----BEGIN ")) && bytes.Contains(firstLine(trimmed), []byte("PRIVATE KEY-----")):
-		return []Identity{parseSSH(trimmed)}
-	case containsAgeKey(data):
+	hasAge := false
+	for raw := range bytes.Lines(data) {
+		line := bytes.TrimSpace(raw)
+		if bytes.HasPrefix(line, []byte("-----BEGIN ")) && bytes.Contains(line, []byte("PRIVATE KEY-----")) {
+			return []Identity{parseSSH(bytes.TrimSpace(data))}
+		}
+		if bytes.HasPrefix(line, []byte(ageAnySecretStart)) || bytes.HasPrefix(line, []byte(agePluginPrefix)) {
+			hasAge = true
+		}
+	}
+	if hasAge {
 		return parseAge(data)
 	}
 	return nil
-}
-
-func firstLine(data []byte) []byte {
-	if i := bytes.IndexByte(data, '\n'); i >= 0 {
-		return data[:i]
-	}
-	return data
 }
 
 const (
@@ -186,24 +184,14 @@ const (
 	ageAnySecretStart = "AGE-SECRET-KEY-"
 )
 
-func containsAgeKey(data []byte) bool {
-	scanner := bufio.NewScanner(bytes.NewReader(data))
-	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
-		if strings.HasPrefix(line, ageAnySecretStart) || strings.HasPrefix(line, agePluginPrefix) {
-			return true
-		}
-	}
-	return false
-}
-
 // parseAge reads an age identity file: one key per line, # comments and blank
 // lines ignored. Other lines are reported, since age itself refuses the file.
 func parseAge(data []byte) []Identity {
 	var found []Identity
-	scanner := bufio.NewScanner(bytes.NewReader(data))
-	for number := 1; scanner.Scan(); number++ {
-		line := strings.TrimSpace(scanner.Text())
+	number := 0
+	for raw := range bytes.Lines(data) {
+		number++
+		line := string(bytes.TrimSpace(raw))
 		identity := Identity{Line: number, Kind: "age"}
 		switch {
 		case line == "" || strings.HasPrefix(line, "#"):
@@ -263,7 +251,6 @@ func parseSSH(data []byte) Identity {
 			// Legacy encrypted PEM keeps no public key outside the encryption.
 			return identity
 		}
-		identity.Kind = missing.PublicKey.Type()
 		return derived(identity, missing.PublicKey)
 	case err != nil:
 		identity.Status, identity.Message = Invalid, err.Error()
@@ -274,27 +261,21 @@ func parseSSH(data []byte) Identity {
 		identity.Status, identity.Message = Unsupported, err.Error()
 		return identity
 	}
-	identity.Kind = signer.PublicKey().Type()
-	switch raw.(type) {
-	case *rsa.PrivateKey, ed25519.PrivateKey, *ed25519.PrivateKey:
-	default:
-		identity.Status = Unsupported
-		identity.Message = fmt.Sprintf("age cannot decrypt with %s keys", identity.Kind)
-		return identity
-	}
 	return derived(identity, signer.PublicKey())
 }
 
-// derived sets the public key, or marks the identity unsupported when age
-// cannot use it, such as an RSA key shorter than recipients.MinRSABits.
 func derived(identity Identity, key ssh.PublicKey) Identity {
-	public, err := recipients.ParsePublicKey(string(ssh.MarshalAuthorizedKey(key)))
+	public, err := recipients.FromSSH(key)
+	identity.Kind, identity.Public = string(public.Type), public
 	if err != nil {
 		identity.Status, identity.Message = Unsupported, err.Error()
-		return identity
 	}
-	identity.Public = public
 	return identity
+}
+
+// CanRegister reports whether this identity is an unregistered age recipient.
+func (identity Identity) CanRegister(folder recipients.Folder) bool {
+	return identity.Public.Recipient() != nil && len(Matches(identity, folder)) == 0
 }
 
 // Match is a recipient an identity's public key belongs to.
@@ -305,9 +286,9 @@ type Match struct {
 
 // Matches returns every host key equal to the identity's public key. More than
 // one is possible when two hosts list the same key, which the folder warns
-// about; none means the identity is unregistered.
+// about. Unsupported keys never match.
 func Matches(identity Identity, folder recipients.Folder) []Match {
-	if identity.Public.Key == "" {
+	if identity.Public.Recipient() == nil {
 		return nil
 	}
 	var matches []Match
@@ -336,10 +317,11 @@ func Open(identity Identity) (age.Identity, error) {
 	if identity.Line == 0 {
 		return agessh.ParseIdentity(data)
 	}
-	scanner := bufio.NewScanner(bytes.NewReader(data))
-	for number := 1; scanner.Scan(); number++ {
+	number := 0
+	for raw := range bytes.Lines(data) {
+		number++
 		if number == identity.Line {
-			key, _, err := parseAgeKey(strings.TrimSpace(scanner.Text()))
+			key, _, err := parseAgeKey(string(bytes.TrimSpace(raw)))
 			return key, err
 		}
 	}

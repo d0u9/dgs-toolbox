@@ -890,6 +890,9 @@ func (m vaultModel) pickerView() string {
 }
 
 func (m vaultModel) CapturesShellKey(key string) bool {
+	if m.git != nil {
+		return key == "esc" || (m.git.stage == gitMessage && (key == "q" || key == "backspace"))
+	}
 	if m.prompt != nil || m.action != nil || m.edit != nil || m.comment != nil || m.move != nil {
 		return key == "esc" || key == "q" || key == "backspace"
 	}

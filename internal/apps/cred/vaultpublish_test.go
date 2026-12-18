@@ -244,6 +244,9 @@ func TestVaultPublish_CommitsAndPushes(t *testing.T) {
 	if m.git == nil || m.git.stage != gitMessage {
 		t.Fatalf("flow = %+v, want the commit message asked for", m.git)
 	}
+	if !m.CapturesShellKey("q") {
+		t.Fatal("commit message must receive q")
+	}
 	if got := m.git.input.Value(); !strings.HasPrefix(got, "vault: update") {
 		t.Fatalf("default message = %q, want one naming what moved", got)
 	}

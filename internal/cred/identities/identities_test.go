@@ -82,8 +82,8 @@ func TestParseSSH(t *testing.T) {
 		"pkcs1 rsa":                  {data: pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(rsa2048)}), status: Usable, kind: "ssh-rsa", public: publicOf(t, &rsa2048.PublicKey)},
 		"pkcs8 rsa":                  {data: pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: pkcs8}), status: Usable, kind: "ssh-rsa", public: publicOf(t, &rsa2048.PublicKey)},
 		"legacy encrypted":           {data: pem.EncodeToMemory(legacy), status: Protected, kind: "ssh", message: "passphrase"},
-		"short rsa":                  {data: pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(rsa1024)}), status: Unsupported, kind: "ssh-rsa", message: "shorter than 2048"},
-		"ecdsa":                      {data: pem.EncodeToMemory(ecOpenSSH), status: Unsupported, kind: "ecdsa-sha2-nistp256", message: "age cannot decrypt"},
+		"short rsa":                  {data: pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(rsa1024)}), status: Unsupported, kind: "ssh-rsa", public: publicOf(t, &rsa1024.PublicKey), message: "shorter than 2048"},
+		"ecdsa":                      {data: pem.EncodeToMemory(ecOpenSSH), status: Unsupported, kind: "ecdsa-sha2-nistp256", public: publicOf(t, &ec.PublicKey), message: "age cannot encrypt"},
 		"corrupt":                    {data: []byte("-----BEGIN OPENSSH PRIVATE KEY-----\nAAAA\n-----END OPENSSH PRIVATE KEY-----\n"), status: Invalid, kind: "ssh"},
 	} {
 		found := Parse(test.data)
@@ -253,8 +253,9 @@ func TestOpen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	write(t, filepath.Join(dir, "keys.txt"), []byte("# comment\n"+first.String()+"\n"+second.String()+"\n"), 0o600)
-	write(t, filepath.Join(dir, "id"), pem.EncodeToMemory(block), 0o600)
+	comment := "# " + strings.Repeat("x", 64<<10) + "\n"
+	write(t, filepath.Join(dir, "keys.txt"), []byte(comment+first.String()+"\n"+second.String()+"\n"), 0o600)
+	write(t, filepath.Join(dir, "id"), append([]byte("# example\n"), pem.EncodeToMemory(block)...), 0o600)
 
 	scan := Discover([]string{dir}, Options{})
 	if len(scan.Identities) != 3 {

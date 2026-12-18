@@ -34,6 +34,8 @@ lookup means Git is unavailable. Preserve working-directory errors.
 | launch an approved external operation | `internal/processgate` `Run` | external commands in callers |
 | publish a verified remote file | `internal/processgate` `Publish` | direct remote writes in apps |
 | open usable age identities | `internal/cred/identities` `OpenUsable` | repeated discovery loops |
+| derive SSH public metadata and check age eligibility | `internal/cred/recipients` `FromSSH` | reparse a serialized SSH key or discard its public part |
+| check whether an identity can be registered | `internal/cred/identities` `CanRegister` | checking only for a public key |
 | parse a recipient key for age | `internal/cred/recipients` `ParsePublicKey` | a prefix check and an age parser |
 | publish a verified file inside an open directory | `internal/cred/publish` `InDirectory` | reopening an unchecked destination path |
 | enforce recipient mixing and post-quantum copy rules | `internal/cred/seal` `CheckRecipients` | comparing key types in a flow |

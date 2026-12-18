@@ -483,21 +483,30 @@ func (m vaultModel) updateOpenKey(key string) (tea.Model, tea.Cmd, bool) {
 // never copied: the clipboard is readable by every program and outlives dgs.
 func (m *vaultModel) copyEntry() tea.Cmd {
 	entry, ok := m.selectedEntry()
+	if !ok {
+		return nil
+	}
+	name := path.Base(entry.Path)
+	data := entry.Data
 	switch {
-	case !ok:
-		return nil
 	case entry.Kind.Sensitive():
-		m.notice = "! Private keys are not copied to the clipboard"
-		return nil
+		keys := entry.PublicKeys()
+		if len(keys) == 0 {
+			m.notice = "! No public key available"
+			return nil
+		}
+		data = []byte(strings.Join(keys, "\n"))
+		name = sharedtext.Plural(len(keys), "public key") + " from " + name
 	case entry.Kind != opened.KindText && entry.Kind != opened.KindSSHPublic:
 		m.notice = "! Only text is copied; this is " + string(entry.Kind)
 		return nil
-	case entry.Size > clipboard.MaxSize:
-		m.notice = fmt.Sprintf("! %s is larger than %s, more than a terminal clipboard takes", path.Base(entry.Path), sharedtext.Bytes(clipboard.MaxSize))
+	}
+	size := sharedtext.Bytes(int64(len(data)))
+	if len(data) > clipboard.MaxSize {
+		m.notice = fmt.Sprintf("! %s is larger than %s, more than a terminal clipboard takes", name, sharedtext.Bytes(clipboard.MaxSize))
 		return nil
 	}
-	text, copyText, name := string(entry.Data), m.copy, path.Base(entry.Path)
-	size := sharedtext.Bytes(entry.Size)
+	text, copyText := string(data), m.copy
 	return func() tea.Msg {
 		if err := copyText(text); err != nil {
 			return copiedMsg{err: err}
@@ -596,6 +605,11 @@ func (m vaultModel) previewColumn(width int) string {
 	}
 	lines = append(lines, "")
 	body := m.previewBody(entry, inner)
+	// Keep the whole preview reachable when the header crowds out the key.
+	if entry.Kind.Sensitive() && len(lines)+len(body) > m.height-2 {
+		body = append(lines, body...)
+		lines = nil
+	}
 	scroll := min(m.open.scroll, max(0, len(body)-1))
 	room := max(1, m.height-2-len(lines))
 	end := min(len(body), scroll+room)
@@ -622,12 +636,15 @@ func (m vaultModel) previewBody(entry opened.Entry, width int) []string {
 	case opened.KindOther:
 		return []string{mutedStyle.Render("Binary content, not shown.")}
 	}
-	if entry.Kind.Sensitive() && !m.open.reveal {
-		lines := []string{warnStyle.Render("Content hidden · v to show")}
-		for _, identity := range identities.Parse(entry.Data) {
+	var lines []string
+	if entry.Kind.Sensitive() {
+		if !m.open.reveal {
+			lines = append(lines, warnStyle.Render("Content hidden · v to show"))
+		}
+		for _, identity := range entry.Identities {
 			if identity.Public.Key != "" {
-				lines = append(lines, "")
-				lines = append(lines, sharedtext.Wrapped(property("Public", shownKey(identity.Public)), width)...)
+				lines = append(lines, "", titleStyle.Render("Public key · c Copy"))
+				lines = append(lines, sharedtext.Wrapped(identity.Public.Key, width)...)
 				if identity.Public.Fingerprint != "" {
 					lines = append(lines, property("SHA256", strings.TrimPrefix(identity.Public.Fingerprint, "SHA256:")))
 				}
@@ -635,9 +652,11 @@ func (m vaultModel) previewBody(entry opened.Entry, width int) []string {
 				lines = append(lines, "", mutedStyle.Render(identity.Message))
 			}
 		}
-		return lines
+		if !m.open.reveal {
+			return lines
+		}
+		lines = append(lines, "")
 	}
-	var lines []string
 	for _, line := range strings.Split(strings.TrimSuffix(string(entry.Data), "\n"), "\n") {
 		lines = append(lines, sharedtext.Wrapped(printable(line), width)...)
 	}

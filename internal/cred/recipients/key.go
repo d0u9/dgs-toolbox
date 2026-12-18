@@ -25,7 +25,7 @@ const (
 // MinRSABits is the shortest RSA key accepted as a recipient.
 const MinRSABits = 2048
 
-// PublicKey is a parsed recipient key.
+// PublicKey holds public metadata and an optional age recipient.
 type PublicKey struct {
 	Type KeyType
 	// Key is the canonical form: the age1… string, or an SSH key's type and
@@ -42,7 +42,7 @@ type PublicKey struct {
 // computer. Such a key is never combined with one that does not.
 func (k PublicKey) PostQuantum() bool { return k.Type == TypeHybrid }
 
-// Recipient returns the encryption key built when this public key was parsed.
+// Recipient returns nil when age cannot encrypt to this public key.
 func (k PublicKey) Recipient() age.Recipient { return k.recipient }
 
 // ParsePublicKey parses one recipient as written in a host file: an age
@@ -93,32 +93,46 @@ func parseSSH(text string) (PublicKey, error) {
 	if len(strings.TrimSpace(string(rest))) > 0 {
 		return PublicKey{}, errors.New("more than one SSH public key")
 	}
+	parsed, err := FromSSH(key)
+	if err != nil {
+		return PublicKey{}, err
+	}
+	return parsed, nil
+}
+
+// FromSSH always returns the SSH public key and fingerprint. The error
+// describes why the key cannot also be used as an age recipient.
+func FromSSH(key ssh.PublicKey) (PublicKey, error) {
 	parsed := PublicKey{
 		Type:        KeyType(key.Type()),
 		Key:         strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key))),
 		Fingerprint: ssh.FingerprintSHA256(key),
 	}
+	recipient, err := sshRecipient(key)
+	if err == nil {
+		parsed.recipient = recipient
+	}
+	return parsed, err
+}
+
+func sshRecipient(key ssh.PublicKey) (age.Recipient, error) {
 	switch key.Type() {
 	case ssh.KeyAlgoED25519:
-		parsed.recipient, err = agessh.NewEd25519Recipient(key)
+		return agessh.NewEd25519Recipient(key)
 	case ssh.KeyAlgoRSA:
 		crypto, ok := key.(ssh.CryptoPublicKey)
 		if !ok {
-			return PublicKey{}, errors.New("unreadable RSA key")
+			return nil, errors.New("unreadable RSA key")
 		}
 		rsaKey, ok := crypto.CryptoPublicKey().(*rsa.PublicKey)
 		if !ok {
-			return PublicKey{}, errors.New("unreadable RSA key")
+			return nil, errors.New("unreadable RSA key")
 		}
 		if bits := rsaKey.N.BitLen(); bits < MinRSABits {
-			return PublicKey{}, fmt.Errorf("RSA key is %d bits, shorter than %d", bits, MinRSABits)
+			return nil, fmt.Errorf("RSA key is %d bits, shorter than %d", bits, MinRSABits)
 		}
-		parsed.recipient, err = agessh.NewRSARecipient(key)
+		return agessh.NewRSARecipient(key)
 	default:
-		return PublicKey{}, fmt.Errorf("age cannot encrypt to %s keys; use ssh-ed25519, ssh-rsa or an age key", key.Type())
+		return nil, fmt.Errorf("age cannot encrypt to %s keys; use ssh-ed25519, ssh-rsa or an age key", key.Type())
 	}
-	if err != nil {
-		return PublicKey{}, err
-	}
-	return parsed, nil
 }

@@ -476,6 +476,8 @@ header's view from browsing is shown.
 
 `c` copies the selected entry to the clipboard through OSC 52, when it is text
 or an SSH public key of at most 64 KiB — terminals cap what OSC 52 carries.
+For an age or SSH private key, the preview shows available public keys and
+`c` copies only those keys, one per line, even while private content is visible.
 Private keys are never copied, since the clipboard is readable by other
 programs and outlives `dgs`; the status bar says that what was copied stays on
 the clipboard until replaced.

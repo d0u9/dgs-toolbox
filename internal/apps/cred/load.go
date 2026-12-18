@@ -43,7 +43,7 @@ func loadSnapshot(path string) snapshot {
 	}
 	snap.scan = identities.Discover(snap.settings.Identities, identities.Options{})
 	for _, identity := range snap.scan.Identities {
-		if identity.Public.Key != "" {
+		if identity.Public.Recipient() != nil {
 			snap.held[identity.Public.Key] = true
 		}
 	}
