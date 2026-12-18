@@ -33,6 +33,7 @@ const (
 	SSHConfig  ID = "ssh.config"
 	AgeInstall ID = "age.install"
 	FileSave   ID = "file.save"
+	FileSend   ID = "file.send"
 	DirSave    ID = "dir.save"
 )
 
@@ -51,12 +52,14 @@ const DefaultLifetime = time.Hour
 
 // All returns every Action, in the order they are offered.
 func All() []Action {
+	files := []opened.Kind{opened.KindSSHPrivate, opened.KindSSHPublic, opened.KindAgeKey, opened.KindText, opened.KindOther}
 	return []Action{
 		{ID: SSHInstall, Label: "Install for SSH login", Kinds: []opened.Kind{opened.KindSSHPrivate}},
 		{ID: SSHAgent, Label: "Add to ssh-agent", Kinds: []opened.Kind{opened.KindSSHPrivate}},
 		{ID: SSHConfig, Label: "Install as SSH configuration", Kinds: []opened.Kind{opened.KindText}},
 		{ID: AgeInstall, Label: "Install as an age identity", Kinds: []opened.Kind{opened.KindAgeKey}},
-		{ID: FileSave, Label: "Save to a folder", Kinds: []opened.Kind{opened.KindSSHPrivate, opened.KindSSHPublic, opened.KindAgeKey, opened.KindText, opened.KindOther}},
+		{ID: FileSave, Label: "Save to a folder", Kinds: files},
+		{ID: FileSend, Label: "Send to remote", Kinds: files},
 		{ID: DirSave, Label: "Save the folder to a folder", Kinds: []opened.Kind{opened.KindDirectory}},
 	}
 }

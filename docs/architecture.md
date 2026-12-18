@@ -32,6 +32,7 @@ lookup means Git is unavailable. Preserve working-directory errors.
 | construct an approved Git command | `internal/processgate` `GitCommand` | caller-provided command lines |
 | dispatch a desktop operation | `internal/processgate` `Desktop` | starting a platform launcher directly |
 | launch an approved external operation | `internal/processgate` `Run` | external commands in callers |
+| prepare a Cred remote destination, permissions and overwrite policy | `internal/apps/cred` `NewSendPlan` | separate CLI and Vault send rules |
 | publish a verified remote file | `internal/processgate` `Publish` | direct remote writes in apps |
 | open usable age identities | `internal/cred/identities` `OpenUsable` | repeated discovery loops |
 | derive SSH public metadata and check age eligibility | `internal/cred/recipients` `FromSSH` | reparse a serialized SSH key or discard its public part |

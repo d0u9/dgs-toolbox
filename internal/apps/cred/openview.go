@@ -222,6 +222,9 @@ func (m vaultModel) updateIdle(msg idleTickMsg) (tea.Model, tea.Cmd) {
 	if m.open == nil || msg.token != m.open.token {
 		return m, nil
 	}
+	if m.action != nil && m.action.stage == actionRunning {
+		return m, m.idleTick()
+	}
 	if limit := m.snap.settings.IdleClose(); limit > 0 && time.Since(m.open.lastInput) >= limit {
 		name := path.Base(m.open.file.Path)
 		m.closeOpen()
@@ -235,6 +238,10 @@ func (m vaultModel) updateIdle(msg idleTickMsg) (tea.Model, tea.Cmd) {
 func (m *vaultModel) closeOpen() {
 	if m.open == nil {
 		return
+	}
+	if m.action != nil {
+		m.action.plan.Clear()
+		m.action = nil
 	}
 	m.open.opened.Close()
 	m.open = nil

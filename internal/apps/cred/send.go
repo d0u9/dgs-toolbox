@@ -19,11 +19,36 @@ import (
 	"dgs-toolbox/internal/processgate"
 )
 
+const defaultSendMode = "0600"
+
+type sendPlan struct {
+	destination processgate.Destination
+	mode        fs.FileMode
+	force       bool
+}
+
+// NewSendPlan validates the remote file and mode before either interface sends data.
+func NewSendPlan(target, permissions string, force bool) (sendPlan, error) {
+	mode, err := strconv.ParseUint(permissions, 8, 9)
+	if err != nil {
+		return sendPlan{}, fmt.Errorf("--mode requires octal permissions from 0000 to 0777")
+	}
+	destination, err := processgate.ParseDestination(target)
+	if err != nil {
+		return sendPlan{}, err
+	}
+	return sendPlan{destination, fs.FileMode(mode), force}, nil
+}
+
+func (p sendPlan) publish(ctx context.Context, gate processgate.Publisher, data []byte) error {
+	return gate.Publish(ctx, p.destination, data, p.mode, p.force)
+}
+
 func sendAction() app.Action {
 	return app.Action{ID: "send", Args: 2, Usage: "<vault-file> <[user@]host:remote-path>",
 		Description: "Decrypt a vault file in memory and send it over SSH.",
 		Help:        "Send one vault-relative age file through OpenSSH using unlocked local identities. Specify the final remote filename. New directories use 0700. Existing files require --force.\nExample:\n  dgs cred send secret.age host-a:~/.ssh/key",
-		Flags:       []app.Flag{{Name: "force", Kind: app.KindBool, Usage: "replace an existing regular file atomically"}, {Name: "mode", Default: "0600", Usage: "remote file permissions in octal"}},
+		Flags:       []app.Flag{{Name: "force", Kind: app.KindBool, Usage: "replace an existing regular file atomically"}, {Name: "mode", Default: defaultSendMode, Usage: "remote file permissions in octal"}},
 		RunWithConfig: func(_ io.Reader, out io.Writer, args []string, flags app.Flags, global config.Config) error {
 			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
@@ -32,11 +57,7 @@ func sendAction() app.Action {
 }
 
 func runSend(ctx context.Context, out io.Writer, configPath string, args []string, flags app.Flags, gate processgate.Publisher) error {
-	mode, err := strconv.ParseUint(flags.String("mode"), 8, 9)
-	if err != nil {
-		return fmt.Errorf("--mode requires octal permissions from 0000 to 0777")
-	}
-	destination, err := processgate.ParseDestination(args[1])
+	plan, err := NewSendPlan(args[1], flags.String("mode"), flags.Bool("force"))
 	if err != nil {
 		return err
 	}
@@ -45,11 +66,11 @@ func runSend(ctx context.Context, out io.Writer, configPath string, args []strin
 		return err
 	}
 	defer clear(data)
-	err = gate.Publish(ctx, destination, data, fs.FileMode(mode), flags.Bool("force"))
+	err = plan.publish(ctx, gate, data)
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprintf(out, "Sent %s (%04o)\n", args[1], mode)
+	_, err = fmt.Fprintf(out, "Sent %s (%04o)\n", plan.destination, plan.mode)
 	return err
 }
 

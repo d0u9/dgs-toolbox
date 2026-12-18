@@ -12,7 +12,6 @@ internal/apps/conf/inspect.go textInstanceDetail
 internal/apps/conf/migratetui.go migrationTable.update
 internal/apps/conf/secrets.go buildSecrets
 internal/apps/conf/tree.go buildTree
-internal/apps/cred/actionflow.go vaultModel.planAction
 internal/apps/cred/crypt.go runCryptContext
 internal/apps/cred/crypt_test.go TestCryptStandaloneRoundTrip
 internal/apps/cred/keys.go keysModel.rebuild

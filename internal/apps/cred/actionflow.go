@@ -66,6 +66,7 @@ type actionFlow struct {
 	ids     []string
 	picker  fileexplorer.Model
 	plan    actions.Plan
+	remote  sendPlan
 	dialog  confirm.Model
 	err     string
 }
@@ -183,6 +184,8 @@ func (m *vaultModel) chooseAction(action actions.Action) tea.Cmd {
 		}
 	case actions.AgeInstall:
 		fields = []form.Field{{ID: fieldName, Kind: form.Text, Label: "File", Value: name}}
+	case actions.FileSend:
+		fields = sendFields(name)
 	case actions.FileSave, actions.DirSave:
 		fields = []form.Field{
 			{ID: fieldFolder, Kind: form.Path, Label: "Folder", Value: "~"},
@@ -267,6 +270,11 @@ func (m vaultModel) updateAction(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case confirm.Cancelled:
 			flow.stage = actionForm
 		case confirm.Confirmed:
+			if flow.action.ID == actions.FileSend && !m.sendConfirmationFits() {
+				flow.stage = actionForm
+				flow.err = "Enlarge the terminal to review the full destination before sending."
+				return m, nil
+			}
 			flow.stage = actionRunning
 			return m, m.runAction()
 		}
@@ -325,7 +333,7 @@ func (m vaultModel) focusedActionField() (form.Kind, bool) {
 	switch id {
 	case fieldRun:
 		return form.Button, true
-	case fieldInclude, fieldConfirm, fieldHostOn, fieldMux, fieldAlive, fieldFwdAgent, fieldCompress, fieldColor:
+	case fieldOverwrite, fieldInclude, fieldConfirm, fieldHostOn, fieldMux, fieldAlive, fieldFwdAgent, fieldCompress, fieldColor:
 		return form.Checkbox, true
 	case fieldFolder:
 		return form.Path, true
@@ -347,6 +355,8 @@ func (m vaultModel) planAction() (tea.Model, tea.Cmd) {
 	var err error
 	config := confirm.Config{Title: strings.ToUpper(flow.action.Label), ConfirmLabel: "Run", CancelLabel: "Back"}
 	switch flow.action.ID {
+	case actions.FileSend:
+		config, err = m.planSend(config)
 	case actions.SSHInstall:
 		keyDir := m.value(fieldLocation)
 		if keyDir == otherLocation {
@@ -408,7 +418,17 @@ func (m vaultModel) planAction() (tea.Model, tea.Cmd) {
 		flow.err = err.Error()
 		return m, nil
 	}
-	if flow.action.ID == actions.DirSave {
+	if flow.action.ID != actions.FileSend && flow.action.ID != actions.SSHAgent {
+		m.describeWrites(plan, &config)
+	}
+	flow.plan, flow.err = plan, ""
+	flow.dialog = confirm.New(config)
+	flow.stage = actionConfirm
+	return m, nil
+}
+
+func (m vaultModel) describeWrites(plan actions.Plan, config *confirm.Config) {
+	if m.action.action.ID == actions.DirSave {
 		target := tilde(plan.Dirs[0].Path)
 		config.Message = fmt.Sprintf("Write %s and %s into %s?",
 			text.Plural(len(plan.Writes), "file"), text.Plural(len(plan.Dirs)-1, "folder"), target)
@@ -417,7 +437,7 @@ func (m vaultModel) planAction() (tea.Model, tea.Cmd) {
 			notes = append(notes, "Not written: "+strings.Join(plan.Skipped, ", ")+".")
 		}
 		config.Detail = strings.Join(notes, " ")
-	} else if flow.action.ID != actions.SSHAgent {
+	} else {
 		var paths []string
 		for _, w := range plan.Writes {
 			paths = append(paths, tilde(w.Path))
@@ -432,16 +452,14 @@ func (m vaultModel) planAction() (tea.Model, tea.Cmd) {
 		}
 		config.Detail = strings.Join(notes, " ")
 	}
-	flow.plan, flow.err = plan, ""
-	flow.dialog = confirm.New(config)
-	flow.stage = actionConfirm
-	return m, nil
 }
 
 func (m vaultModel) runAction() tea.Cmd {
 	flow := m.action
 	entry, plan := flow.entry, flow.plan
 	switch flow.action.ID {
+	case actions.FileSend:
+		return flow.sendCommand()
 	case actions.SSHAgent:
 		lifetime, _ := time.ParseDuration(m.value(fieldLifetime))
 		comment := m.open.file.Path + "/" + entry.Path
@@ -491,10 +509,12 @@ func (m vaultModel) finishAction(msg actionDoneMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+func (m vaultModel) actionDialogWidth() int { return min(96, m.width-4) }
+
 func (m vaultModel) actionView() string {
 	flow := m.action
 	if flow.stage == actionConfirm {
-		return flow.dialog.ViewSize(min(96, m.width-4), m.height)
+		return flow.dialog.ViewSize(m.actionDialogWidth(), m.height)
 	}
 	w, h := pickerSize(m.width, m.height)
 	inner := max(1, w-4)

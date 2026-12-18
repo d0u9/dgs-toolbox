@@ -172,12 +172,26 @@ to be written; confirming runs it and reports in the status bar.
 | [`ssh.config`](#sshconfig) | text | in `~/.ssh/config.d/` |
 | [`age.install`](#ageinstall) | age identity | in `new_identity_dir` |
 | [`file.save`](#filesave) | SSH private key, SSH public key, age identity, text, other | in a chosen folder |
+| [`file.send`](#filesend) | any safe file | a remote file via system OpenSSH |
 | [`dir.save`](#dirsave) | directory | in a chosen folder, as a folder of its own |
 
 Unsafe entries — an absolute or climbing name, a link, a device — have no
 Actions, and `dir.save` leaves them out of the folder it writes.
 
-## Rules every Action follows
+### `file.send`
+
+Choose **Send to remote** on a single file or an individual file in an
+archive. Enter an SSH alias or `user@alias`, a remote directory (default
+`~`) and a filename (default the entry name). Permissions default to
+`0600`. Overwrite is off. Enabling it permits replacement of a regular file
+only. Review the target, mode and overwrite policy before confirming.
+
+The terminal passes to OpenSSH during transfer. Enter a password or key
+passphrase only at its prompt. The app never collects it. The same host-key,
+path, integrity and publication rules as `dgs cred send` apply. No directory
+is sent recursively.
+
+## Local file Action rules
 
 - **Nothing is replaced.** Every file an Action would write is checked before
   anything is written; if any exists, the Action refuses and writes nothing.

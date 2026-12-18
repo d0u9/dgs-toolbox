@@ -79,7 +79,7 @@ func paste(t *testing.T, m vaultModel, text string) vaultModel {
 func TestInstallSSHKeyFromVault(t *testing.T) {
 	m, home := openServerFolder(t)
 	m = keys(t, m, "enter")
-	if m.action == nil || m.action.stage != actionMenu || len(m.action.choices) != 3 {
+	if m.action == nil || m.action.stage != actionMenu || len(m.action.choices) != 4 {
 		t.Fatalf("menu %+v", m.action)
 	}
 	m = keys(t, m, "enter")
@@ -178,7 +178,7 @@ func TestSaveTextFromVault(t *testing.T) {
 	m, home := openServerFolder(t)
 	m = vaultKeys(t, m, "k")
 	m = keys(t, m, "enter")
-	if len(m.action.choices) != 2 {
+	if len(m.action.choices) != 3 {
 		t.Fatalf("text choices %+v", m.action.choices)
 	}
 	m = keys(t, m, "j", "enter")
@@ -336,5 +336,40 @@ func TestContentsFolding(t *testing.T) {
 	entry, _ := m.selectedEntry()
 	if rows() != 2 || entry.Path != "server1" {
 		t.Errorf("O: %d rows, selected %q", rows(), entry.Path)
+	}
+}
+
+func TestSendSelectedFile(t *testing.T) {
+	m, _ := openServerFolder(t)
+	m = vaultKeys(t, m, "k")
+	m = keys(t, m, "enter", "j", "j", "enter")
+	if m.action.action.ID != actions.FileSend || m.value(fieldName) != "notes.txt" {
+		t.Fatal("expected Send to remote with the original filename")
+	}
+	m = paste(t, m, "alice@host-a")
+	m = keys(t, m, "enter", "enter", "enter", "enter")
+	m.action.form.SetValue(fieldName, "../outside")
+	m = keys(t, m, "down", "enter")
+	if m.action.stage != actionForm || m.action.err == "" {
+		t.Fatal("accepted a path in the filename")
+	}
+	m.action.form.SetValue(fieldName, "renamed")
+	m = keys(t, m, "enter")
+	if m.action.stage != actionConfirm || !m.action.dialog.CancelChosen() {
+		t.Fatalf("expected confirmation with Back selected: %s", m.action.err)
+	}
+	m = keys(t, m, "tab")
+	updated, run := m.Update(key("enter"))
+	m = updated.(vaultModel)
+	if run == nil || m.action.stage != actionRunning {
+		t.Fatal("expected a terminal command after confirmation")
+	}
+	capture := &capturePublication{}
+	cmd := terminalSend{m.action.remote, m.action.entry.Data, capture}
+	if err := cmd.Run(); err != nil {
+		t.Fatal(err)
+	}
+	if capture.target != "alice@host-a:~/renamed" || capture.mode != 0600 || capture.force || string(capture.data) != "Host server1\n" {
+		t.Fatal("expected only the selected file at the renamed destination, 0600 without replacement")
 	}
 }

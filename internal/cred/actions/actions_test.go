@@ -55,10 +55,10 @@ func TestFor(t *testing.T) {
 	for _, a := range For(opened.KindSSHPrivate) {
 		ids = append(ids, string(a.ID))
 	}
-	if strings.Join(ids, ",") != "ssh.install,ssh.agent,file.save" {
+	if strings.Join(ids, ",") != "ssh.install,ssh.agent,file.save,file.send" {
 		t.Errorf("ssh private %v", ids)
 	}
-	if got := For(opened.KindOther); len(got) != 1 || got[0].ID != FileSave {
+	if got := For(opened.KindOther); len(got) != 2 || got[0].ID != FileSave || got[1].ID != FileSend {
 		t.Errorf("binary %v", got)
 	}
 	if got := For(opened.KindDirectory); len(got) != 1 || got[0].ID != DirSave {

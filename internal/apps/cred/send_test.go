@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -73,8 +72,9 @@ func TestSendVaultFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	var capture capturePublication
+	var output bytes.Buffer
 	send := func(source string, opts map[string]any) error {
-		return runSend(context.Background(), io.Discard, config, []string{source, "alice@host-a:~/key"}, app.NewFlags(sendAction().Flags, opts), &capture)
+		return runSend(context.Background(), &output, config, []string{source, "alice@host-a:~/key"}, app.NewFlags(sendAction().Flags, opts), &capture)
 	}
 	for _, source := range []string{"bad.age", "link", "../outside", vault, "."} {
 		if send(source, nil) == nil || capture.calls != 0 {
@@ -86,6 +86,9 @@ func TestSendVaultFile(t *testing.T) {
 	}
 	if err = send("secret.age", nil); err != nil {
 		t.Fatal(err)
+	}
+	if output.String() != "Sent alice@host-a:~/key (0600)\n" {
+		t.Fatalf("unexpected CLI output %q", output.String())
 	}
 	if capture.mode != 0600 || capture.force || capture.target != "alice@host-a:~/key" || !bytes.Equal(capture.data, plain) {
 		t.Fatal("wrong publication")

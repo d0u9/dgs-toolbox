@@ -506,7 +506,9 @@ scrollback — survives, and does not claim to.
 
 Actions are catalogued in [`actions.md`](actions.md). They cover SSH keys,
 age identities, text, binary files and directories. Save a binary file with
-`file.save` or a directory with `dir.save`. Adding a public key to
+`file.save` or a directory with `dir.save`. Use [`file.send`](actions.md#filesend)
+to send a single file over SSH, including a selected file inside an archive.
+Adding a public key to
 `authorized_keys` is deliberately not offered: it grants login to whoever holds
 the private key.
 
