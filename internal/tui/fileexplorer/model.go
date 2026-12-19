@@ -3,6 +3,7 @@ package fileexplorer
 import (
 	"dgs-toolbox/internal/desktop"
 	"dgs-toolbox/internal/filebrowse"
+	"dgs-toolbox/internal/tui/tree"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -80,8 +81,7 @@ type Model struct {
 	completions     []string
 	completionIndex int
 	focusAfterLoad  string
-	lastClickPath   string
-	lastClickAt     time.Time
+	navigation      tree.Navigator
 }
 
 func New(root string, width, height int, options ...Option) Model {
@@ -180,57 +180,22 @@ func (t Model) updateKey(msg tea.KeyMsg) (Model, string, tea.Cmd) {
 	if len(t.visible) == 0 {
 		return t, "", nil
 	}
+	key, cmd := t.navigation.Key(explorerTree{&t}, key)
+	if key == "" {
+		t.refresh()
+		return t, "", cmd
+	}
 	switch key {
-	case "up", "k":
-		t.selected = max(0, t.selected-1)
-	case "down", "j":
-		t.selected = min(len(t.visible)-1, t.selected+1)
-	case "home", "g":
-		t.selected = 0
-	case "end", "G":
-		t.selected = len(t.visible) - 1
 	case "enter":
 		node := t.visible[t.selected]
 		if t.selectable(node) {
 			return t, node.path, nil
 		}
 		if node.isDir {
-			return t.expandSelected(false)
-		}
-	case "right", "l":
-		return t.expandSelected(true)
-	case "o":
-		node := t.visible[t.selected]
-		if !node.isDir {
-			return t, "", nil
-		}
-		if node.expanded {
-			node.expanded = false
+			cmd := (explorerTree{&t}).SetExpanded(true)
 			t.refresh()
-			return t, "", nil
+			return t, "", cmd
 		}
-		return t.expandSelected(false)
-	case "left", "h":
-		node := t.visible[t.selected]
-		if node.expanded {
-			node.expanded = false
-		} else if node.parent != nil {
-			for i, visible := range t.visible {
-				if visible == node.parent {
-					t.selected = i
-					break
-				}
-			}
-		}
-	case "O":
-		node := t.visible[t.selected]
-		if node.parent != nil {
-			node.parent.expanded = false
-			t.focusNode(node.parent)
-		}
-	case "w":
-		collapseRecursively(t.root)
-		t.selected = 0
 	case "a":
 		target := t.visible[t.selected]
 		if !target.isDir {
@@ -285,32 +250,15 @@ func (t Model) updateKey(msg tea.KeyMsg) (Model, string, tea.Cmd) {
 }
 
 func (t Model) updateMouse(msg tea.MouseMsg) (Model, string, tea.Cmd) {
-	if t.action != actionNone || msg.Button != tea.MouseButtonLeft || msg.Action != tea.MouseActionPress {
+	if t.action != actionNone || msg.Y < 0 || msg.Y >= t.viewport.Height {
 		return t, "", nil
 	}
-	row := t.viewport.YOffset + msg.Y
-	if row < 0 || row >= len(t.visible) {
-		return t, "", nil
-	}
-	now := time.Now()
-	node := t.visible[row]
-	double := t.lastClickPath == node.path && now.Sub(t.lastClickAt) <= 500*time.Millisecond
-	t.selected = row
-	t.lastClickPath, t.lastClickAt = node.path, now
-	if double && t.selectable(node) {
-		t.refresh()
-		return t, node.path, nil
-	}
-	if node.isDir {
-		node.expanded = !node.expanded
-		if node.expanded && !node.loaded && !node.loading {
-			node.loading = true
-			t.refresh()
-			return t, "", readDirectory(t.id, node.path, t.filter, t.showHidden)
-		}
-	}
+	activate, cmd := t.navigation.Mouse(explorerTree{&t}, msg, msg.Y, time.Now())
 	t.refresh()
-	return t, "", nil
+	if activate && t.selectable(t.visible[t.selected]) {
+		return t, t.visible[t.selected].path, cmd
+	}
+	return t, "", cmd
 }
 
 func previewFile(path string) tea.Cmd {
@@ -331,6 +279,7 @@ func (t Model) makeSelectedRoot() (Model, string, tea.Cmd) {
 	setDepth(target, 0)
 	t.root = target
 	t.selected = 0
+	t.navigation.Reset()
 	t.notice = ""
 	t.refresh()
 	if !target.loaded && !target.loading {
@@ -359,6 +308,7 @@ func (t Model) moveRootUp() (Model, string, tea.Cmd) {
 		path: parent, name: displayPath(parent), expanded: true, loading: true, isDir: true,
 	}
 	t.selected = 0
+	t.navigation.Reset()
 	t.focusAfterLoad = oldRoot
 	t.notice = ""
 	t.refresh()
@@ -490,6 +440,7 @@ func (t Model) reload() (Model, string, tea.Cmd) {
 		path: t.root.path, name: displayPath(t.root.path), expanded: true, loading: true, isDir: true,
 	}
 	t.selected = 0
+	t.navigation.Reset()
 	t.action = actionNone
 	t.target = nil
 	t.refresh()
@@ -574,25 +525,6 @@ func (t *Model) focusNode(target *directoryNode) {
 			return
 		}
 	}
-}
-
-func (t Model) expandSelected(moveToChild bool) (Model, string, tea.Cmd) {
-	node := t.visible[t.selected]
-	if !node.isDir {
-		return t, "", nil
-	}
-	if !node.expanded {
-		node.expanded = true
-		if !node.loaded && !node.loading {
-			node.loading = true
-			t.refresh()
-			return t, "", readDirectory(t.id, node.path, t.filter, t.showHidden)
-		}
-	} else if moveToChild && len(node.children) > 0 {
-		t.selected++
-	}
-	t.refresh()
-	return t, "", nil
 }
 
 func (t *Model) SetSize(width, height int) {
@@ -744,20 +676,22 @@ func (t Model) HasDialog() bool {
 
 // Hint returns controls for the explorer's current interaction state.
 func (t Model) Hint() string {
+	var hint string
 	switch t.action {
 	case actionDelete:
 		// Delete controls are rendered beside the confirmation prompt.
 		return ""
 	case actionCreate, actionRename:
-		return "↵ Apply  esc Cancel"
+		hint = "↵ Apply  esc Cancel"
 	case actionPath:
+		hint = "tab Complete  ↵ Go  esc Cancel"
 		if len(t.completions) > 0 {
-			return "tab/←↑↓→ Move  / Open dir  ↵ Accept  esc Close"
+			hint = "tab/←↑↓→ Move  / Open dir  ↵ Accept  esc Close"
 		}
-		return "tab Complete  ↵ Go  esc Cancel"
 	default:
-		return "- Up  / Path  a New  r Rename  d Delete  R Reload  = Root  H Hidden"
+		hint = "a New  d Delete  / Path  " + tree.Hint + "  r Rename  - Up  = Root  R Reload  H Hidden"
 	}
+	return ansi.Truncate(hint, t.viewport.Width, "…")
 }
 
 // Notice returns the latest non-fatal operation error.

@@ -11,7 +11,7 @@ folder it names hosts from are the ones that page shows.
 
 The vault folder is `vault` in `cred/config.json`; see
 [`configuration/cred.md`](../../configuration/cred.md). The page can also switch
-to another folder with the shared File Explorer. With no `vault` configured the
+to another folder with the shared File Explorer by pressing `/`. With no `vault` configured the
 page opens with no folder and asks for one.
 
 ## Browsing (B)
@@ -20,7 +20,10 @@ page opens with no folder and asks for one.
 
 - The folder is searched recursively. All visible real subdirectories are
   listed, including empty ones and those containing no `.age` files. Select a
-  directory and press `a` to add an encrypted file there.
+  directory and press `a` to add an encrypted file there, or `A` to create a
+  subdirectory. On a file, `A` creates a folder beside it. Enter a single
+  non-hidden name; an existing name is refused. The cursor follows the new
+  directory. An empty vault supports creating a folder at its root.
 - Hidden files and directories (a name starting with `.`, such as `.git`) are
   skipped.
 - A symbolic link to a directory is not followed.
@@ -77,6 +80,13 @@ expandable and collapsible (including empty directories), each file with its sta
 selected file: its path, size and modification time, status and the identity
 that opens it, the recipient stanzas in its header by kind and count, and the
 SSH hints above.
+
+The left tree uses the shared [tree navigation](../../file-explorer.md#tree-navigation):
+`j` and `k` (or arrows) move between visible rows, `l` expands or enters a
+folder, `h` folds or goes to its parent, `o` toggles a folder or opens a file,
+`O` folds the parent, and `w` folds all directories. `gg` and `G` go to the
+first and last visible rows. A click focuses a node, and a double-click toggles a folder or opens a
+file. Enter also toggles a folder or opens a file.
 
 ## Post-quantum keys
 
@@ -314,16 +324,15 @@ are one operation, since both are a rename of the file and of its record.
   replaced. A name differing only in case is a rename of the same file.
 - Nothing is decrypted or re-encrypted: the file opens afterwards exactly as it
   did, for the same keys.
-- A folder row is refused, as when deleting: files are moved one by one. A file
-  open in memory is refused with a note to close it first.
+- A folder row is refused: files are moved one by one. A file open in memory is refused with a note to close it first.
 - Git is not run. The move reaches the other machines with the next `p`.
 
 The cursor follows the file to its new place, since the tree sorts it
 elsewhere. The folder is scanned again afterwards.
 
-## Deleting a file (E5)
+## Deleting an entry (E5)
 
-`d` on a file in the vault list moves it out of the vault.
+`d` on a file or directory in the vault list moves it out of the vault.
 
 - The file goes to **the trash**, not away: `~/.Trash` on macOS, the
   freedesktop.org trash elsewhere, the same way `dgs cred keys` deletes an
@@ -335,8 +344,10 @@ elsewhere. The folder is scanned again afterwards.
   there.
 - The confirmation names both paths and says that the vault is the only copy
   unless the folder is in git or a backup.
-- A folder row is refused: files are deleted one by one, so that what goes is
-  what was read on screen.
+- A folder row opens a confirmation naming the whole directory. Confirming
+  moves that directory to the trash as one item, including all its contents
+  (hidden files, non-vault files and subdirectories). The vault root itself
+  cannot be removed.
 - A file open in memory is refused too, with a note to close it first — moving
   it while its contents are on screen leaves a page describing a file that is
   not there.

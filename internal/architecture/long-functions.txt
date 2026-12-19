@@ -89,7 +89,6 @@ internal/photoencode/engine.go Plan
 internal/timeline/call.go Call
 internal/timeline/tidy.go Tidy
 internal/tui/fileexplorer/model.go Model.updateAction
-internal/tui/fileexplorer/model.go Model.updateKey
 internal/tui/form/form.go Model.Click
 internal/tui/form/form.go Model.render
 internal/tui/model.go Model.updateKey

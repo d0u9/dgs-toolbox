@@ -77,17 +77,20 @@ Arrow keys and Vim keys are equivalent:
 ```text
 Up / k         Move focus to the previous visible node
 Down / j       Move focus to the next visible node
+Home / gg      Move focus to the first visible node
+End / G        Move focus to the last visible node
 Right / l      Expand a directory; if expanded, move to its first child
 Left / h       Collapse a directory; if collapsed, move to its parent
-o              Toggle the focused directory
+o              Toggle a directory or choose a file when valid for the filter
 O              Collapse and focus the focused node's parent
 w              Collapse every directory already present in the tree
 -              Move the Explorer root up one directory
 =              Make the focused directory the Explorer root
 Enter          Choose the focused item when valid for the active filter; on a
                directory that is not selectable, expand it instead
-Primary click  Focus a row and toggle a directory open or closed
-Double-click   Choose the focused item when valid for the active filter
+Mouse wheel    Scroll while keeping focus in view
+Primary click  Focus a row
+Double-click   Toggle a directory; choose a file when valid for the filter
 Space          Preview the focused file
 H              Show or hide hidden entries
 Esc            Cancel and return to the calling screen
@@ -150,7 +153,7 @@ The highlighted candidate is shown in the input as it moves. With no grid open, 
 
 Completion reads only the directory containing the current path fragment; it never recursively scans the filesystem. The final fragment is matched by prefix, ignoring case; only when nothing matches by prefix is it matched fuzzily, so `/tmp/f<Tab>` still offers `/tmp/1-foo/` and `/tmp/2-far/` when no entry starts with `f`. Show hidden entries only when the fragment begins with `.`. File candidates must obey the active filter.
 
-Path input never confirms the caller's final value: `Enter` or double-click in the tree performs the final selection. This keeps file operations available after direct navigation.
+Path input never confirms the caller's final value: `Enter` on an eligible node or a double-click on an eligible file performs the final selection. This keeps file operations available after direct navigation.
 
 Regular-file rows show a human-readable size in a right-aligned column. Directory rows reserve that area for navigation rather than reporting filesystem-specific directory entry sizes.
 

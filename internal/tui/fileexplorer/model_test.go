@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -480,7 +479,7 @@ func TestEmptyPathTabOffersFilteredEntries(t *testing.T) {
 	}
 }
 
-func TestMouseClickExpandsAndDoubleClickSelects(t *testing.T) {
+func TestMouseClickSelectsAndDoubleClickTogglesDirectory(t *testing.T) {
 	root := t.TempDir()
 	child := filepath.Join(root, "child")
 	if err := os.Mkdir(child, 0o755); err != nil {
@@ -488,31 +487,97 @@ func TestMouseClickExpandsAndDoubleClickSelects(t *testing.T) {
 	}
 	tree := New(root, 60, 12)
 	tree, _, _ = tree.Update(tree.Init()())
-	tree, selected, cmd := tree.Update(tea.MouseMsg{X: 4, Y: 1, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress})
-	if selected != "" || cmd == nil || tree.SelectedPath() != child {
-		t.Fatal("single click did not focus and expand directory")
+	click := tea.MouseMsg{X: 4, Y: 1, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress}
+	tree, selected, cmd := tree.Update(click)
+	if selected != "" || cmd != nil || tree.SelectedPath() != child || tree.find(child).expanded {
+		t.Fatal("single click did not focus the collapsed directory")
+	}
+	tree, selected, cmd = tree.Update(click)
+	if selected != "" || cmd == nil || !tree.find(child).expanded {
+		t.Fatal("double click did not expand the directory")
 	}
 	tree, _, _ = tree.Update(cmd())
-	_, selected, _ = tree.Update(tea.MouseMsg{X: 4, Y: 1, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress})
-	if selected != child {
-		t.Fatalf("double click selected %q, want %q", selected, child)
+	tree, _, _ = tree.Update(click)
+	if !tree.find(child).expanded {
+		t.Fatal("single click collapsed the directory")
+	}
+	tree, selected, _ = tree.Update(click)
+	if selected != "" || tree.find(child).expanded {
+		t.Fatal("double click did not collapse the directory")
 	}
 }
 
-func TestSeparateMouseClicksToggleDirectory(t *testing.T) {
+func TestExplorerFileDoubleClickSelectsFile(t *testing.T) {
 	root := t.TempDir()
-	child := filepath.Join(root, "child")
-	if err := os.Mkdir(child, 0o755); err != nil {
+	file := filepath.Join(root, "note.txt")
+	if err := os.WriteFile(file, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tree := New(root, 60, 12, WithFilter(AllFiles()))
+	tree, _, _ = tree.Update(tree.Init()())
+	click := tea.MouseMsg{X: 4, Y: 1, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress}
+	tree, selected, _ := tree.Update(click)
+	if selected != "" || tree.SelectedPath() != file {
+		t.Fatal("single click did not focus the file without selecting it")
+	}
+	_, selected, _ = tree.Update(click)
+	if selected != file {
+		t.Fatalf("double click selected %q, want %q", selected, file)
+	}
+}
+
+func TestExplorerOSelectsFile(t *testing.T) {
+	root := t.TempDir()
+	file := filepath.Join(root, "note.txt")
+	if err := os.WriteFile(file, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tree := New(root, 60, 12, WithFilter(AllFiles()))
+	tree, _, _ = tree.Update(tree.Init()())
+	tree, _, _ = tree.Update(tea.KeyMsg{Type: tea.KeyDown})
+	_, selected, _ := tree.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'o'}})
+	if selected != file {
+		t.Fatalf("o selected %q, want %q", selected, file)
+	}
+}
+
+func TestExplorerWheelKeepsFocusInView(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{"a", "b", "c", "d", "e"} {
+		if err := os.Mkdir(filepath.Join(root, name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tree := New(root, 60, 2)
+	tree, _, _ = tree.Update(tree.Init()())
+	wheel := tea.MouseMsg{X: 4, Y: 1, Button: tea.MouseButtonWheelDown, Action: tea.MouseActionPress}
+	tree, _, _ = tree.Update(wheel)
+	if tree.viewport.YOffset != 3 || tree.selected != 3 {
+		t.Fatalf("wheel left offset %d and cursor %d, want both at 3", tree.viewport.YOffset, tree.selected)
+	}
+	wheel.Button = tea.MouseButtonWheelUp
+	tree, _, _ = tree.Update(wheel)
+	if tree.viewport.YOffset != 0 || tree.selected != 1 {
+		t.Fatalf("wheel left offset %d and cursor %d, want 0 and 1", tree.viewport.YOffset, tree.selected)
+	}
+}
+
+func TestExplorerVimJumpToTop(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, "child"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	tree := New(root, 60, 12)
 	tree, _, _ = tree.Update(tree.Init()())
-	tree, _, cmd := tree.Update(tea.MouseMsg{X: 4, Y: 1, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress})
-	tree, _, _ = tree.Update(cmd())
-	tree.lastClickAt = time.Now().Add(-time.Second)
-	tree, selected, _ := tree.Update(tea.MouseMsg{X: 4, Y: 1, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress})
-	if selected != "" || tree.find(child).expanded {
-		t.Fatal("a separate second click did not collapse the directory")
+	tree, _, _ = tree.Update(tea.KeyMsg{Type: tea.KeyEnd})
+	g := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'g'}}
+	tree, _, _ = tree.Update(g)
+	if tree.selected != 1 {
+		t.Fatal("single g moved the cursor")
+	}
+	tree, _, _ = tree.Update(g)
+	if tree.selected != 0 {
+		t.Fatal("gg did not move to the root")
 	}
 }
 
@@ -755,5 +820,14 @@ func TestGridArrowsAndDescend(t *testing.T) {
 	tree, selected, _ := tree.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	if selected != "" || len(tree.completions) != 0 || !strings.HasSuffix(tree.editor.Value(), "inside-beta"+string(filepath.Separator)) {
 		t.Fatalf("enter accepted %q, grid %v, selected %q", tree.editor.Value(), tree.completions, selected)
+	}
+}
+
+func TestHintFitsTreeWidth(t *testing.T) {
+	for _, width := range []int{12, 40, 74, 120} {
+		tree := New(t.TempDir(), width, 10)
+		if got := lipgloss.Width(tree.Hint()); got > width {
+			t.Fatalf("hint width %d exceeds viewport width %d", got, width)
+		}
 	}
 }

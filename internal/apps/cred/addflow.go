@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path"
 	"path/filepath"
 	"strings"
 
@@ -84,12 +83,7 @@ func (m *vaultModel) startAdd() tea.Cmd {
 		m.notice = "! Choose a vault folder first"
 		return nil
 	}
-	directory := m.root
-	if dir, ok := m.selectedDir(); ok {
-		directory = filepath.Join(m.root, filepath.FromSlash(dir))
-	} else if file, _, ok := m.selectedFile(); ok {
-		directory = filepath.Join(m.root, filepath.FromSlash(path.Dir(file.Path)))
-	}
+	directory := filepath.Join(m.root, filepath.FromSlash(m.selectedFolder()))
 	flow := &addFlow{stage: addSource, directory: directory}
 	flow.picker = pickerFor(homeDir(), m.width, m.height, fileexplorer.AllFiles())
 	m.add = flow

@@ -3,7 +3,7 @@
 // behind every open and save dialog dgs serves: plain values in, plain values
 // out, so a web handler, a TUI and a test all call the same code.
 //
-// Nothing here reads a file's contents, writes anything, or knows about HTTP.
+// It does not read file contents or depend on HTTP or a user interface.
 package filebrowse
 
 import (
@@ -248,21 +248,36 @@ func CheckName(name string) error {
 // CreateFolder makes one folder inside parent and answers its path. A name
 // already taken is refused: nothing on disk is replaced or merged.
 func CreateFolder(parent, name string) (string, error) {
-	if err := CheckName(name); err != nil {
-		return "", err
-	}
 	dir, err := filepath.Abs(parent)
 	if err != nil {
 		return "", err
 	}
-	full := filepath.Join(dir, strings.TrimSpace(name))
-	if _, err := os.Lstat(full); err == nil {
-		return "", ErrExists
-	}
-	if err := os.Mkdir(full, 0o755); err != nil {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
 		return "", err
 	}
-	return full, nil
+	defer root.Close()
+	created, err := CreateFolderIn(root, name)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, created), nil
+}
+
+// CreateFolderIn creates a single folder in an opened directory and returns
+// its normalized name. The directory handle keeps the operation scoped there.
+func CreateFolderIn(parent *os.Root, name string) (string, error) {
+	if err := CheckName(name); err != nil {
+		return "", err
+	}
+	name = strings.TrimSpace(name)
+	if err := parent.Mkdir(name, 0o755); err != nil {
+		if errors.Is(err, fs.ErrExist) {
+			return "", ErrExists
+		}
+		return "", err
+	}
+	return name, nil
 }
 
 // Rename gives a file or folder another name in the folder it is already in,

@@ -2,9 +2,8 @@ package fileexplorer
 
 import (
 	"dgs-toolbox/internal/filebrowse"
-	"fmt"
-	"os"
 	"path/filepath"
+	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -40,7 +39,7 @@ func runOperation(id int64, kind operationKind, source, destination string, tras
 		var err error
 		switch kind {
 		case createDirectory:
-			err = os.Mkdir(destination, 0o755)
+			_, err = filebrowse.CreateFolder(filepath.Dir(destination), filepath.Base(destination))
 		case renameEntry:
 			// Never over an existing name; see filebrowse.Rename.
 			_, err = filebrowse.Rename(source, filepath.Base(destination))
@@ -53,8 +52,8 @@ func runOperation(id int64, kind operationKind, source, destination string, tras
 }
 
 func childPath(parent, name string) (string, error) {
-	if name == "" || name == "." || name == ".." || filepath.Base(name) != name {
-		return "", fmt.Errorf("enter a single valid name")
+	if err := filebrowse.CheckName(name); err != nil {
+		return "", err
 	}
-	return filepath.Join(parent, name), nil
+	return filepath.Join(parent, strings.TrimSpace(name)), nil
 }

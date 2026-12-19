@@ -48,6 +48,8 @@ lookup means Git is unavailable. Preserve working-directory errors.
 | flush a directory entry | `internal/atomicfile` `SyncDirectory` | opening the directory and `Sync` |
 | copy a file and verify it before naming it | `internal/verifiedcopy` `Copy` | `io.Copy` |
 | name a verified temporary file | `internal/verifiedcopy` `Publish` | `os.Link` |
+| create a folder a person named | `internal/filebrowse` `CreateFolder` | `os.Mkdir` in a view |
+| create a folder within an opened directory | `internal/filebrowse` `CreateFolderIn` | reopening its path to create a directory |
 | rename an entry a person chose | `internal/filebrowse` `Rename` | `os.Rename` |
 | list a folder for a person | `internal/filebrowse` `List` | `os.ReadDir` in a view |
 | complete a typed path | `internal/filebrowse` `Complete` | a reader of its own |
@@ -81,6 +83,7 @@ from the standard library; never `strings.HasPrefix(rel, "..")`.
 | To | Use | Not |
 | --- | --- | --- |
 | ask y/N on the command line | `internal/cliprompt` `Confirm` | reading stdin by hand |
+| navigate a TUI tree by keyboard or mouse | `internal/tui/tree` `Navigator` | app-specific navigation key switches |
 | edit one line of text in the TUI | `internal/tui/textedit` `New` | `textinput.New` |
 | declare an app, its commands, actions and flags | `internal/app` `App` | fields in `internal/tui` |
 | be a workspace the shell hosts: status, tabs, shell keys | `internal/tui/workspace` `CommandModel` | importing the shell, `internal/tui` |

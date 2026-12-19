@@ -24,6 +24,7 @@ import (
 	"dgs-toolbox/internal/tui/fieldset"
 	"dgs-toolbox/internal/tui/pageactions"
 	"dgs-toolbox/internal/tui/scrolllist"
+	"dgs-toolbox/internal/tui/tree"
 
 	"dgs-toolbox/internal/tui/textedit"
 	"filippo.io/age"
@@ -425,6 +426,7 @@ func (m vaultModel) updateOpenKey(key string) (tea.Model, tea.Cmd, bool) {
 	open.lastInput = time.Now()
 	switch key {
 	case "tab", "shift+tab":
+		m.navigation.Reset()
 		order := []string{listField, contentsField, previewField}
 		current := 0
 		for i, id := range order {
@@ -439,12 +441,15 @@ func (m vaultModel) updateOpenKey(key string) (tea.Model, tea.Cmd, bool) {
 		m.fields.Set(order[(current+step)%len(order)])
 		return m, nil, true
 	case "v":
+		m.navigation.Reset()
 		open.reveal = !open.reveal
 		return m, nil, true
 	case "c":
+		m.navigation.Reset()
 		return m, m.copyEntry(), true
 	}
 	if m.fields.Move(key) {
+		m.navigation.Reset()
 		return m, nil, true
 	}
 	switch m.fields.Current() {
@@ -722,7 +727,7 @@ func (m vaultModel) openStatus() (string, string, string) {
 	case previewField:
 		return "OPEN · PREVIEW", center, "↑↓ Scroll  c Copy  v Show  tab Next  esc Close"
 	}
-	return "OPEN · VAULT", center, "↑↓ Move  ↵ Open  tab Next"
+	return "OPEN · VAULT", center, "↑↓ Move  " + tree.Hint + "  ↵ Open  tab Next"
 }
 
 // CommandPath names the open file in the breadcrumb.

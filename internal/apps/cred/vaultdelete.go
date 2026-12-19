@@ -8,21 +8,23 @@ import (
 	"strings"
 
 	"dgs-toolbox/internal/cred/record"
+	"dgs-toolbox/internal/cred/vault"
 	"dgs-toolbox/internal/tui/confirm"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-// vaultDeleteFlow is the confirmation in front of removing a file from the
+// vaultDeleteFlow is the confirmation in front of removing an entry from the
 // vault. A vault file is the only copy of what is in it, so it goes to the
 // trash rather than away: the keys page deletes an identity the same way, and
 // the one mistake this page can make that nothing else undoes is worth a step
 // backwards.
 type vaultDeleteFlow struct {
-	name string
+	name      string
+	directory string
+	info      os.FileInfo
 	// paths are what is moved: the .age file, and its recipient record when it
-	// has one. The record names hosts in plaintext and is of no use once the
-	// file it describes is gone.
+	// has one, or the entire selected directory.
 	paths   []string
 	dialog  confirm.Model
 	running bool
@@ -34,7 +36,7 @@ type vaultDeletedMsg struct {
 	err     error
 }
 
-// startVaultDelete begins deleting the file under the cursor.
+// startVaultDelete begins deleting the entry under the cursor.
 func (m *vaultModel) startVaultDelete() tea.Cmd {
 	if m.open != nil {
 		// The file under the cursor is the one decrypted into memory. Moving
@@ -45,9 +47,8 @@ func (m *vaultModel) startVaultDelete() tea.Cmd {
 	}
 	file, _, ok := m.selectedFile()
 	if !ok {
-		if _, isDir := m.selectedDir(); isDir {
-			m.notice = "! A folder is not deleted here; delete its files one by one."
-			return nil
+		if dir, isDir := m.selectedDir(); isDir {
+			m.startDirectoryDelete(dir)
 		}
 		return nil
 	}
@@ -67,6 +68,28 @@ func (m *vaultModel) startVaultDelete() tea.Cmd {
 	})
 	m.del = flow
 	return nil
+}
+
+func (m *vaultModel) startDirectoryDelete(dir string) {
+	if dir == "" || dir == "." {
+		m.notice = "! The vault root cannot be deleted."
+		return
+	}
+	full, info, err := vault.ResolveDirectory(m.root, dir)
+	if err != nil {
+		m.notice = "! Delete failed: " + err.Error()
+		return
+	}
+	m.del = &vaultDeleteFlow{
+		name: dir, directory: dir, info: info, paths: []string{full},
+		dialog: confirm.New(confirm.Config{
+			Title:        "DELETE FOLDER",
+			Message:      fmt.Sprintf("Move %s and all its contents to the trash?", dir),
+			Detail:       "Every file and subfolder goes with it, including hidden and non-vault files. The vault may contain the only copies.",
+			ConfirmLabel: "Move to trash",
+			CancelLabel:  "Cancel",
+		}),
+	}
 }
 
 func exists(path string) bool {
@@ -92,9 +115,21 @@ func (m vaultModel) updateDelete(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m vaultModel) runDelete() tea.Cmd {
-	paths, trash := m.del.paths, m.trash
+	flow, root, trash := m.del, m.root, m.trash
 	return func() tea.Msg {
 		msg := vaultDeletedMsg{}
+		if flow.directory != "" {
+			current, info, err := vault.ResolveDirectory(root, flow.directory)
+			if err != nil {
+				msg.err = err
+				return msg
+			}
+			if current != flow.paths[0] || !os.SameFile(flow.info, info) {
+				msg.err = fmt.Errorf("folder changed while confirming: %s", flow.directory)
+				return msg
+			}
+		}
+		paths := flow.paths
 		for _, p := range paths {
 			where, err := trash(p)
 			if err != nil {

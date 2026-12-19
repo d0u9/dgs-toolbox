@@ -127,9 +127,9 @@ func TestVaultWithoutFolder(t *testing.T) {
 	if text := stripVault(m); !strings.Contains(text, "No vault folder") {
 		t.Errorf("view:\n%s", text)
 	}
-	m = vaultKeys(t, m, "o")
+	m = vaultKeys(t, m, "/")
 	if !m.picking || m.Status().Center != "VAULT FOLDER" {
-		t.Errorf("o did not open the folder picker")
+		t.Errorf("/ did not open the folder picker")
 	}
 	if !m.CapturesShellKey("esc") {
 		t.Error("esc not kept while picking")

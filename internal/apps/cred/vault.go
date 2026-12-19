@@ -25,6 +25,7 @@ import (
 	"dgs-toolbox/internal/tui/fileexplorer"
 	"dgs-toolbox/internal/tui/overlay"
 	"dgs-toolbox/internal/tui/scrolllist"
+	"dgs-toolbox/internal/tui/tree"
 	"dgs-toolbox/internal/tui/workspace"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -82,11 +83,12 @@ type vaultModel struct {
 	cancel     context.CancelFunc
 	results    <-chan inspected
 
-	list      scrolllist.Model
-	collapsed map[string]bool
-	fields    datafield.Navigator
-	pendingGG bool
-	notice    string
+	list       scrolllist.Model
+	collapsed  map[string]bool
+	fields     datafield.Navigator
+	pendingGG  bool
+	navigation tree.Navigator
+	notice     string
 
 	picking bool
 	picker  fileexplorer.Model
@@ -103,8 +105,9 @@ type vaultModel struct {
 	// comment is editing the owner-supplied explanation in a file's record.
 	comment *commentFlow
 	// move is renaming a file or moving it to another folder of the vault.
-	move *moveFlow
-	// selectPath is a file the next rebuild puts the cursor on, since the list
+	move   *moveFlow
+	folder *folderFlow
+	// selectPath is an entry the next rebuild puts the cursor on, since the list
 	// IDs are positions and a moved file sorts elsewhere.
 	selectPath string
 	// del is deleting a file from the vault, and git is publishing the folder
@@ -309,6 +312,11 @@ func (m vaultModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.finishAction(msg)
 		}
 		return m, nil
+	case folderCreatedMsg:
+		if m.folder != nil {
+			return m.finishFolder(msg)
+		}
+		return m, nil
 	case vaultDeletedMsg:
 		if m.del != nil {
 			return m.finishDelete(msg)
@@ -353,6 +361,9 @@ func (m vaultModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if _, ok := msg.(tea.WindowSizeMsg); !ok {
 			return m.updateComment(msg)
 		}
+	}
+	if m.folder != nil {
+		return m.updateFolder(msg)
 	}
 	if m.del != nil {
 		if _, ok := msg.(tea.WindowSizeMsg); !ok {
@@ -411,6 +422,13 @@ func (m vaultModel) updateOpenMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 	if hit == "" || msg.Action != tea.MouseActionPress {
 		return m, nil
 	}
+	if hit == listField {
+		if msg.Button == tea.MouseButtonLeft {
+			m.fields.FocusAt(msg.X, msg.Y)
+		}
+		return m.updateVaultTreeMouse(msg)
+	}
+	m.navigation.Reset()
 	switch msg.Button {
 	case tea.MouseButtonWheelUp, tea.MouseButtonWheelDown:
 		delta := 3
@@ -418,8 +436,6 @@ func (m vaultModel) updateOpenMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 			delta = -3
 		}
 		switch hit {
-		case listField:
-			m.list.Scroll(delta)
 		case contentsField:
 			m.open.list.Scroll(delta)
 		case previewField:
@@ -428,8 +444,6 @@ func (m vaultModel) updateOpenMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 	case tea.MouseButtonLeft:
 		m.fields.FocusAt(msg.X, msg.Y)
 		switch hit {
-		case listField:
-			m.list.SelectRow(msg.Y - 1)
 		case contentsField:
 			_, center, _ := m.openColumns()
 			if m.open.list.SelectRow(msg.Y - 1 - len(m.contentsHeader(center-4))) {
@@ -453,6 +467,7 @@ func (m vaultModel) updatePicker(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.picking = false
 	m.closeOpen()
 	m.collapsed = map[string]bool{}
+	m.navigation.Reset()
 	m.list = scrolllist.New()
 	m.layout()
 	scan := m.scan(selected)
@@ -461,10 +476,17 @@ func (m vaultModel) updatePicker(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m vaultModel) updateKey(key string) (tea.Model, tea.Cmd) {
 	m.notice = ""
+	key, cmd := m.navigation.Key(vaultTree{&m}, key)
+	if key == "" {
+		return m, cmd
+	}
 	switch key {
 	case "R":
 		scan := m.scan(m.root)
 		return m, scan
+	case "A":
+		cmd := m.startFolder()
+		return m, cmd
 	case "a":
 		cmd := m.startAdd()
 		return m, cmd
@@ -489,7 +511,7 @@ func (m vaultModel) updateKey(key string) (tea.Model, tea.Cmd) {
 	case "f":
 		cmd := m.startUpdate()
 		return m, cmd
-	case "o":
+	case "/":
 		start := m.root
 		if start == "" {
 			start = "~"
@@ -498,36 +520,16 @@ func (m vaultModel) updateKey(key string) (tea.Model, tea.Cmd) {
 		m.picker = fileexplorer.New(expandTilde(start), w-2, h-6, fileexplorer.WithFilter(fileexplorer.Directories()))
 		m.picking = true
 		return m, m.picker.Init()
-	case "enter", "l", "right":
+	case "enter":
 		if dir, ok := m.selectedDir(); ok {
-			if key == "enter" {
-				m.collapsed[dir] = !m.collapsed[dir]
-			} else {
-				m.collapsed[dir] = false
-			}
-			m.rebuild()
-			return m, nil
+			cmd := (vaultTree{&m}).SetExpanded(m.collapsed[dir])
+			return m, cmd
 		}
-		if key == "enter" {
-			if _, _, ok := m.selectedFile(); ok {
-				cmd := m.startOpen()
-				return m, cmd
-			}
+		if _, _, ok := m.selectedFile(); ok {
+			cmd := m.startOpen()
+			return m, cmd
 		}
-		return m, nil
-	case "h", "left":
-		if dir, ok := m.selectedDir(); ok && !m.collapsed[dir] {
-			m.collapsed[dir] = true
-			m.rebuild()
-			return m, nil
-		}
-		// Otherwise go to the containing directory.
-		if parent := m.selectedParent(); parent != "" {
-			m.list.SelectID("dir:" + parent)
-		}
-		return m, nil
 	}
-	moveKey(&m.list, key, &m.pendingGG)
 	return m, nil
 }
 
@@ -535,16 +537,7 @@ func (m vaultModel) updateMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 	if m.fields.HitAt(msg.X, msg.Y) != listField || msg.Action != tea.MouseActionPress {
 		return m, nil
 	}
-	switch msg.Button {
-	case tea.MouseButtonWheelUp:
-		m.list.Scroll(-3)
-	case tea.MouseButtonWheelDown:
-		m.list.Scroll(3)
-	case tea.MouseButtonLeft:
-		m.notice = ""
-		m.list.SelectRow(msg.Y - 1)
-	}
-	return m, nil
+	return m.updateVaultTreeMouse(msg)
 }
 
 // rebuild lays the listing out as a tree, directories first, and keeps the
@@ -616,7 +609,13 @@ func (m *vaultModel) rebuild() {
 	}
 	m.list.SetItems(items)
 	m.list.SetDivider(entries, "PROBLEMS")
+	m.restoreSelection(previous)
+	m.layout()
+}
+
+func (m *vaultModel) restoreSelection(previous string) {
 	if m.selectPath != "" {
+		previous = "dir:" + m.selectPath
 		for index, file := range m.listing.Files {
 			if file.Path == m.selectPath {
 				previous = "file:" + strconv.Itoa(index)
@@ -627,7 +626,6 @@ func (m *vaultModel) rebuild() {
 	if previous != "" {
 		m.list.SelectID(previous)
 	}
-	m.layout()
 }
 
 func (m vaultModel) problems() []diag.Problem {
@@ -678,22 +676,6 @@ func (m vaultModel) selectedFile() (vault.File, vault.Report, bool) {
 	return m.listing.Files[index], m.reports[index], true
 }
 
-func (m vaultModel) selectedParent() string {
-	kind, value, ok := m.selected()
-	if !ok {
-		return ""
-	}
-	if kind == "file" {
-		if file, _, found := m.selectedFile(); found {
-			value = file.Path
-		}
-	}
-	if parent := path.Dir(value); parent != "." {
-		return parent
-	}
-	return ""
-}
-
 func (m vaultModel) tooSmall() bool { return m.width < minWidth || m.height < minHeight }
 
 func (m vaultModel) columns() (int, int) {
@@ -739,6 +721,9 @@ func (m vaultModel) View() string {
 	if m.comment != nil {
 		return overlay.Place(workspace, m.commentView(), m.width, m.height)
 	}
+	if m.folder != nil {
+		return overlay.Place(workspace, m.folderView(), m.width, m.height)
+	}
 	if m.del != nil {
 		return overlay.Place(workspace, m.deleteView(), m.width, m.height)
 	}
@@ -767,7 +752,7 @@ func (m vaultModel) message() string {
 	case m.snap.settingsErr != nil:
 		return "! " + m.snap.settingsErr.Error()
 	case m.root == "":
-		return "· No vault folder. Press o to choose one, or set vault in cred/config.json."
+		return "· No vault folder. Press / to choose one, or set vault in cred/config.json."
 	case m.listErr != nil:
 		return "! " + m.listErr.Error()
 	case len(m.listing.Files) == 0 && len(m.listing.Directories) == 0 && len(m.problems()) == 0:
@@ -893,7 +878,10 @@ func (m vaultModel) CapturesShellKey(key string) bool {
 	if m.git != nil {
 		return key == "esc" || (m.git.stage == gitMessage && (key == "q" || key == "backspace"))
 	}
-	if m.prompt != nil || m.action != nil || m.edit != nil || m.comment != nil || m.move != nil {
+	if m.del != nil {
+		return key == "esc"
+	}
+	if m.prompt != nil || m.action != nil || m.edit != nil || m.comment != nil || m.move != nil || m.folder != nil {
 		return key == "esc" || key == "q" || key == "backspace"
 	}
 	if m.open != nil && key == "esc" {
@@ -926,6 +914,9 @@ func (m vaultModel) Status() workspace.Status {
 	}
 	if m.comment != nil {
 		return workspace.Status{Left: "EDIT COMMENT", Center: m.comment.file.Path, Right: "↵ Continue  esc Cancel"}
+	}
+	if m.folder != nil {
+		return workspace.Status{Left: "NEW FOLDER", Center: m.folder.parent, Right: "↵ Create  esc Cancel"}
 	}
 	if m.del != nil {
 		return workspace.Status{Left: "DELETE", Center: m.del.name, Right: "←→ Choose  ↵ Confirm  esc Cancel"}
@@ -964,12 +955,12 @@ func (m vaultModel) Status() workspace.Status {
 	if center == "" {
 		center = m.summary()
 	}
-	right := "↑↓ Move  ↵ Open  e Recipients  s Save copy  m Comment  r Rename  d Delete  a Add  p Publish"
+	right := "↑↓ Move  o/↵ Open  A New folder  d Delete  / Folder  e Recipients  s Save copy  m Comment  r Rename  a Add  p Publish"
 	if _, report, ok := m.selectedFile(); ok && report.Status == vault.Passphrase {
-		right = "↑↓ Move  ↵ Open  e Passphrase  m Comment  r Rename  d Delete  a Add  p Publish"
+		right = "↑↓ Move  o/↵ Open  A New folder  d Delete  / Folder  e Passphrase  m Comment  r Rename  a Add  p Publish"
 	}
 	if _, ok := m.selectedDir(); ok {
-		right = "↑↓ Move  ↵ Fold  a Add  f Update  p Publish  o Folder"
+		right = "↑↓ Move  A New folder  d Delete  " + tree.Hint + "  / Folder  a Add  f Update  p Publish"
 	}
 	return workspace.Status{Left: left, Center: center, Right: right}
 }
