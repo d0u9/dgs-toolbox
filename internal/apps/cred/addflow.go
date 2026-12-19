@@ -2,6 +2,7 @@ package cred
 
 import (
 	"dgs-toolbox/internal/text"
+	"dgs-toolbox/internal/tui/shortcuts"
 	"errors"
 	"fmt"
 	"os"
@@ -535,20 +536,20 @@ func modalBox(lines []string, footer string, w, h int) string {
 	return modalStyle.Width(w - 2).Height(h - 2).MaxWidth(w).MaxHeight(h).Render(strings.Join(lines, "\n"))
 }
 
-func (m vaultModel) addStatus() (string, string) {
+func (m vaultModel) addStatus() (string, shortcuts.List) {
 	switch m.add.stage {
 	case addSource:
-		return "ADD · SOURCE", m.add.picker.Hint()
+		return "ADD · SOURCE", m.add.picker.Keys()
 	case addDirectory:
-		return "ADD · DIRECTORY", m.add.picker.Hint()
+		return "ADD · DIRECTORY", m.add.picker.Keys()
 	case addRecipients:
-		return "ADD · RECIPIENTS", "↑↓ Move  space Check  p Passphrase  ↵ Continue  esc Back"
+		return "ADD · RECIPIENTS", shortcuts.List{{"↑↓", "Move"}, {"space", "Check"}, {"p", "Passphrase"}, {"↵", "Continue"}, {"esc", "Back"}}
 	case addPassphrase:
-		return "ADD · PASSPHRASE", "tab Field  ↵ Continue  esc Back"
+		return "ADD · PASSPHRASE", shortcuts.List{{"tab", "Field"}, {"↵", "Continue"}, {"esc", "Back"}}
 	case addName:
-		return "ADD · NAME", "tab Field  ↵ Continue  esc Back"
+		return "ADD · NAME", shortcuts.List{{"tab", "Field"}, {"↵", "Continue"}, {"esc", "Back"}}
 	case addConfirm:
-		return "ADD · CONFIRM", ""
+		return "ADD · CONFIRM", nil
 	}
-	return "ADD · RUNNING", ""
+	return "ADD · RUNNING", nil
 }

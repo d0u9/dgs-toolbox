@@ -161,11 +161,16 @@ func Discover(dirs []string, options Options) Scan {
 // Parse returns the identities in one file's content, with no Path. Content
 // that is not a private key returns none.
 func Parse(data []byte) []Identity {
-	hasAge := false
+	hasAge, hasPEM := false, false
 	for raw := range bytes.Lines(data) {
 		line := bytes.TrimSpace(raw)
-		if bytes.HasPrefix(line, []byte("-----BEGIN ")) && bytes.Contains(line, []byte("PRIVATE KEY-----")) {
-			return []Identity{parseSSH(bytes.TrimSpace(data))}
+		// The first PEM block says what the file is: a certificate followed by
+		// its private key is not an SSH identity.
+		if !hasPEM && bytes.HasPrefix(line, pemStart) {
+			if isPrivatePEM(line) {
+				return []Identity{parseSSH(bytes.TrimSpace(data))}
+			}
+			hasPEM = true
 		}
 		if bytes.HasPrefix(line, []byte(ageAnySecretStart)) || bytes.HasPrefix(line, []byte(agePluginPrefix)) {
 			hasAge = true
@@ -175,6 +180,23 @@ func Parse(data []byte) []Identity {
 		return parseAge(data)
 	}
 	return nil
+}
+
+var pemStart = []byte("-----BEGIN ")
+
+func isPrivatePEM(line []byte) bool {
+	return bytes.HasPrefix(line, pemStart) && bytes.Contains(line, []byte("PRIVATE KEY-----"))
+}
+
+// HasPrivateKey reports whether any PEM block in data is a private key, an SSH
+// identity or not.
+func HasPrivateKey(data []byte) bool {
+	for raw := range bytes.Lines(data) {
+		if isPrivatePEM(bytes.TrimSpace(raw)) {
+			return true
+		}
+	}
+	return false
 }
 
 const (

@@ -101,7 +101,7 @@ func (m vaultModel) finishFolder(msg folderCreatedMsg) (tea.Model, tea.Cmd) {
 	m.folder = nil
 	m.collapsed[flow.parent] = false
 	m.selectPath = path.Join(flow.parent, msg.name)
-	m.notice = "Created " + m.selectPath
+	m.notice = "Created " + m.selectPath + " · Git publishes it once it holds a file"
 	scan := m.scan(m.root)
 	return m, scan
 }

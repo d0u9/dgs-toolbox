@@ -97,7 +97,7 @@ func TestBundleAction_UsesConfServices(t *testing.T) {
 	if err := rhumbAction("deploy", "build")(nil, &out, []string{export}, rhumbTestFlags([]string{"deploy", "build"}, flags), g); err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range []string{"ctl", "bin/demo", "conf/app.conf", "manifest.yaml"} {
+	for _, f := range []string{"ctl", "mnt/bin/demo", "mnt/app.conf", "manifest.yaml"} {
 		if _, err := os.Stat(filepath.Join(flags["to"].(string), f)); err != nil {
 			t.Errorf("bundle lacks %s", f)
 		}
@@ -153,7 +153,7 @@ func TestBundleOptions_FromConf(t *testing.T) {
 		t.Errorf("bundleOptions = %+v", opt)
 	}
 	m := InspectModel{bundleBase: configBundleOptions(g)}
-	if got := m.bundleOptions("install", true); got.InstallRoot != "/srv/example" || got.LabelPrefix != "example" || got.Download != "install" || !got.Relabel {
+	if got := m.bundleOptions("install"); got.InstallRoot != "/srv/example" || got.LabelPrefix != "example" || got.Download != "install" {
 		t.Errorf("inspect bundleOptions = %+v", got)
 	}
 }
@@ -250,7 +250,7 @@ func TestBundleToolOptions(t *testing.T) {
 	}
 	m := newInspectModel("", "")
 	m.bundleBase = configBundleOptions(g)
-	if got := m.bundleOptions("install", false); got.Tool != "example" {
+	if got := m.bundleOptions("install"); got.Tool != "example" {
 		t.Fatal("TUI lost configured tool")
 	}
 }

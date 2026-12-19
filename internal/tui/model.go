@@ -8,6 +8,7 @@ import (
 	dgsapp "dgs-toolbox/internal/app"
 	dgsconfig "dgs-toolbox/internal/config"
 	"dgs-toolbox/internal/tui/confirm"
+	"dgs-toolbox/internal/tui/shortcuts"
 	"dgs-toolbox/internal/tui/workspace"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -24,12 +25,13 @@ type Model struct {
 	apps          []dgsapp.App
 	pickerApp     int
 	selected      int
-	pickerHelp    bool
 	active        workspace.CommandModel
 	activeApp     int
 	activeCommand int
-	confirmQuit   bool
-	quitDialog    confirm.Model
+	// showKeys is the panel listing every key valid now.
+	showKeys    bool
+	confirmQuit bool
+	quitDialog  confirm.Model
 	// confirmLeave guards the way out of a command. Leaving throws away what
 	// the session was holding — a Capture half filled in, a plan not yet run —
 	// and esc is one key away from the esc that walks back a column, so it is
@@ -141,6 +143,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyMsg:
 		return m.updateKey(msg)
 	case tea.MouseMsg:
+		if m.showKeys {
+			m.showKeys = msg.Action != tea.MouseActionPress
+			return m, nil
+		}
 		if m.active != nil && msg.Y == 0 && msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonLeft {
 			if index, ok := m.tabAtX(msg.X); ok {
 				return m.forwardToActive(workspace.TabSelectedMsg{Index: index})
@@ -168,10 +174,8 @@ func (m Model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, tea.Suspend
 	}
 	if key == "ctrl+c" {
-		if m.active != nil {
-			if capturer, ok := m.active.(workspace.ShellKeyCapturer); ok && capturer.CapturesShellKey(key) {
-				return m.forwardToActive(msg)
-			}
+		if m.captures(key) {
+			return m.forwardToActive(msg)
 		}
 		m.openQuitConfirmation()
 		return m, nil
@@ -200,10 +204,16 @@ func (m Model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	}
-	if m.active != nil {
-		if capturer, ok := m.active.(workspace.ShellKeyCapturer); ok && capturer.CapturesShellKey(key) {
-			return m.forwardToActive(msg)
-		}
+	if m.showKeys {
+		m.showKeys = false
+		return m, nil
+	}
+	if m.captures(key) {
+		return m.forwardToActive(msg)
+	}
+	if key == shortcuts.Key {
+		m.showKeys = true
+		return m, nil
 	}
 	if key == "q" {
 		m.openQuitConfirmation()
@@ -226,8 +236,6 @@ func (m Model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 
 	switch key {
-	case "?":
-		m.pickerHelp = !m.pickerHelp
 	case "up", "k":
 		choices := m.choices()
 		if len(choices) > 0 {
@@ -248,6 +256,12 @@ func (m Model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 	return m, nil
+}
+
+// captures reports whether the active command keeps a shell key for itself.
+func (m Model) captures(key string) bool {
+	capturer, ok := m.active.(workspace.ShellKeyCapturer)
+	return ok && capturer.CapturesShellKey(key)
 }
 
 func (m *Model) openQuitConfirmation() {
@@ -320,7 +334,6 @@ func (m Model) activate(selected choice) Model {
 	m.active = active
 	m.activeApp = selected.appIndex
 	m.activeCommand = selected.commandIndex
-	m.pickerHelp = false
 	updated, _ := m.active.Update(m.workspaceSizeMsg())
 	if active, ok := updated.(workspace.CommandModel); ok {
 		m.active = active

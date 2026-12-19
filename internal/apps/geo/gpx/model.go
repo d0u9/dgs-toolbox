@@ -2,6 +2,7 @@ package gpx
 
 import (
 	"dgs-toolbox/internal/text"
+	"dgs-toolbox/internal/tui/shortcuts"
 	"fmt"
 	"strings"
 
@@ -102,7 +103,7 @@ func (m Model) View() string {
 }
 
 func (m Model) Status() workspace.Status {
-	return workspace.Status{Left: "ACTIVE", Center: "GPX", Right: "o Open web  esc Back  q Quit"}
+	return workspace.Status{Left: "ACTIVE", Center: "GPX", Right: shortcuts.List{{"o", "Open web"}, {"esc", "Back"}, {"q", "Quit"}}}
 }
 
 func openBrowser(url string) tea.Cmd {

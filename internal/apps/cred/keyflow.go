@@ -2,6 +2,7 @@ package cred
 
 import (
 	"dgs-toolbox/internal/text"
+	"dgs-toolbox/internal/tui/shortcuts"
 	"errors"
 	"fmt"
 	"os"
@@ -537,15 +538,15 @@ func (m keysModel) keyFlowStatus() workspace.Status {
 	left := strings.ToUpper(flow.action.verb()) + " KEY"
 	switch flow.stage {
 	case keySource:
-		return workspace.Status{Left: left, Center: "IDENTITY FILE", Right: flow.picker.Hint()}
+		return workspace.Status{Left: left, Center: "IDENTITY FILE", Right: flow.picker.Keys()}
 	case keyForm:
 		if flow.form.IsListing() {
-			return workspace.Status{Left: left, Center: "SELECT", Right: "↑↓ Host  ↵ Choose  esc Back"}
+			return workspace.Status{Left: left, Center: "SELECT", Right: shortcuts.List{{"↑↓", "Host"}, {"↵", "Choose"}, {"esc", "Back"}}}
 		}
 		if flow.form.IsActive() {
-			return workspace.Status{Left: left, Right: "↵ Apply  esc Cancel"}
+			return workspace.Status{Left: left, Right: shortcuts.List{{"↵", "Apply"}, {"esc", "Cancel"}}}
 		}
-		return workspace.Status{Left: left, Right: "↑↓ Field  ↵ Edit  esc Back"}
+		return workspace.Status{Left: left, Right: shortcuts.List{{"↑↓", "Field"}, {"↵", "Edit"}, {"esc", "Back"}}}
 	}
 	return workspace.Status{Left: left}
 }

@@ -582,8 +582,10 @@ line prints. A successful export clears the marks.
 ### Deployment bundles
 
 Bundle writes, for each instance with a manifest, what `rhumb deploy build`
-makes of its export: `ctl`, `compose.yaml`, `files/` and the manifest, at the
-path the export itself would take under the destination. Copying one to its
+makes of its export: `ctl`, `compose.yaml`, `files/` and the manifest. One
+bundle goes directly into the destination. Multiple bundles use `<instance>/`
+on one node and `<node>/<instance>/` across nodes, as on the command line.
+Copying one to its
 machine and running `./ctl install` there deploys it; no `rhumb` is needed
 beside `dgs`.
 
@@ -648,6 +650,63 @@ Save or discard an unsaved migration draft before refreshing; a successful
 refresh rebuilds the migration workspace from the new inventory. In a migration
 table, `r` continues to mean Report.
 
+## Remote CLI exports
+
+Explicit `--to` and `--zip` accept `[user@]host:path`. The host can be
+an OpenSSH alias. Use an absolute path, a login-relative path or `~/path`.
+Prefix a local name containing a colon with `./`. The configured default
+and the interactive file picker remain local.
+
+```sh
+dgs conf export node:host-a --bundle --to host-a:/srv/out
+dgs conf bundle ./instance --to host-a:~/bundle
+dgs conf export node:host-a --to host-a:~/files
+dgs conf export node:host-a --zip alice@host-a:~/out.zip
+dgs conf artifact export node:host-a tools --to host-a:~/out
+dgs conf artifact export node:host-a tools --zip host-a:~/tools.zip
+```
+
+For local and remote exports, one bundle goes directly into the
+destination. Multiple bundles use `<instance>/` on one node and
+`<node>/<instance>/` across nodes. The layout follows the selected bundles
+on each run. Changing the selection does not move previous exports.
+
+Use a trusted account and private destination. Exports can contain plaintext
+credentials. The SSH host key must already be trusted. Install rsync on both ends
+with support for `-s` (protected arguments) and `--copy-dest`. Local dgs
+uses system OpenSSH. The remote account needs `/bin/sh`, standard Unix file
+tools and a SHA-256 utility. No remote dgs or rsync daemon is needed.
+Missing rsync stops the transfer. There is no fallback.
+
+One CLI export checks all targets together, prepares one private sibling
+directory, runs rsync once and publishes the batch in one receiver session.
+The four operations share a private OpenSSH control socket for this export.
+An idle connection expires after 15 seconds and can reconnect after a prompt.
+No SSH configuration is changed. Rsync uses existing files as
+the basis for delta transfers. The receiver checks SHA-256 and permissions
+before publication. Paths through symbolic links
+are rejected. A failed inspection stops the export.
+
+Folder and artifact exports verify and publish each file independently.
+A ZIP is one file. Earlier files or bundles can remain after a later failure.
+Export asks about existing targets. With `--yes`, replacement also requires
+`--overwrite`. Standalone `conf bundle` keeps its local rebuild and
+`--relabel` rules.
+
+Each bundle is built privately and verified in full before publication.
+A new directory is renamed into place. Rebuilding rechecks the existing
+identity and host bundle ownership list under a lock. It replaces only
+managed entries and rolls back on handled errors. Host bundles track
+individual files, including nested paths. Files removed from the managed
+list disappear on rebuild. Other files stay in place, and an unmanaged
+file blocking a new path stops publication. Readers can see intermediate entries during replacement.
+A directory without a bundle identity is never rebuilt: an existing entry
+that shares a bundle name stops publication. An interrupt removes the local
+and remote staging directories before the command exits.
+Do not run installation or other writers concurrently. If SSH loses the
+confirmation, inspect the destination before retrying. A hard stop can
+leave a lock and a private staging directory containing backups.
+
 ## Node artifacts
 
 ```sh
@@ -658,7 +717,8 @@ dgs conf artifact export node:host-a tools --zip ./tools.zip
 Use one exact node and artifact name, and a directory or archive.
 Existing directories are reused. Confirm replacements or use `--overwrite --yes`.
 Unrelated files, including previously exported files no longer selected, remain.
-The output contains `host-a/tools/`. The command uses the generator root
+Directory exports write directly into the destination. ZIP entries retain
+`host-a/tools/`. The command uses the generator root
 and rhumb's node artifact manifest. Keep source files and values non-sensitive.
 To include an existing user export, declare it on the receiving node:
 
@@ -670,7 +730,7 @@ artifacts:
 ```
 
 Only this binding needs `conf.secrets`. Select exactly one personal export
-or one for this node. The rendered file goes to `host-a/tools/private/token.json`
+or one for this node. The rendered file goes to `private/token.json` under `--to`
 with mode `0600`. It is never passed to artifact templates. Both directory
 and ZIP outputs contain plaintext. Use a fresh directory after removing
 credentials from the binding.

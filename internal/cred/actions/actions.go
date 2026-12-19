@@ -52,7 +52,7 @@ const DefaultLifetime = time.Hour
 
 // All returns every Action, in the order they are offered.
 func All() []Action {
-	files := []opened.Kind{opened.KindSSHPrivate, opened.KindSSHPublic, opened.KindAgeKey, opened.KindText, opened.KindOther}
+	files := []opened.Kind{opened.KindSSHPrivate, opened.KindSSHPublic, opened.KindAgeKey, opened.KindPrivateKey, opened.KindText, opened.KindOther}
 	return []Action{
 		{ID: SSHInstall, Label: "Install for SSH login", Kinds: []opened.Kind{opened.KindSSHPrivate}},
 		{ID: SSHAgent, Label: "Add to ssh-agent", Kinds: []opened.Kind{opened.KindSSHPrivate}},

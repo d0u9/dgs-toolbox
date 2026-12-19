@@ -2,6 +2,7 @@ package tui
 
 import (
 	dgsapp "dgs-toolbox/internal/app"
+	"dgs-toolbox/internal/tui/shortcuts"
 	"dgs-toolbox/internal/tui/stepper"
 	"dgs-toolbox/internal/tui/workspace"
 	"slices"
@@ -19,7 +20,6 @@ type stubCommand struct {
 	label         string
 	width         int
 	height        int
-	help          bool
 	captureQ      bool
 	capturedQ     bool
 	captureCtrlC  bool
@@ -33,9 +33,6 @@ func (m stubCommand) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 	case tea.KeyMsg:
-		if msg.String() == "?" {
-			m.help = !m.help
-		}
 		if msg.String() == "q" && m.captureQ {
 			m.capturedQ = true
 		}
@@ -47,15 +44,11 @@ func (m stubCommand) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m stubCommand) View() string {
-	label := m.label
-	if m.help {
-		label = "COMMAND HELP"
-	}
-	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, label)
+	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, m.label)
 }
 
 func (m stubCommand) Status() workspace.Status {
-	return workspace.Status{Left: "ACTIVE", Center: m.label, Right: "? Help  esc Back"}
+	return workspace.Status{Left: "ACTIVE", Center: m.label, Right: shortcuts.List{{"↑↓", "Move"}, {"a", "One"}, {"b", "Two"}, {"z", "Last key"}, {"esc", "Back"}}}
 }
 
 func (m stubCommand) CapturesShellKey(key string) bool {
@@ -292,18 +285,24 @@ func TestCtrlZSuspends(t *testing.T) {
 	}
 }
 
-func TestHelpIsContextual(t *testing.T) {
+func TestKeyPanelListsEveryKeyOfThePage(t *testing.T) {
 	m := NewModel(testApps, dgsapp.Launch{})
-	m = update(t, m, "?")
-	if !strings.Contains(m.View(), "PICKER HELP") {
-		t.Fatalf("picker help missing:\n%s", m.View())
+	if m = update(t, m, "?"); !strings.Contains(m.View(), "KEYS · PICKER") {
+		t.Fatalf("picker keys missing:\n%s", m.View())
 	}
-
 	m = update(t, m, "?")
 	m = update(t, m, "enter")
+	if view := m.View(); strings.Contains(view, "KEYS ·") || strings.Contains(view, "Last key") || !strings.Contains(view, "? Keys") {
+		t.Fatalf("the bar should be brief:\n%s", view)
+	}
 	m = update(t, m, "?")
-	if !strings.Contains(m.View(), "COMMAND HELP") {
-		t.Fatalf("command help missing:\n%s", m.View())
+	for _, want := range []string{"KEYS · ACTIVE", "Last key", "Quit"} {
+		if !strings.Contains(m.View(), want) {
+			t.Fatalf("panel lacks %q:\n%s", want, m.View())
+		}
+	}
+	if m = update(t, m, "esc"); m.showKeys || m.confirmLeave {
+		t.Fatal("esc should only close the panel")
 	}
 }
 
@@ -409,7 +408,7 @@ func TestStatusCenterUsesWholeBarMidpoint(t *testing.T) {
 	bar := renderStatusBar(workspace.Status{
 		Left:   "PROCESSING · PAUSED",
 		Center: center,
-		Right:  "p Resume  esc Back  q Quit",
+		Right:  shortcuts.List{{"p", "Resume"}, {"esc", "Back"}, {"q", "Quit"}},
 	}, width)
 	plain := ansi.Strip(bar)
 	start := strings.Index(plain, center)
@@ -566,11 +565,11 @@ func TestStatusBarFitsTerminalWidthWithStyledContent(t *testing.T) {
 	lipgloss.SetColorProfile(termenv.TrueColor)
 	t.Cleanup(func() { lipgloss.SetColorProfile(profile) })
 	steps := []string{"Directories", "Parameters", "Processing", "Post-processing", "Result"}
-	hints := []string{
-		"n Next  r Refresh  space Preview  alt+hjkl Focus  esc Back",
-		"p Pause  ↑↓ Workers  esc Back  q Quit",
-		"n Next  esc Prev  q Quit",
-		"r Again  ↑↓ Browse  alt+h/l Focus  q Quit",
+	hints := []shortcuts.List{
+		{{"n", "Next"}, {"r", "Refresh"}, {"space", "Preview"}, {"alt+hjkl", "Focus"}, {"esc", "Back"}},
+		{{"p", "Pause"}, {"↑↓", "Workers"}, {"esc", "Back"}, {"q", "Quit"}},
+		{{"n", "Next"}, {"esc", "Prev"}, {"q", "Quit"}},
+		{{"r", "Again"}, {"↑↓", "Browse"}, {"alt+h/l", "Focus"}, {"q", "Quit"}},
 	}
 	for current := range steps {
 		for _, right := range hints {
@@ -581,7 +580,7 @@ func TestStatusBarFitsTerminalWidthWithStyledContent(t *testing.T) {
 					t.Fatalf("step %d width %d: rendered %d cells: %q", current, width, got, ansi.Strip(bar))
 				}
 				plain := ansi.Strip(bar)
-				if !strings.Contains(plain, strings.Split(right, "  ")[0]) {
+				if !strings.Contains(plain, right[:1].String()) {
 					t.Fatalf("step %d width %d: most immediate hint missing: %q", current, width, plain)
 				}
 				if strings.HasSuffix(strings.TrimSpace(plain), "…") {

@@ -5,6 +5,8 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"dgs-toolbox/internal/tui/shortcuts"
 )
 
 // Node describes the selected row's relationships, independently of its data.
@@ -42,7 +44,7 @@ const doubleClickInterval = 500 * time.Millisecond
 const wheelRows = 3
 
 // Hint describes the directory disclosure keys shared by tree views.
-const Hint = "←→ Fold  o Toggle/Open  O Parent  w Fold all"
+var Hint = shortcuts.List{{"←→", "Fold"}, {"o", "Toggle/Open"}, {"O", "Parent"}, {"w", "Fold all"}, {"gg/G", "First/Last"}}
 
 // Key applies shared navigation and returns the key for the caller to handle,
 // or an empty key when navigation consumed it. File activation uses Enter.

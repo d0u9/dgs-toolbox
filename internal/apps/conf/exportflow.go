@@ -6,13 +6,12 @@
 package conf
 
 import (
+	"context"
 	"fmt"
-	"github.com/d0u9/rhumb/bundle"
 	rcli "github.com/d0u9/rhumb/cli"
 	"github.com/d0u9/rhumb/deploy"
 	"github.com/d0u9/rhumb/engine"
 	"os"
-	"path"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -108,8 +107,8 @@ type exportFlow struct {
 	// write that is carried out.
 	zip    bool
 	bundle bool
-	// bundles are the export directories a Bundle builds, one per instance.
-	bundles   []string
+	// bundles is what a Bundle builds, as the confirmation showed it.
+	bundles   bundlePlan
 	download  string
 	where     string
 	overwrite bool
@@ -145,8 +144,9 @@ type exportDoneMsg struct {
 	noun  string
 	where string
 	// assets are the release assets the bundles carry, as repo@tag.
-	assets []string
-	err    error
+	assets   []string
+	warnings []string
+	err      error
 }
 
 // markedItems draws the checkbox beside each row's name. rows says which instances each row stands for.
@@ -555,7 +555,7 @@ func (m *InspectModel) planExport() {
 		return
 	}
 	if flow.bundle {
-		m.planBundles(files)
+		m.confirmBundles(files)
 		return
 	}
 	var existing []string
@@ -582,27 +582,10 @@ func (m *InspectModel) planExport() {
 	flow.stage = exportConfirm
 }
 
-// planBundles moves on to the confirmation naming each bundle: one per
-// instance whose export has a manifest, at the same relative path an export
-// would write it.
-func (m *InspectModel) planBundles(files []engine.File) {
+// confirmBundles moves on to the confirmation naming each bundle, planned as
+// the command line plans it.
+func (m *InspectModel) confirmBundles(files []engine.File) {
 	flow := m.export
-	flow.bundles = bundleDirs(files)
-	if len(flow.bundles) == 0 {
-		flow.err = fmt.Errorf("no instance here has a manifest to build a bundle from")
-		return
-	}
-	var existing []string
-	for _, dir := range flow.bundles {
-		if _, err := os.Lstat(filepath.Join(flow.where, dir)); err == nil {
-			existing = append(existing, dir)
-		}
-	}
-	if len(existing) > 0 && !flow.overwrite {
-		flow.err = fmt.Errorf("%s already %s; tick Replace to rebuild %s",
-			text.Plural(len(existing), "bundle"), exists(len(existing)), them(len(existing)))
-		return
-	}
 	// Empty leaves it to each bundle's node, and on the machine where the
 	// node does not say.
 	switch flow.form.Value(fieldDownload) {
@@ -613,30 +596,27 @@ func (m *InspectModel) planBundles(files []engine.File) {
 	default:
 		flow.download = ""
 	}
-	described, err := describeBundles(files, m.bundleOptions(flow.download, flow.overwrite))
+	plan, err := PlanBundles(m.renderer(), flow.instances, files, rcli.LocalTarget(flow.where), flow.where, m.bundleOptions(flow.download))
 	if err != nil {
 		flow.err = err
 		return
 	}
-	var lines []string
-	replacing := map[string]bool{}
-	for _, dir := range existing {
-		replacing[dir] = true
+	if plan.replaces() && !flow.overwrite {
+		flow.err = fmt.Errorf("%s; tick Replace to rebuild %s", plan.existingNote(), them(len(plan.Existing)))
+		return
 	}
-	for i, dir := range flow.bundles {
+	flow.bundles = plan
+	var lines []string
+	for i, b := range plan.bundles {
 		if i == planRows {
-			lines = append(lines, fmt.Sprintf("… and %d more", len(flow.bundles)-planRows))
+			lines = append(lines, fmt.Sprintf("… and %d more", len(plan.bundles)-planRows))
 			break
 		}
-		suffix := ""
-		if replacing[dir] {
-			suffix = "  (rebuilds)"
-		}
-		lines = append(lines, dir+"/"+suffix, "  "+described[dir])
+		lines = append(lines, plan.label(b), "  "+b.summary)
 	}
 	flow.dialog = tuiconfirm.New(tuiconfirm.Config{
 		Title:   "EXPORT",
-		Message: fmt.Sprintf("Build %s in %s?", text.Plural(len(flow.bundles), "bundle"), flow.where),
+		Message: fmt.Sprintf("Build %s in %s?", text.Plural(len(plan.bundles), "bundle"), flow.where),
 		Detail: strings.Join(lines, "\n") +
 			"\n\nEach holds ctl and the rendered files, plaintext, with every credential in them." +
 			"\nCopy one to its machine and run ./ctl install there.",
@@ -647,81 +627,11 @@ func (m *InspectModel) planBundles(files []engine.File) {
 }
 
 // bundleOptions are the deploy options a bundle built here takes: the
-// Download field's answer and the conf settings. replace, the Replace
-// box, also lets a bundle built under another label prefix be rebuilt.
-func (m InspectModel) bundleOptions(download string, replace bool) deploy.Options {
+// Download field's answer and the conf settings.
+func (m InspectModel) bundleOptions(download string) deploy.Options {
 	opt := m.bundleBase
 	opt.Download = download
-	opt.Relabel = replace
 	return opt
-}
-
-// bundleDirs is the export directory of every instance the files hold a
-// manifest for.
-func bundleDirs(files []engine.File) []string {
-	var dirs []string
-	for _, f := range files {
-		if path.Base(f.Path) == bundle.ManifestFile {
-			dirs = append(dirs, path.Dir(f.Path))
-		}
-	}
-	sort.Strings(dirs)
-	return dirs
-}
-
-// describeBundles says, per bundle directory, how its instance will run and
-// where its program comes from, or refuses naming every bundle that cannot
-// be built.
-func describeBundles(files []engine.File, opt deploy.Options) (map[string]string, error) {
-	out := map[string]string{}
-	var bad []string
-	for _, f := range files {
-		if path.Base(f.Path) != bundle.ManifestFile {
-			continue
-		}
-		dir := path.Dir(f.Path)
-		m, err := bundle.Parse(f.Bytes)
-		if err != nil {
-			bad = append(bad, fmt.Sprintf("%s: %v", dir, err))
-			continue
-		}
-		d := deploy.Describe(m, opt)
-		if d.Err != nil {
-			bad = append(bad, fmt.Sprintf("%s: %v", dir, d.Err))
-			continue
-		}
-		parts := []string{d.Manager}
-		if d.Platform != "" {
-			parts = append(parts, d.Platform)
-		}
-		if d.Binary != "" {
-			parts = append(parts, d.Binary)
-		}
-		out[dir] = strings.Join(parts, " · ")
-	}
-	if len(bad) > 0 {
-		return nil, fmt.Errorf("%s cannot be built: %s", text.Plural(len(bad), "bundle"), strings.Join(bad, "; "))
-	}
-	return out, nil
-}
-
-// writeBundles exports the instances into a private temporary directory and
-// builds each bundle from there. The temporary export holds every credential
-// in plaintext, so it is removed whatever happens.
-func writeBundles(r engine.Renderer, instances, dirs []string, where string, opt deploy.Options) ([]deploy.BuildResult, error) {
-	tmp, err := os.MkdirTemp("", "dgs-conf-bundle-")
-	if err != nil {
-		return nil, err
-	}
-	defer os.RemoveAll(tmp)
-	if err := rcli.ExportFolder(r, instances, tmp, false); err != nil {
-		return nil, err
-	}
-	var targets []deploy.BuildTarget
-	for _, dir := range dirs {
-		targets = append(targets, deploy.BuildTarget{Source: filepath.Join(tmp, dir), Destination: filepath.Join(where, dir)})
-	}
-	return deploy.BuildAll(targets, opt)
 }
 
 // bundleAssets names each release asset the written bundles carry once,
@@ -818,8 +728,12 @@ func (m InspectModel) runExport(flow exportFlow) tea.Cmd {
 	return func() tea.Msg {
 		var err error
 		if flow.bundle {
-			results, err := writeBundles(r, flow.instances, flow.bundles, flow.where, m.bundleOptions(flow.download, flow.overwrite))
-			return exportDoneMsg{files: len(flow.bundles), noun: "bundle", where: flow.where, assets: bundleAssets(results), err: err}
+			results, err := flow.bundles.build(context.Background())
+			var warnings []string
+			for _, result := range results {
+				warnings = append(warnings, result.Warnings...)
+			}
+			return exportDoneMsg{warnings: warnings, files: len(flow.bundles.bundles), noun: "bundle", where: flow.where, assets: bundleAssets(results), err: err}
 		}
 		if flow.zip {
 			err = rcli.ExportZip(r, flow.instances, flow.where, flow.overwrite)
@@ -849,6 +763,9 @@ func (m *InspectModel) finishExport(msg exportDoneMsg) {
 	m.notice = fmt.Sprintf("exported %s to %s", text.Plural(msg.files, noun), msg.where)
 	if noun == "bundle" {
 		m.notice = fmt.Sprintf("built %s in %s · copy each to its machine and run ./ctl install", text.Plural(msg.files, noun), msg.where)
+		if len(msg.warnings) > 0 {
+			m.notice = "WARNING: " + strings.Join(msg.warnings, " · ") + " · copying mnt/ may omit data · " + m.notice
+		}
 		if len(msg.assets) > 0 {
 			m.notice += " · assets " + strings.Join(msg.assets, ", ")
 		}

@@ -2,6 +2,7 @@ package cred
 
 import (
 	"dgs-toolbox/internal/text"
+	"dgs-toolbox/internal/tui/shortcuts"
 	"errors"
 	"fmt"
 	"strings"
@@ -216,12 +217,12 @@ func updateRemote(flow *updateFlow) string {
 	return "the remote"
 }
 
-func (m vaultModel) updateStatus() (string, string) {
+func (m vaultModel) updateStatus() (string, shortcuts.List) {
 	switch m.update.stage {
 	case updateFetching:
-		return "UPDATE · FETCHING", "esc Cancel"
+		return "UPDATE · FETCHING", shortcuts.List{{"esc", "Cancel"}}
 	case updateRunning:
-		return "UPDATE · RUNNING", ""
+		return "UPDATE · RUNNING", nil
 	}
-	return "UPDATE · CONFIRM", "←→ Choose  ↵ Confirm  esc Cancel"
+	return "UPDATE · CONFIRM", shortcuts.List{{"←→", "Choose"}, {"↵", "Confirm"}, {"esc", "Cancel"}}
 }

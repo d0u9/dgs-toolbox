@@ -10,6 +10,7 @@ import (
 	"dgs-toolbox/internal/tui/form"
 	"dgs-toolbox/internal/tui/overlay"
 	"dgs-toolbox/internal/tui/pageactions"
+	"dgs-toolbox/internal/tui/shortcuts"
 	"dgs-toolbox/internal/tui/workspace"
 	"errors"
 	"fmt"
@@ -387,20 +388,20 @@ func (m encodeModel) View() string {
 	return view
 }
 func (m encodeModel) Status() workspace.Status {
-	hint := "Tab move · Enter edit · n plan"
+	hint := shortcuts.List{{"tab", "Move"}, {"↵", "Edit"}, {"n", "Plan"}}
 	if m.picking != "" {
-		hint = "Enter select · Esc cancel"
+		hint = shortcuts.List{{"↵", "Select"}, {"esc", "Cancel"}}
 	} else if m.controls.IsActive() {
-		hint = "Enter apply · Esc cancel"
+		hint = shortcuts.List{{"↵", "Apply"}, {"esc", "Cancel"}}
 	} else if m.stage == "plan" {
-		hint = "↑/k ↓/j · ←/h →/l scroll · n start · Esc parameters"
+		hint = shortcuts.List{{"↑↓←→", "Scroll"}, {"n", "Start"}, {"esc", "Parameters"}}
 	} else if m.stage == "processing" {
-		hint = "Esc stop"
+		hint = shortcuts.List{{"esc", "Stop"}}
 	} else if m.stage == "results" {
-		hint = "↑/k ↓/j · ←/h →/l scroll · r again · Esc leave"
+		hint = shortcuts.List{{"↑↓←→", "Scroll"}, {"r", "Again"}, {"esc", "Leave"}}
 	}
 	if m.confirming {
-		hint = ""
+		hint = nil
 	}
 	complete, skipped, failed := 0, 0, 0
 	for _, r := range m.results {

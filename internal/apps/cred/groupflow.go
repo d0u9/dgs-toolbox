@@ -2,6 +2,7 @@ package cred
 
 import (
 	"dgs-toolbox/internal/text"
+	"dgs-toolbox/internal/tui/shortcuts"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -296,12 +297,12 @@ func (m keysModel) groupFlowStatus() workspace.Status {
 		return workspace.Status{Left: "SAVING GROUP"}
 	}
 	if f.selecting {
-		return workspace.Status{Left: "SELECT HOSTS", Right: "↑↓ Move  Space Toggle  ↵ Apply  esc Undo"}
+		return workspace.Status{Left: "SELECT HOSTS", Right: shortcuts.List{{"↑↓", "Move"}, {"Space", "Toggle"}, {"↵", "Apply"}, {"esc", "Undo"}}}
 	}
 	if f.form.IsActive() {
-		return workspace.Status{Left: "EDIT GROUP", Right: "↵ Apply  esc Undo"}
+		return workspace.Status{Left: "EDIT GROUP", Right: shortcuts.List{{"↵", "Apply"}, {"esc", "Undo"}}}
 	}
-	return workspace.Status{Left: "GROUP", Right: "↑↓ Field  ↵ Edit  n Save  esc Cancel"}
+	return workspace.Status{Left: "GROUP", Right: shortcuts.List{{"↑↓", "Field"}, {"↵", "Edit"}, {"n", "Save"}, {"esc", "Cancel"}}}
 }
 
 func (m keysModel) groupMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {

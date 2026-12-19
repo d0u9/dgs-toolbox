@@ -3,6 +3,7 @@ package capture
 import (
 	"dgs-toolbox/internal/desktop"
 	"dgs-toolbox/internal/text"
+	"dgs-toolbox/internal/tui/shortcuts"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -352,33 +353,33 @@ func (m model) Status() workspace.Status {
 		if m.rootControl.HasDialog() {
 			return workspace.Status{Left: "BROWSE", Center: "CAPTURE ROOT"}
 		}
-		return workspace.Status{Left: "BROWSE", Center: "CAPTURE ROOT", Right: m.rootControl.Hint()}
+		return workspace.Status{Left: "BROWSE", Center: "CAPTURE ROOT", Right: m.rootControl.Keys()}
 	}
 	center := m.statusValue()
 	switch m.fields.Current() {
 	case rootField:
-		return workspace.Status{Left: "SCAN", Center: center, Right: "↵ Browse  R Refresh  tab Next  alt+hjkl Focus"}
+		return workspace.Status{Left: "SCAN", Center: center, Right: shortcuts.List{{"↵", "Browse"}, {"R", "Refresh"}, {"tab", "Next"}, {"alt+hjkl", "Focus"}}}
 	case capturesField:
-		return workspace.Status{Left: "SCAN", Center: center, Right: "↑↓ Move  o Open  O Close  w Close all  space Quick Look  ⌫ Reject  R Refresh"}
+		return workspace.Status{Left: "SCAN", Center: center, Right: shortcuts.List{{"↑↓", "Move"}, {"o", "Open"}, {"O", "Close"}, {"w", "Close all"}, {"space", "Quick Look"}, {"⌫", "Reject"}, {"gg/G", "First/Last"}, {"tab", "Next"}, {"R", "Refresh"}}}
 	case centerField:
 		// The hint names only what this field can do right now: t appears for a
 		// JSON file and nowhere else, and the tree's own keys replace the
 		// scrolling ones while the tree is what is shown.
 		if m.showingJSONTree() {
-			return workspace.Status{Left: "PREVIEW", Center: center, Right: "↑↓ Move  l Open  h Close  o Toggle  w Close all  t Source"}
+			return workspace.Status{Left: "PREVIEW", Center: center, Right: shortcuts.List{{"↑↓", "Move"}, {"l", "Open"}, {"h", "Close"}, {"o", "Toggle"}, {"w", "Close all"}, {"t", "Source"}}}
 		}
 		if m.previewIsJSON && m.previewNotice == "" {
-			return workspace.Status{Left: "PREVIEW", Center: center, Right: "↑↓ Scroll  h/l Pan  t Tree  R Refresh  alt+hjkl Focus"}
+			return workspace.Status{Left: "PREVIEW", Center: center, Right: shortcuts.List{{"↑↓", "Scroll"}, {"h/l", "Pan"}, {"t", "Tree"}, {"R", "Refresh"}, {"alt+hjkl", "Focus"}}}
 		}
-		return workspace.Status{Left: "PREVIEW", Center: center, Right: "↑↓ Scroll  h/l Pan  R Refresh  alt+hjkl Focus"}
+		return workspace.Status{Left: "PREVIEW", Center: center, Right: shortcuts.List{{"↑↓", "Scroll"}, {"h/l", "Pan"}, {"R", "Refresh"}, {"alt+hjkl", "Focus"}}}
 	case captureInfoField:
-		return workspace.Status{Left: "CAPTURE INFO", Center: center, Right: "↑↓ Scroll  alt+hjkl Focus"}
+		return workspace.Status{Left: "CAPTURE INFO", Center: center, Right: shortcuts.List{{"↑↓", "Scroll"}, {"alt+hjkl", "Focus"}}}
 	case fileInfoField:
-		return workspace.Status{Left: "FILE INFO", Center: center, Right: "↑↓ Scroll  alt+hjkl Focus"}
+		return workspace.Status{Left: "FILE INFO", Center: center, Right: shortcuts.List{{"↑↓", "Scroll"}, {"alt+hjkl", "Focus"}}}
 	case rejectedField:
-		return workspace.Status{Left: "REJECTED", Center: center, Right: "↑↓ Move  u Undo  R Refresh  alt+hjkl Focus"}
+		return workspace.Status{Left: "REJECTED", Center: center, Right: shortcuts.List{{"↑↓", "Move"}, {"u", "Undo"}, {"R", "Refresh"}, {"alt+hjkl", "Focus"}}}
 	default:
-		return workspace.Status{Left: "SCAN", Center: center, Right: "tab Next  alt+hjkl Focus"}
+		return workspace.Status{Left: "SCAN", Center: center, Right: shortcuts.List{{"tab", "Next"}, {"alt+hjkl", "Focus"}}}
 	}
 }
 

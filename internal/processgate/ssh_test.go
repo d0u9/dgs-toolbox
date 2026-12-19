@@ -23,7 +23,7 @@ func receive(root string, p publication, input io.Reader) error {
 	if err != nil && cmd.ProcessState == nil {
 		return err
 	}
-	return p.result(cmd.ProcessState.ExitCode(), string(out))
+	return receiverResult(cmd.ProcessState.ExitCode(), string(out))
 }
 
 func TestReceiver(t *testing.T) {
@@ -118,8 +118,7 @@ func TestConfirmationAfterBanner(t *testing.T) {
 			t.Fatal(n, err)
 		}
 	}
-	p := publication{}
-	if p.result(0, string(r)) != nil || p.result(0, "banner\npublished\n") != nil || p.result(255, string(r)) == nil || p.result(0, "no confirmation") == nil {
+	if receiverResult(0, string(r)) != nil || receiverResult(0, "banner\npublished\n") != nil || receiverResult(255, string(r)) == nil || receiverResult(0, "no confirmation") == nil {
 		t.Fatal("confirmation protocol")
 	}
 	if (sshOperation{reply: &r}).command().stderr != os.Stderr {

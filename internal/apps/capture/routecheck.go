@@ -8,6 +8,7 @@ import (
 	"dgs-toolbox/internal/apps/capture/organizer"
 	"dgs-toolbox/internal/desktop"
 	"dgs-toolbox/internal/entrytemplate"
+	"dgs-toolbox/internal/tui/shortcuts"
 
 	"github.com/charmbracelet/x/ansi"
 )
@@ -49,11 +50,11 @@ func (m routeModel) capturePosition() (organizer.Position, bool) {
 }
 
 // mapHint offers the map key only when the Capture has a position to open.
-func (m routeModel) mapHint() string {
+func (m routeModel) mapHint() shortcuts.List {
 	if _, ok := m.capturePosition(); ok {
-		return "  o Map"
+		return shortcuts.List{{"o", "Map"}}
 	}
-	return ""
+	return nil
 }
 
 // openMap opens the Capture's position in Apple Maps, which is the map this
@@ -226,9 +227,9 @@ func (m routeModel) undo() routeModel {
 }
 
 // undoHint offers `u` only when there is a step to take back.
-func (m routeModel) undoHint() string {
+func (m routeModel) undoHint() shortcuts.List {
 	if len(m.history) > 0 {
-		return "  u Undo"
+		return shortcuts.List{{"u", "Undo"}}
 	}
-	return ""
+	return nil
 }

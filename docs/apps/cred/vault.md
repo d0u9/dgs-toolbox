@@ -23,7 +23,8 @@ page opens with no folder and asks for one.
   directory and press `a` to add an encrypted file there, or `A` to create a
   subdirectory. On a file, `A` creates a folder beside it. Enter a single
   non-hidden name; an existing name is refused. The cursor follows the new
-  directory. An empty vault supports creating a folder at its root.
+  directory. An empty vault supports creating a folder at its root. Git does not
+  record an empty folder, so it reaches other machines once it holds a file.
 - Hidden files and directories (a name starting with `.`, such as `.git`) are
   skipped.
 - A symbolic link to a directory is not followed.
@@ -462,7 +463,8 @@ device, is listed and marked `!`; it has no content, and Actions that write
 refuse it.
 
 Each file entry is recognised as one of: **SSH private key**, **SSH public
-key**, **age identity**, **text** (valid UTF-8 without NUL bytes), or **other**.
+key**, **age identity**, **private key** (one beside other content, such as a TLS
+certificate with its key), **text** (valid UTF-8 without NUL bytes), or **other**.
 Directories are entries too.
 
 ### Layout
@@ -472,9 +474,9 @@ Opening moves the page to three columns, trailing-wide:
 - **VAULT** — the vault list, dimmed, with the open file marked.
 - **CONTENTS** — the entries, as a tree for an archive. Its top row stands for
   the whole file, so an archive can be saved in one Action rather than a
-  top-level folder at a time. Folding uses the File Explorer's keys: `l` and `→`
-  open a folder, `h` and `←` close it or go to the folder holding it, `o`
-  toggles it, and `O` closes the folder holding it and goes there.
+  top-level folder at a time. It uses the shared
+  [tree navigation](../../file-explorer.md#tree-navigation); `o`, `Enter` or a
+  double-click on a file opens its Actions.
 - **PREVIEW** — the selected entry: its path, type, size, mode and SHA-256, then
   its content, scrollable. Text is shown with long lines wrapped. An SSH private
   key or age identity is shown masked — its type and, where it has one, its

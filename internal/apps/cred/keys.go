@@ -2,6 +2,7 @@ package cred
 
 import (
 	"dgs-toolbox/internal/cred/diag"
+	"dgs-toolbox/internal/tui/shortcuts"
 	"fmt"
 	"path/filepath"
 	"strconv"
@@ -698,21 +699,21 @@ func (m keysModel) View() string {
 // CapturesShellKey keeps Esc, q and Backspace inside an open key form.
 func (m keysModel) CapturesShellKey(key string) bool {
 	if m.groupFlow != nil {
-		return key == "esc" || key == "q" || key == "backspace"
+		return key == "esc" || workspace.IsTextKey(key) || key == "backspace"
 	}
 	if m.deleteFlow != nil {
 		return key == "esc" || key == "q"
 	}
 	if m.renameFlow != nil || m.hostComment != nil {
-		return key == "esc" || key == "q" || key == "backspace"
+		return key == "esc" || workspace.IsTextKey(key) || key == "backspace"
 	}
 	if m.keyFlow == nil {
 		return false
 	}
 	if m.keyFlow.stage == keySource {
-		return key == "esc" || (key == "q" && m.keyFlow.picker.CapturesText())
+		return key == "esc" || (workspace.IsTextKey(key) && m.keyFlow.picker.CapturesText())
 	}
-	return key == "esc" || key == "q" || key == "backspace"
+	return key == "esc" || workspace.IsTextKey(key) || key == "backspace"
 }
 
 func (m keysModel) leftColumn(width int) string {
@@ -872,24 +873,26 @@ func (m keysModel) Status() workspace.Status {
 	if center == "" {
 		center = m.summary()
 	}
-	right := "↑↓ Move  [ ] Tab  R Reload"
+	right := shortcuts.List{{"↑↓", "Move"}}
 	switch {
 	case m.tab == tabGroups:
-		right = "↑↓ Move  n New  e Edit  r Rename  d Delete"
+		right = shortcuts.List{{"↑↓", "Move"}, {"n", "New"}, {"e", "Edit"}, {"r", "Rename"}, {"d", "Delete"}}
 	case m.tab == tabHosts && m.fields.Current() == keysField:
 		left = "KEYS"
-		right = "↑↓ Move  c Copy  d Unregister  tab Hosts"
+		right = shortcuts.List{{"↑↓", "Move"}, {"c", "Copy"}, {"d", "Unregister"}, {"tab", "Hosts"}}
 	case m.tab == tabHosts:
-		right = "↑↓ Move  a Add  r Rename  m Comment  d Delete  tab Keys"
+		right = shortcuts.List{{"↑↓", "Move"}, {"a", "Add"}, {"r", "Rename"}, {"m", "Comment"}, {"d", "Delete"}, {"tab", "Keys"}}
 	case m.tab == tabIdentities:
-		right = "↑↓ Move  n New  i Import  [ ] Tab"
+		right = shortcuts.List{{"↑↓", "Move"}, {"n", "New"}, {"i", "Import"}}
 		if identity, ok := m.selectedIdentity(); ok && identity.Public.Key != "" {
-			right = "↑↓ Move  c Copy  d Delete  n New  i Import"
+			right = shortcuts.List{{"↑↓", "Move"}, {"c", "Copy"}, {"d", "Delete"}, {"n", "New"}, {"i", "Import"}}
 			if identity.CanRegister(m.snap.folder) {
-				right = "↑↓ Move  r Register  c Copy  d Delete  n New"
+				right = shortcuts.List{{"↑↓", "Move"}, {"r", "Register"}, {"c", "Copy"}, {"d", "Delete"}, {"n", "New"}, {"i", "Import"}}
 			}
 		}
+		right = append(right, shortcuts.List{{"PgUp/PgDn", "Details"}}...)
 	}
+	right = append(right, shortcuts.List{{"[/]", "Tab"}, {"gg/G", "First/Last"}, {"R", "Reload"}}...)
 	return workspace.Status{Left: left, Center: center, Right: right}
 }
 

@@ -33,6 +33,10 @@ lookup means Git is unavailable. Preserve working-directory errors.
 | dispatch a desktop operation | `internal/processgate` `Desktop` | starting a platform launcher directly |
 | launch an approved external operation | `internal/processgate` `Run` | external commands in callers |
 | prepare a Cred remote destination, permissions and overwrite policy | `internal/apps/cred` `NewSendPlan` | separate CLI and Vault send rules |
+| resolve a CLI export destination and publish managed trees | `internal/destination` `Resolve` | protocol selection in callers |
+| plan and build Conf deploy bundles, for the command line and the inspect page | `internal/apps/conf` `PlanBundles` | a layout, rebuild check or build of its own in either |
+| stage Conf CLI exports over SSH | `internal/processgate` `Rsync` | caller-supplied rsync options or writes directly to live paths |
+| publish a batch of remote trees | `internal/processgate` `PublishTrees` | scripts or SSH arguments supplied by callers |
 | publish a verified remote file | `internal/processgate` `Publish` | direct remote writes in apps |
 | open usable age identities | `internal/cred/identities` `OpenUsable` | repeated discovery loops |
 | derive SSH public metadata and check age eligibility | `internal/cred/recipients` `FromSSH` | reparse a serialized SSH key or discard its public part |
@@ -83,6 +87,7 @@ from the standard library; never `strings.HasPrefix(rel, "..")`.
 | To | Use | Not |
 | --- | --- | --- |
 | ask y/N on the command line | `internal/cliprompt` `Confirm` | reading stdin by hand |
+| list a page's keys | `internal/tui/shortcuts` `View`, from `Status.Right` | a help page in a workspace |
 | navigate a TUI tree by keyboard or mouse | `internal/tui/tree` `Navigator` | app-specific navigation key switches |
 | edit one line of text in the TUI | `internal/tui/textedit` `New` | `textinput.New` |
 | declare an app, its commands, actions and flags | `internal/app` `App` | fields in `internal/tui` |

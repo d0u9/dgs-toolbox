@@ -17,6 +17,7 @@ import (
 	"dgs-toolbox/internal/tui/fieldset"
 	"dgs-toolbox/internal/tui/overlay"
 	"dgs-toolbox/internal/tui/scrolllist"
+	"dgs-toolbox/internal/tui/shortcuts"
 	"dgs-toolbox/internal/tui/workspace"
 	"github.com/d0u9/rhumb/confgen"
 	"github.com/d0u9/rhumb/deploy"
@@ -1028,9 +1029,9 @@ func (m InspectModel) CapturesShellKey(key string) bool {
 		return true
 	}
 	if m.export != nil && m.export.picking {
-		return key == "esc" || (key == "q" && m.export.picker.CapturesText())
+		return key == "esc" || (workspace.IsTextKey(key) && m.export.picker.CapturesText())
 	}
-	return m.export != nil && (key == "esc" || key == "q")
+	return m.export != nil && (key == "esc" || key == "q" || key == shortcuts.Key && m.export.stage == exportForm)
 }
 
 // columns is the "Two columns, leading narrow" skeleton docs/tui.md#shared-column-skeletons
@@ -1054,12 +1055,12 @@ func (m InspectModel) centered(content string) string {
 
 func (m InspectModel) Status() workspace.Status {
 	if m.rootPath == "" || m.loadErr != nil {
-		return workspace.Status{Left: "INSPECT", Center: orNone(m.notice, "no generator root"), Right: "r Refresh  q Quit"}
+		return workspace.Status{Left: "INSPECT", Center: orNone(m.notice, "no generator root"), Right: shortcuts.List{{"r", "Refresh"}, {"q", "Quit"}}}
 	}
 	if m.tab == tabMigrate && m.migration != nil {
 		status := m.migration.status()
 		if m.migration.mode == "plans" && m.migration.picking == "" {
-			status.Right = "r Refresh  " + status.Right
+			status.Right = slices.Concat(shortcuts.List{{"r", "Refresh"}}, status.Right)
 		}
 		if m.notice != "" && m.notice != noticeRefreshed && m.migration.notice == "" {
 			status.Center = m.notice
@@ -1078,24 +1079,25 @@ func (m InspectModel) Status() workspace.Status {
 	case tabSecrets:
 		center = m.secrets.secretsStatus()
 	}
-	right := "r Refresh  [/] Tab  h/l Fold  w Fold all  t Graph"
+	right := shortcuts.List{{"↑↓", "Move"}, {"[/]", "Tab"}, {"t", "Graph"}}
 	switch m.tab {
 	case tabNodes, tabUsers:
-		right = "r Refresh  [/] Tab  Space Mark  a All  x Export  t Graph"
+		right = shortcuts.List{{"↑↓", "Move"}, {"Space", "Mark"}, {"x", "Export"}, {"a", "All"}, {"[/]", "Tab"}, {"t", "Graph"}}
 		if n := m.markedCount(); n > 0 {
 			center += " · " + text.Plural(n, "instance") + " marked"
 		}
 	}
+	right = append(right, shortcuts.List{{"h/l", "Fold"}, {"o", "Toggle"}, {"w", "Fold all"}, {"g/G", "First/Last"}, {"PgUp/PgDn", "Details"}, {"r", "Refresh"}}...)
 	if m.export != nil {
 		switch {
 		case m.export.picking:
-			right = "Enter Choose  Esc Back"
+			right = shortcuts.List{{"Enter", "Choose"}, {"Esc", "Back"}}
 		case m.export.stage == exportConfirm:
-			right = "Tab Switch  Enter Select  Esc Back"
+			right = shortcuts.List{{"Tab", "Switch"}, {"Enter", "Select"}, {"Esc", "Back"}}
 		case m.export.stage == exportShow:
-			right = "Tab Next file  ↑↓ Scroll  c Copy  Esc Back"
+			right = shortcuts.List{{"Tab", "Next file"}, {"↑↓", "Scroll"}, {"c", "Copy"}, {"Esc", "Back"}}
 		default:
-			right = "n Next  Esc Cancel"
+			right = shortcuts.List{{"n", "Next"}, {"Esc", "Cancel"}}
 		}
 	}
 	if m.notice == noticeRefreshed {
@@ -1104,7 +1106,7 @@ func (m InspectModel) Status() workspace.Status {
 		center = m.notice
 	}
 	if m.graphErr != nil {
-		right = "graph: " + m.graphErr.Error()
+		center = "graph: " + m.graphErr.Error()
 	}
 	return workspace.Status{Left: "INSPECT", Center: center, Right: right}
 }

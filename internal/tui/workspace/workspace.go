@@ -5,6 +5,8 @@ package workspace
 
 import (
 	tea "github.com/charmbracelet/bubbletea"
+
+	"dgs-toolbox/internal/tui/shortcuts"
 )
 
 // RequestQuitMsg lets a mouse action inside a command request the shell-owned
@@ -15,7 +17,9 @@ type RequestQuitMsg struct{}
 type Status struct {
 	Left   string
 	Center string
-	Right  string
+	// Right lists the keys valid now, most immediate first. The bar shows
+	// the first few; the key panel shows them all.
+	Right shortcuts.List
 }
 
 // CommandModel is a leaf command component hosted by the shared shell.
@@ -29,6 +33,10 @@ type CommandModel interface {
 type ShellKeyCapturer interface {
 	CapturesShellKey(key string) bool
 }
+
+// IsTextKey reports whether key is both a shell key and a character that a
+// text editor must receive.
+func IsTextKey(key string) bool { return key == "q" || key == shortcuts.Key }
 
 // Closer lets a command let go of what it holds — plaintext in memory, say —
 // when the shell leaves it for the picker or quits. Close is called once, and

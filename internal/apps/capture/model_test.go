@@ -509,12 +509,12 @@ func TestScanTogglesJSONPreviewBetweenSourceAndTree(t *testing.T) {
 	}
 	// The hint is checked for the switch itself rather than for a bare "t",
 	// which any word ending in one would match.
-	if strings.Contains(m.Status().Right, "t Tree") || strings.Contains(m.Status().Right, "t Source") {
+	if strings.Contains(m.Status().Right.String(), "t Tree") || strings.Contains(m.Status().Right.String(), "t Source") {
 		t.Fatalf("the CAPTURES hint offers the shape switch: %q", m.Status().Right)
 	}
 
 	m.fields.Set(centerField)
-	if !strings.Contains(m.Status().Right, "t Tree") {
+	if !strings.Contains(m.Status().Right.String(), "t Tree") {
 		t.Fatalf("the preview hint does not offer the switch: %q", m.Status().Right)
 	}
 	updated, _ = m.updateKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("t")})
@@ -522,7 +522,7 @@ func TestScanTogglesJSONPreviewBetweenSourceAndTree(t *testing.T) {
 	if !strings.Contains(m.previewLegend(), "TREE") {
 		t.Fatalf("legend = %q after toggling", m.previewLegend())
 	}
-	if !strings.Contains(m.Status().Right, "t Source") {
+	if !strings.Contains(m.Status().Right.String(), "t Source") {
 		t.Fatalf("the tree hint does not offer the way back: %q", m.Status().Right)
 	}
 	tree := ansi.Strip(m.View())

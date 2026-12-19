@@ -2,6 +2,7 @@ package tui
 
 import (
 	sharedtext "dgs-toolbox/internal/text"
+	"dgs-toolbox/internal/tui/shortcuts"
 	"dgs-toolbox/internal/tui/workspace"
 	"fmt"
 	"slices"
@@ -70,6 +71,9 @@ func (m Model) View() string {
 	workspace := m.pickerView(width, height-2)
 	if m.active != nil {
 		workspace = m.active.View()
+	}
+	if m.showKeys {
+		workspace = overlay.Place(workspace, m.keysView(width, height-2), width, height-2)
 	}
 	if m.confirmLeave {
 		workspace = overlay.Place(workspace, m.leaveDialog.View(width), width, height-2)
@@ -229,11 +233,6 @@ func (m Model) pickerView(width, height int) string {
 		content := pickerTitleStyle.Render("LAUNCH ERROR") + "\n\n" + mutedStyle.Render(m.launchErr)
 		return lipgloss.Place(width, height, lipgloss.Center, lipgloss.Center, content)
 	}
-	if m.pickerHelp {
-		content := pickerTitleStyle.Render("PICKER HELP") + "\n\n" +
-			mutedStyle.Render("↑/k ↓/j select  •  enter open  •  esc exit  •  q quit")
-		return lipgloss.Place(width, height, lipgloss.Center, lipgloss.Center, content)
-	}
 
 	choices := m.choices()
 	var b strings.Builder
@@ -256,10 +255,33 @@ func (m Model) pickerView(width, height int) string {
 	return lipgloss.Place(width, height, lipgloss.Center, lipgloss.Center, b.String())
 }
 
-func (m Model) statusBar(width int) string {
-	status := m.pickerStatus()
+func (m Model) status() workspace.Status {
 	if m.active != nil {
-		status = m.active.Status()
+		return m.active.Status()
+	}
+	return m.pickerStatus()
+}
+
+// barHints is how many of a page's keys the status bar shows beside the key
+// that lists them all.
+const barHints = 3
+
+// keysView lists every key valid now, the shell's own included.
+func (m Model) keysView(width, height int) string {
+	status := m.status()
+	keys := slices.Clone(status.Right)
+	for _, own := range (shortcuts.List{{"esc", "Back"}, {"q", "Quit"}}) {
+		if !slices.ContainsFunc(keys, func(k shortcuts.Shortcut) bool { return strings.HasPrefix(strings.ToLower(k[0]), own[0]) }) && !m.captures(own[0]) {
+			keys = append(keys, own)
+		}
+	}
+	return shortcuts.View(status.Left, keys, width, height)
+}
+
+func (m Model) statusBar(width int) string {
+	status := m.status()
+	if !m.captures(shortcuts.Key) {
+		status.Right = append(slices.Clone(status.Right[:min(barHints, len(status.Right))]), shortcuts.Open)
 	}
 	if m.confirmQuit {
 		status = workspace.Status{Left: "CONFIRM · QUIT", Center: "QUIT DGS?"}
@@ -291,22 +313,17 @@ func renderStatusBar(status workspace.Status, width int) string {
 		statusCell(statusRightStyle, right, rightWidth, lipgloss.Right)
 }
 
-// hintSeparator divides the independent key hints within a status row.
-const hintSeparator = "  "
-
-// fitHints keeps as many leading hints as fit in width. A single hint that is
-// wider than the space is truncated as a last resort.
-func fitHints(hints string, width int) string {
-	if lipgloss.Width(hints) <= width {
-		return hints
-	}
-	parts := strings.Split(hints, hintSeparator)
-	for count := len(parts) - 1; count > 0; count-- {
-		if fitted := strings.Join(parts[:count], hintSeparator); lipgloss.Width(fitted) <= width {
-			return fitted
+// fitHints drops whole trailing hints until the rest fit in width, the one that
+// opens the key panel last. A single hint wider than the space is truncated.
+func fitHints(keys shortcuts.List, width int) string {
+	for len(keys) > 1 && lipgloss.Width(keys.String()) > width {
+		drop := len(keys) - 1
+		if keys[drop] == shortcuts.Open {
+			drop--
 		}
+		keys = slices.Concat(keys[:drop], keys[drop+1:])
 	}
-	return sharedtext.Truncate(parts[0], width)
+	return sharedtext.Truncate(keys.String(), width)
 }
 
 // statusCell gives every status region a small horizontal inset. At extreme
@@ -362,10 +379,7 @@ func (m Model) pickerStatus() workspace.Status {
 	if m.pickerApp >= 0 {
 		context = strings.ToUpper(m.apps[m.pickerApp].Name) + " COMMANDS"
 	}
-	if m.pickerHelp {
-		return workspace.Status{Left: "PICKER", Center: context, Right: "? Close  esc Exit  q Quit"}
-	}
-	return workspace.Status{Left: "PICKER", Center: context, Right: "↑↓ Move  ↵ Open  q Quit"}
+	return workspace.Status{Left: "PICKER", Center: context, Right: shortcuts.List{{"↑↓", "Move"}, {"↵", "Open"}, {"esc", "Exit"}, {"q", "Quit"}}}
 }
 
 // breadcrumbSeparator is the filled chevron between two crumbs. It is drawn in

@@ -55,7 +55,7 @@ func TestRouteOffersTheMapWhenThePositionIsWritten(t *testing.T) {
 	if links := m.fieldRows[index].value; !strings.Contains(links, "maps.apple.com") || !strings.Contains(ansi.Strip(links), "Apple · Google · Amap") {
 		t.Errorf("map row = %q", links)
 	}
-	if !strings.Contains(m.Status().Right, "o Map") {
+	if !strings.Contains(m.Status().Right.String(), "o Map") {
 		t.Errorf("status hints = %q, want o Map", m.Status().Right)
 	}
 
@@ -81,7 +81,7 @@ func TestRouteOffersTheMapWhenThePositionIsWritten(t *testing.T) {
 func TestRouteOpensTheMapBeforeARecipeWritesThePosition(t *testing.T) {
 	opened := recordOpens(t)
 	m := loadedRoute(t, routeTestRoot(t, "alpha"))
-	if !strings.Contains(m.Status().Right, "o Map") {
+	if !strings.Contains(m.Status().Right.String(), "o Map") {
 		t.Errorf("status hints = %q, want o Map", m.Status().Right)
 	}
 	m = routeKey(t, m, "o")
@@ -259,7 +259,7 @@ func TestArchiveRejectsEveryDiscardedOneAtOnce(t *testing.T) {
 	}
 	rejectRoot := filepath.Join(t.TempDir(), "Reject")
 	m := loadedArchive(t, root, filepath.Join(t.TempDir(), "Archive"), rejectRoot)
-	if !strings.Contains(m.Status().Right, "D Reject discarded") {
+	if !strings.Contains(m.Status().Right.String(), "D Reject discarded") {
 		t.Errorf("hints = %q", m.Status().Right)
 	}
 
@@ -284,7 +284,7 @@ func TestArchiveRejectsEveryDiscardedOneAtOnce(t *testing.T) {
 	if m.notice.bad || !strings.Contains(m.notice.text, "Rejected 2") {
 		t.Errorf("notice = %+v", m.notice)
 	}
-	if strings.Contains(m.Status().Right, "D Reject discarded") {
+	if strings.Contains(m.Status().Right.String(), "D Reject discarded") {
 		t.Errorf("D still offered with nothing marked: %q", m.Status().Right)
 	}
 	m = press(t, m, "D")
@@ -316,7 +316,7 @@ func TestArchiveUndoesTheLastStep(t *testing.T) {
 	if !exists(filepath.Join(archiveRoot, "c")) || !exists(filepath.Join(rejectRoot, "a")) || !exists(filepath.Join(rejectRoot, "b")) {
 		t.Fatal("the moves did not happen")
 	}
-	if !strings.Contains(m.Status().Right, "u Undo") {
+	if !strings.Contains(m.Status().Right.String(), "u Undo") {
 		t.Errorf("hints = %q", m.Status().Right)
 	}
 
@@ -331,7 +331,7 @@ func TestArchiveUndoesTheLastStep(t *testing.T) {
 	if !exists(filepath.Join(root, "c")) || exists(filepath.Join(archiveRoot, "c")) {
 		t.Fatal("a second undo did not take the archive back")
 	}
-	if len(m.entries) != 3 || strings.Contains(m.Status().Right, "u Undo") {
+	if len(m.entries) != 3 || strings.Contains(m.Status().Right.String(), "u Undo") {
 		t.Fatalf("entries %d, hints %q", len(m.entries), m.Status().Right)
 	}
 }
@@ -380,7 +380,7 @@ func TestRouteUndoesAMarkAndAClear(t *testing.T) {
 	if selected() == "b" {
 		t.Fatal("the cursor stayed on the marked capture")
 	}
-	if !strings.Contains(m.Status().Right, "u Undo") {
+	if !strings.Contains(m.Status().Right.String(), "u Undo") {
 		t.Errorf("hints = %q", m.Status().Right)
 	}
 
@@ -396,7 +396,7 @@ func TestRouteUndoesAMarkAndAClear(t *testing.T) {
 		t.Fatal("undoing the clear did not give the Selection back")
 	}
 	m = routeKey(t, m, "u")
-	if !m.notice.bad || strings.Contains(m.Status().Right, "u Undo") {
+	if !m.notice.bad || strings.Contains(m.Status().Right.String(), "u Undo") {
 		t.Fatalf("undo with nothing left: %+v", m.notice)
 	}
 }

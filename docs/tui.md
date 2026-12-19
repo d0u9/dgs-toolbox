@@ -162,7 +162,7 @@ again from the picker keeps the value given at launch.
 
 - Left: a compact state chip. It identifies the current command stage and, when relevant, its activity state such as `PROCESSING · RUNNING` or `PROCESSING · PAUSED`.
 - Center: workflow steps when a command has a multi-step flow; otherwise a contextual summary.
-- Right: only the actions valid in the current state, in descending order of immediacy. Write each hint as `key Label`, separate hints with two spaces, and use `↑↓` rather than listing vim aliases. When space runs short, trailing hints are dropped whole; a hint is never cut mid-word, and the center keeps up to a third of the row.
+- Right: the keys valid in the current state, in descending order of immediacy. A page lists every one; the bar shows the first three and `? Keys`, which opens the key panel. List each key as a `shortcuts.Shortcut`, and use `↑↓` rather than listing vim aliases. When space runs short, trailing hints are dropped whole; a hint is never cut mid-word, and the center keeps up to a third of the row.
 - The row must never wrap.
 
 The state chip takes its natural label width plus a small inset; it must not expand to a fixed percentage of a wide terminal. Each of the three status regions has one cell of left and right padding. Position the center content against the midpoint of the entire terminal row, not the midpoint of the leftover region between the side cells. If asymmetric side content would overlap it, constrain the center content within the available gap. The right hint region is content-sized and flush to the terminal edge. At an extremely narrow width, sacrifice the inset before allowing the bar to wrap or overflow.
@@ -172,6 +172,12 @@ The center and right regions share one continuous background color. Nested style
 A shared stepper presents the complete sequence as a stateful track: completed steps use `✓`, the current step uses `●`, and forthcoming steps use `○`, joined by `──`. The current step is bold without an underline; the state glyphs keep progress understandable without relying on color. Commands provide the labels and current index; the shell owns placement and truncation. Reuse this component for both workflow state and smaller staged operations such as `COPY → VERIFY → PUBLISH`. Photo Import is the first consumer, not the source of a mandatory workflow for every command.
 
 The status bar allocates central space for a short workflow, including Photo Import's five stages. On narrow terminals, truncate the stepper rather than wrapping or increasing the status bar height.
+
+### Key panel
+
+`?` opens `internal/tui/shortcuts` over any page: every key valid now, read from the `shortcuts.List` in its status, with the shell's own `esc` and `q`. `?`, `Esc`, any other key or a click closes it. The panel belongs to the shell. A page adds nothing for it and keeps no help page of its own; a key missing from the panel is missing from that list.
+
+While text is edited, `?` is text. `CapturesShellKey` keeps it, through `workspace.IsTextKey`, and the bar then shows its hints in full.
 
 ## Global key bindings
 
@@ -206,7 +212,7 @@ Right / l      Move right or toward children
 
 The exact action remains contextual, but arrow keys and their Vim equivalents must behave identically in navigation mode.
 
-Printable keys belong to the active text input while editing. In text-entry mode, `h`, `j`, `k`, and `l` insert characters and must not trigger navigation. Contextual help and the status bar should show compact hints such as `↑/k`, `↓/j`, `←/h`, and `→/l` where those controls are relevant.
+Printable keys belong to the active text input while editing. In text-entry mode, `h`, `j`, `k`, and `l` insert characters and must not trigger navigation. The key panel and the status bar should show compact hints such as `↑/k`, `↓/j`, `←/h`, and `→/l` where those controls are relevant.
 
 ### Movement between DataFields
 

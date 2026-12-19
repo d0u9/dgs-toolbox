@@ -10,6 +10,7 @@ import (
 	"dgs-toolbox/internal/text"
 	"dgs-toolbox/internal/tui/confirm"
 	"dgs-toolbox/internal/tui/pageactions"
+	"dgs-toolbox/internal/tui/shortcuts"
 	"dgs-toolbox/internal/tui/workspace"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -165,11 +166,11 @@ func (m vaultModel) copyStatus() workspace.Status {
 	status := workspace.Status{Left: "SAVE COPY", Center: m.edit.file.Path}
 	switch m.edit.stage {
 	case editPassphrase:
-		status.Right = "↵ Unlock  esc Cancel"
+		status.Right = shortcuts.List{{"↵", "Unlock"}, {"esc", "Cancel"}}
 	case editRecipients:
-		status.Right = "↑↓ Move  space Check  ↵ Continue  esc Cancel"
+		status.Right = shortcuts.List{{"↑↓", "Move"}, {"space", "Check"}, {"↵", "Continue"}, {"esc", "Cancel"}}
 	case editDestination:
-		status.Right = "↑↓ Field  ↵ Edit  esc Back"
+		status.Right = shortcuts.List{{"↑↓", "Field"}, {"↵", "Edit"}, {"esc", "Back"}}
 	}
 	return status
 }

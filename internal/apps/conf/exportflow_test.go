@@ -2,9 +2,11 @@ package conf
 
 import (
 	"archive/zip"
+	confsettings "dgs-toolbox/internal/apps/conf/settings"
 	"github.com/d0u9/rhumb/bundle"
 	"github.com/d0u9/rhumb/deploy"
 	"github.com/d0u9/rhumb/engine"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -395,30 +397,45 @@ func TestInspectExport_PickerFrameFitsNarrowTerminal(t *testing.T) {
 	}
 }
 
-// Bundle plans one bundle per instance with a manifest, at the path its export
-// would take, and says what to do with it.
-func TestInspectExport_BundlePlan(t *testing.T) {
-	dest := t.TempDir()
-	m := newInspectModel(buildExportableRoot(t))
-	m.list.SelectID("node:srv")
-	m = pressInspect(t, m, " ")
-	m = pressInspect(t, m, "x")
-	m.export.form.SetValue(fieldFormat, formatBundle)
-	m.export.form.SetValue(fieldDest, dest)
-	m = pressInspect(t, m, "n")
-	if got := m.export.bundles; len(got) != 1 || got[0] != "srv/quicproxy/u-node-group-10" {
-		t.Fatalf("bundles = %v", got)
+// The page and the command line build the same bundle at the same path.
+func TestInspectExport_BundleMatchesCommandLine(t *testing.T) {
+	root, secrets := buildExportableRoot(t)
+	open := func(dest, services string) InspectModel {
+		m := newInspectModel(root, secrets)
+		m.bundleBase.Services = services
+		m.list.SelectID("node:srv")
+		m = pressInspect(t, m, " ")
+		m = pressInspect(t, m, "x")
+		m.export.form.SetValue(fieldFormat, formatBundle)
+		m.export.form.SetValue(fieldDest, dest)
+		return pressInspect(t, m, "n")
 	}
-	// quicproxy has no deploy definition: the form says so before anything
-	// is built.
-	if m.export.stage != exportForm || m.export.err == nil || !strings.Contains(m.export.err.Error(), "no deploy definition") {
+	page, command := t.TempDir(), t.TempDir()
+	// Without a deploy definition the form says so before anything is built.
+	if m := open(page, ""); m.export.stage != exportForm || m.export.err == nil || !strings.Contains(m.export.err.Error(), "no deploy definition") {
 		t.Fatalf("an unbuildable bundle reached the confirmation: %v", m.export.err)
 	}
-
-	os.MkdirAll(filepath.Join(dest, "srv", "quicproxy", "u-node-group-10"), 0o700)
-	m.export.stage = exportForm
-	m = pressInspect(t, m, "n")
-	if m.export.err == nil || !strings.Contains(m.export.err.Error(), "tick Replace") {
+	services := t.TempDir()
+	writeFile(t, filepath.Join(services, "quicproxy.yaml"), "binary: {name: sh, path: /bin/sh}\ncommand: [\"{bin}/sh\"]\n")
+	m := open(page, services)
+	if m.export.stage != exportConfirm {
+		t.Fatal(m.export.err)
+	}
+	if msg := m.runExport(*m.export)().(exportDoneMsg); msg.err != nil {
+		t.Fatal(msg.err)
+	}
+	flags := confFlags("export", map[string]any{"to": command, "bundle": true, "yes": true})
+	g := configFor(root, secrets)
+	confsettings.Part.Update(&g, func(c *confsettings.Conf) { c.Services = services })
+	if err := exportAction(nil, io.Discard, []string{"node:srv"}, flags, g); err != nil {
+		t.Fatal(err)
+	}
+	for _, dest := range []string{page, command} {
+		if _, err := os.Stat(filepath.Join(dest, deploy.IdentityFile)); err != nil {
+			t.Error(err)
+		}
+	}
+	if m := open(page, services); m.export.err == nil || !strings.Contains(m.export.err.Error(), "tick Replace") {
 		t.Fatalf("an existing bundle was not refused: %v", m.export.err)
 	}
 }
@@ -444,7 +461,7 @@ func TestDescribeBundles(t *testing.T) {
 	files := []engine.File{{Path: "n/example-web/i/" + bundle.ManifestFile, Bytes: []byte(
 		"schema: 1\nnode: n\ninstance: i\nservice: example-web\nruntime: host\nplatform: linux/amd64\n")}}
 	got, err := describeBundles(files, deploy.Options{Services: exampleDefs(t), Download: deploy.DownloadInstall})
-	if err != nil || got["n/example-web/i"] != "systemd · linux/amd64 · example-web latest release, downloaded on the machine" {
+	if err != nil || got["n/example-web/i"] != "systemd · linux/amd64 · example-web latest release, downloaded on the machine · Register systemd unit: /etc/systemd/system/rhumb.n.i.service" {
 		t.Fatalf("describeBundles = %v, %v", got, err)
 	}
 }
@@ -463,7 +480,7 @@ func TestDescribeBundles_NodeDownload(t *testing.T) {
 	files := []engine.File{{Path: "n/example-web/i/" + bundle.ManifestFile, Bytes: []byte(
 		"schema: 1\nnode: n\ninstance: i\nservice: example-web\nruntime: host\nplatform: linux/amd64\ndownload: build\n")}}
 	got, err := describeBundles(files, deploy.Options{Services: exampleDefs(t)})
-	if err != nil || got["n/example-web/i"] != "systemd · linux/amd64 · example-web latest release, downloaded now" {
+	if err != nil || got["n/example-web/i"] != "systemd · linux/amd64 · example-web latest release, downloaded now · Register systemd unit: /etc/systemd/system/rhumb.n.i.service" {
 		t.Fatalf("describeBundles = %v, %v", got, err)
 	}
 }

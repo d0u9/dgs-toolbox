@@ -2,9 +2,11 @@ package capture
 
 import (
 	sharedtext "dgs-toolbox/internal/text"
+	"dgs-toolbox/internal/tui/shortcuts"
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -753,7 +755,7 @@ func (m routeModel) Status() workspace.Status {
 		if m.rootControl.HasDialog() {
 			return workspace.Status{Left: "BROWSE", Center: "CAPTURE ROOT"}
 		}
-		return workspace.Status{Left: "BROWSE", Center: "CAPTURE ROOT", Right: m.rootControl.Hint()}
+		return workspace.Status{Left: "BROWSE", Center: "CAPTURE ROOT", Right: m.rootControl.Keys()}
 	}
 	center := m.statusValue()
 	if !m.notice.empty() {
@@ -761,33 +763,33 @@ func (m routeModel) Status() workspace.Status {
 	}
 	if m.running {
 		if m.runRunnable() && len(m.runResults) == 0 {
-			return workspace.Status{Left: "RUN", Center: center, Right: "↵ Run  esc Cancel"}
+			return workspace.Status{Left: "RUN", Center: center, Right: shortcuts.List{{"↵", "Run"}, {"esc", "Cancel"}}}
 		}
-		return workspace.Status{Left: "RUN", Center: center, Right: "esc Close"}
+		return workspace.Status{Left: "RUN", Center: center, Right: shortcuts.List{{"esc", "Close"}}}
 	}
 	if m.editingNote {
-		return workspace.Status{Left: "EDIT", Center: center, Right: "ctrl+s Commit  ctrl+x Clear  esc Cancel"}
+		return workspace.Status{Left: "EDIT", Center: center, Right: shortcuts.List{{"ctrl+s", "Commit"}, {"ctrl+x", "Clear"}, {"esc", "Cancel"}}}
 	}
 	if m.editing {
-		return workspace.Status{Left: "EDIT", Center: center, Right: "↵ Commit  ctrl+x Clear  esc Cancel"}
+		return workspace.Status{Left: "EDIT", Center: center, Right: shortcuts.List{{"↵", "Commit"}, {"ctrl+x", "Clear"}, {"esc", "Cancel"}}}
 	}
 	switch m.fields.Current() {
 	case routeCapturesField:
-		return workspace.Status{Left: "ROUTE", Center: center, Right: "↑↓ Move  ↵ Recipe  x Run  d Discard" + m.mapHint() + "  c Clear" + m.undoHint() + "  v View  R Refresh"}
+		return workspace.Status{Left: "ROUTE", Center: center, Right: slices.Concat(shortcuts.List{{"↑↓", "Move"}, {"↵", "Recipe"}, {"x", "Run"}, {"d", "Discard"}}, m.mapHint(), shortcuts.List{{"c", "Clear"}}, m.undoHint(), shortcuts.List{{"v", "View"}, {"R", "Refresh"}})}
 	case routeRootField:
-		return workspace.Status{Left: "CAPTURE ROOT", Center: center, Right: "↵ Browse  R Refresh  tab Next  alt+hjkl Focus"}
+		return workspace.Status{Left: "CAPTURE ROOT", Center: center, Right: shortcuts.List{{"↵", "Browse"}, {"R", "Refresh"}, {"tab", "Next"}, {"alt+hjkl", "Focus"}}}
 	case routeRecipesField:
-		return workspace.Status{Left: "RECIPES", Center: center, Right: "↑↓ Move  ↵ Choose  esc/⌫ Back"}
+		return workspace.Status{Left: "RECIPES", Center: center, Right: shortcuts.List{{"↑↓", "Move"}, {"↵", "Choose"}, {"esc/⌫", "Back"}}}
 	case routeActionsField:
-		return workspace.Status{Left: "ACTIONS", Center: center, Right: "↑↓ Move  space Toggle  ↵ Fields  x Run" + m.mapHint() + "  esc/⌫ Back"}
+		return workspace.Status{Left: "ACTIONS", Center: center, Right: slices.Concat(shortcuts.List{{"↑↓", "Move"}, {"space", "Toggle"}, {"↵", "Fields"}, {"x", "Run"}}, m.mapHint(), shortcuts.List{{"esc/⌫", "Back"}})}
 	case routeFieldsField:
-		return workspace.Status{Left: "FIELDS", Center: center, Right: "↑↓ Move  ↵ Edit  x Run" + m.mapHint() + "  esc/⌫ Back"}
+		return workspace.Status{Left: "FIELDS", Center: center, Right: slices.Concat(shortcuts.List{{"↑↓", "Move"}, {"↵", "Edit"}, {"x", "Run"}}, m.mapHint(), shortcuts.List{{"esc/⌫", "Back"}})}
 	case routePayloadField:
-		return workspace.Status{Left: "PAYLOAD", Center: center, Right: "↑↓ Scroll  esc/⌫ Back  alt+hjkl Focus"}
+		return workspace.Status{Left: "PAYLOAD", Center: center, Right: shortcuts.List{{"↑↓", "Scroll"}, {"pgup/pgdn", "Page"}, {"esc/⌫", "Back"}, {"alt+hjkl", "Focus"}}}
 	case routeAttachmentsField:
-		return workspace.Status{Left: "ATTACHMENTS", Center: m.attachmentStatus(), Right: "↑↓ Move  space Quick Look  pgup/pgdown Details  esc/⌫ Back"}
+		return workspace.Status{Left: "ATTACHMENTS", Center: m.attachmentStatus(), Right: shortcuts.List{{"↑↓", "Move"}, {"space", "Quick Look"}, {"pgup/pgdown", "Details"}, {"esc/⌫", "Back"}}}
 	default:
-		return workspace.Status{Left: "ROUTE", Center: center, Right: "tab Next  alt+hjkl Focus"}
+		return workspace.Status{Left: "ROUTE", Center: center, Right: shortcuts.List{{"tab", "Next"}, {"alt+hjkl", "Focus"}}}
 	}
 }
 

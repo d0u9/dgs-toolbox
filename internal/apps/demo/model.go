@@ -12,6 +12,7 @@ import (
 	"dgs-toolbox/internal/tui/form"
 	"dgs-toolbox/internal/tui/overlay"
 	"dgs-toolbox/internal/tui/pageactions"
+	"dgs-toolbox/internal/tui/shortcuts"
 	"dgs-toolbox/internal/tui/workspace"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -338,18 +339,18 @@ func (m model) Status() workspace.Status {
 		if m.picker.HasDialog() {
 			return workspace.Status{Left: "BROWSE", Center: "File Explorer component"}
 		}
-		return workspace.Status{Left: "BROWSE", Center: "File Explorer component", Right: m.picker.Hint()}
+		return workspace.Status{Left: "BROWSE", Center: "File Explorer component", Right: m.picker.Keys()}
 	}
 	if m.confirming {
-		return workspace.Status{Left: "CONFIRM", Center: "Confirmation dialog component", Right: "tab Switch  ↵ Select  esc Continue"}
+		return workspace.Status{Left: "CONFIRM", Center: "Confirmation dialog component", Right: shortcuts.List{{"tab", "Switch"}, {"↵", "Select"}, {"esc", "Continue"}}}
 	}
 	if m.controls.IsActive() {
 		if m.controls.CapturesText() {
-			return workspace.Status{Left: "EDIT", Center: "Text input component", Right: "↵ Apply  esc Cancel"}
+			return workspace.Status{Left: "EDIT", Center: "Text input component", Right: shortcuts.List{{"↵", "Apply"}, {"esc", "Cancel"}}}
 		}
-		return workspace.Status{Left: "SELECT", Center: "Option component", Right: "↑↓ Choose  ↵ Apply  esc Cancel"}
+		return workspace.Status{Left: "SELECT", Center: "Option component", Right: shortcuts.List{{"↑↓", "Choose"}, {"↵", "Apply"}, {"esc", "Cancel"}}}
 	}
-	return workspace.Status{Left: "DEMO", Center: m.event, Right: "n Next  hjkl Within  alt+hjkl Focus"}
+	return workspace.Status{Left: "DEMO", Center: m.event, Right: shortcuts.List{{"n", "Next"}, {"hjkl", "Within"}, {"alt+hjkl", "Focus"}}}
 }
 
 func (m model) CapturesShellKey(key string) bool {
@@ -357,7 +358,7 @@ func (m model) CapturesShellKey(key string) bool {
 		return key == "esc" || key == "q" || key == "ctrl+c"
 	}
 	if m.picking {
-		return key == "esc" || (key == "q" && m.picker.CapturesText())
+		return key == "esc" || (workspace.IsTextKey(key) && m.picker.CapturesText())
 	}
-	return m.controls.IsActive() && (key == "esc" || (key == "q" && m.controls.CapturesText()))
+	return m.controls.IsActive() && (key == "esc" || (workspace.IsTextKey(key) && m.controls.CapturesText()))
 }

@@ -41,6 +41,9 @@ const (
 	KindSSHPrivate Kind = "SSH private key"
 	KindSSHPublic  Kind = "SSH public key"
 	KindAgeKey     Kind = "age identity"
+	// KindPrivateKey is a private key beside other content, such as a TLS
+	// certificate with its key.
+	KindPrivateKey Kind = "private key"
 	KindText       Kind = "text"
 	KindOther      Kind = "other"
 	// KindUnsafe is an archive entry that is not extracted: an absolute or
@@ -49,7 +52,7 @@ const (
 )
 
 // Sensitive reports whether an entry's content is hidden until asked for.
-func (k Kind) Sensitive() bool { return k == KindSSHPrivate || k == KindAgeKey }
+func (k Kind) Sensitive() bool { return k == KindSSHPrivate || k == KindAgeKey || k == KindPrivateKey }
 
 // Archive formats recognised.
 const (
@@ -374,6 +377,9 @@ func classify(data []byte, ids []identities.Identity) Kind {
 			return KindSSHPrivate
 		}
 		return KindAgeKey
+	}
+	if identities.HasPrivateKey(data) {
+		return KindPrivateKey
 	}
 	if _, _, _, _, err := ssh.ParseAuthorizedKey(data); err == nil {
 		return KindSSHPublic

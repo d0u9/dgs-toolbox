@@ -2,6 +2,7 @@ package cred
 
 import (
 	"dgs-toolbox/internal/text"
+	"dgs-toolbox/internal/tui/shortcuts"
 	"fmt"
 	"os"
 	"path"
@@ -499,6 +500,11 @@ func (m vaultModel) runAction() tea.Cmd {
 }
 
 func (m vaultModel) finishAction(msg actionDoneMsg) (tea.Model, tea.Cmd) {
+	// The run may have outlasted the idle limit. Count from its end, so the
+	// result stays on screen.
+	if m.open != nil {
+		m.open.lastInput = time.Now()
+	}
 	if msg.err != nil {
 		m.action.stage = actionForm
 		m.action.err = msg.err.Error()
@@ -558,14 +564,14 @@ func (m vaultModel) actionView() string {
 	return modalBox(lines, pageactions.Footer(inner, hints, pageactions.Inline("Continue", flow.form.FocusedID() == fieldRun)), w, h)
 }
 
-func (m vaultModel) actionStatus() (string, string) {
+func (m vaultModel) actionStatus() (string, shortcuts.List) {
 	switch m.action.stage {
 	case actionMenu:
-		return "ACTIONS", "↑↓ Move  ↵ Choose  esc Back"
+		return "ACTIONS", shortcuts.List{{"↑↓", "Move"}, {"↵", "Choose"}, {"esc", "Back"}}
 	case actionFolder:
-		return "ACTIONS · FOLDER", m.action.picker.Hint()
+		return "ACTIONS · FOLDER", m.action.picker.Keys()
 	case actionForm:
-		return "ACTION · " + strings.ToUpper(string(m.action.action.ID)), ""
+		return "ACTION · " + strings.ToUpper(string(m.action.action.ID)), nil
 	}
-	return "ACTION", ""
+	return "ACTION", nil
 }

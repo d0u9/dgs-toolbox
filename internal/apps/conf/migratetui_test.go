@@ -449,6 +449,9 @@ func TestMigrationReportAppliesOnlyAfterConfirmation(t *testing.T) {
 		t.Fatalf("report failed: %s\n%s", m.notice, m.report)
 	}
 	m.update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}}, 120, 40)
+	if !strings.Contains(m.notice, migrate.StorageReminder) || !strings.Contains(m.notice, "[y/N]") {
+		t.Fatalf("missing storage warning before apply: %s", m.notice)
+	}
 	m.update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'n'}}, 120, 40)
 	if data, _ := os.ReadFile(path); strings.Contains(string(data), "srv08") {
 		t.Fatal("declined apply changed the node file")

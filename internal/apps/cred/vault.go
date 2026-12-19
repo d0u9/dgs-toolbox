@@ -4,9 +4,11 @@ import (
 	"context"
 	"dgs-toolbox/internal/cred/diag"
 	"dgs-toolbox/internal/text"
+	"dgs-toolbox/internal/tui/shortcuts"
 	"fmt"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -86,7 +88,6 @@ type vaultModel struct {
 	list       scrolllist.Model
 	collapsed  map[string]bool
 	fields     datafield.Navigator
-	pendingGG  bool
 	navigation tree.Navigator
 	notice     string
 
@@ -428,28 +429,28 @@ func (m vaultModel) updateOpenMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 		}
 		return m.updateVaultTreeMouse(msg)
 	}
+	if hit == contentsField {
+		if msg.Button == tea.MouseButtonLeft {
+			m.fields.FocusAt(msg.X, msg.Y)
+		}
+		_, center, _ := m.openColumns()
+		row := msg.Y - 1 - len(m.contentsHeader(center-4))
+		var activate bool
+		var cmd tea.Cmd
+		m.navigateContents(func(view tree.View) { activate, cmd = m.navigation.Mouse(view, msg, row, time.Now()) })
+		if activate {
+			m.startAction()
+		}
+		return m, cmd
+	}
 	m.navigation.Reset()
 	switch msg.Button {
-	case tea.MouseButtonWheelUp, tea.MouseButtonWheelDown:
-		delta := 3
-		if msg.Button == tea.MouseButtonWheelUp {
-			delta = -3
-		}
-		switch hit {
-		case contentsField:
-			m.open.list.Scroll(delta)
-		case previewField:
-			m.open.scroll = max(0, m.open.scroll+delta)
-		}
+	case tea.MouseButtonWheelUp:
+		m.open.scroll = max(0, m.open.scroll-3)
+	case tea.MouseButtonWheelDown:
+		m.open.scroll += 3
 	case tea.MouseButtonLeft:
 		m.fields.FocusAt(msg.X, msg.Y)
-		switch hit {
-		case contentsField:
-			_, center, _ := m.openColumns()
-			if m.open.list.SelectRow(msg.Y - 1 - len(m.contentsHeader(center-4))) {
-				m.open.scroll, m.open.reveal = 0, false
-			}
-		}
 	}
 	return m, nil
 }
@@ -875,14 +876,17 @@ func (m vaultModel) pickerView() string {
 }
 
 func (m vaultModel) CapturesShellKey(key string) bool {
+	if key == shortcuts.Key && m.action != nil {
+		return m.action.stage == actionForm || (m.action.stage == actionFolder && m.action.picker.CapturesText())
+	}
 	if m.git != nil {
-		return key == "esc" || (m.git.stage == gitMessage && (key == "q" || key == "backspace"))
+		return key == "esc" || (m.git.stage == gitMessage && (workspace.IsTextKey(key) || key == "backspace"))
 	}
 	if m.del != nil {
 		return key == "esc"
 	}
 	if m.prompt != nil || m.action != nil || m.edit != nil || m.comment != nil || m.move != nil || m.folder != nil {
-		return key == "esc" || key == "q" || key == "backspace"
+		return key == "esc" || workspace.IsTextKey(key) || key == "backspace"
 	}
 	if m.open != nil && key == "esc" {
 		return true
@@ -890,36 +894,36 @@ func (m vaultModel) CapturesShellKey(key string) bool {
 	if m.add != nil {
 		switch m.add.stage {
 		case addSource, addDirectory:
-			return key == "esc" || (key == "q" && m.add.picker.CapturesText())
+			return key == "esc" || (workspace.IsTextKey(key) && m.add.picker.CapturesText())
 		case addName:
-			return key == "esc" || key == "q" || key == "backspace"
+			return key == "esc" || workspace.IsTextKey(key) || key == "backspace"
 		}
 		return key == "esc" || key == "q"
 	}
-	return m.picking && (key == "esc" || (key == "q" && m.picker.CapturesText()))
+	return m.picking && (key == "esc" || (workspace.IsTextKey(key) && m.picker.CapturesText()))
 }
 
 func (m vaultModel) Status() workspace.Status {
 	if m.prompt != nil {
-		return workspace.Status{Left: "PASSPHRASE", Center: m.prompt.file.Path, Right: "↵ Open  esc Cancel"}
+		return workspace.Status{Left: "PASSPHRASE", Center: m.prompt.file.Path, Right: shortcuts.List{{"↵", "Open"}, {"esc", "Cancel"}}}
 	}
 	if m.edit != nil && m.edit.rekey {
-		return workspace.Status{Left: "CHANGE PASSPHRASE", Center: m.edit.file.Path, Right: "tab Field  ↵ Continue  esc Cancel"}
+		return workspace.Status{Left: "CHANGE PASSPHRASE", Center: m.edit.file.Path, Right: shortcuts.List{{"tab", "Field"}, {"↵", "Continue"}, {"esc", "Cancel"}}}
 	}
 	if m.edit != nil && m.edit.saveCopy {
 		return m.copyStatus()
 	}
 	if m.edit != nil {
-		return workspace.Status{Left: "CHANGE RECIPIENTS", Center: m.edit.file.Path, Right: "↑↓ Move  space Check  ↵ Continue  esc Cancel"}
+		return workspace.Status{Left: "CHANGE RECIPIENTS", Center: m.edit.file.Path, Right: shortcuts.List{{"↑↓", "Move"}, {"space", "Check"}, {"↵", "Continue"}, {"esc", "Cancel"}}}
 	}
 	if m.comment != nil {
-		return workspace.Status{Left: "EDIT COMMENT", Center: m.comment.file.Path, Right: "↵ Continue  esc Cancel"}
+		return workspace.Status{Left: "EDIT COMMENT", Center: m.comment.file.Path, Right: shortcuts.List{{"↵", "Continue"}, {"esc", "Cancel"}}}
 	}
 	if m.folder != nil {
-		return workspace.Status{Left: "NEW FOLDER", Center: m.folder.parent, Right: "↵ Create  esc Cancel"}
+		return workspace.Status{Left: "NEW FOLDER", Center: m.folder.parent, Right: shortcuts.List{{"↵", "Create"}, {"esc", "Cancel"}}}
 	}
 	if m.del != nil {
-		return workspace.Status{Left: "DELETE", Center: m.del.name, Right: "←→ Choose  ↵ Confirm  esc Cancel"}
+		return workspace.Status{Left: "DELETE", Center: m.del.name, Right: shortcuts.List{{"←→", "Choose"}, {"↵", "Confirm"}, {"esc", "Cancel"}}}
 	}
 	if m.move != nil {
 		return m.moveStatus()
@@ -945,7 +949,7 @@ func (m vaultModel) Status() workspace.Status {
 		return workspace.Status{Left: left, Center: tilde(m.add.directory), Right: right}
 	}
 	if m.picking {
-		return workspace.Status{Left: "BROWSE", Center: "VAULT FOLDER", Right: m.picker.Hint()}
+		return workspace.Status{Left: "BROWSE", Center: "VAULT FOLDER", Right: m.picker.Keys()}
 	}
 	left := "VAULT"
 	if m.pending > 0 {
@@ -955,13 +959,17 @@ func (m vaultModel) Status() workspace.Status {
 	if center == "" {
 		center = m.summary()
 	}
-	right := "↑↓ Move  o/↵ Open  A New folder  d Delete  / Folder  e Recipients  s Save copy  m Comment  r Rename  a Add  p Publish"
-	if _, report, ok := m.selectedFile(); ok && report.Status == vault.Passphrase {
-		right = "↑↓ Move  o/↵ Open  A New folder  d Delete  / Folder  e Passphrase  m Comment  r Rename  a Add  p Publish"
+	right := shortcuts.List{{"↑↓", "Move"}}
+	if _, report, ok := m.selectedFile(); ok {
+		recipients := "Recipients"
+		if report.Status == vault.Passphrase {
+			recipients = "Passphrase"
+		}
+		right = shortcuts.List{{"↑↓", "Move"}, {"↵", "Open"}, {"e", recipients}, {"s", "Save copy"}, {"m", "Comment"}, {"r", "Rename"}, {"d", "Delete"}}
+	} else if _, ok := m.selectedDir(); ok {
+		right = append(right, shortcuts.Shortcut{"d", "Delete"})
 	}
-	if _, ok := m.selectedDir(); ok {
-		right = "↑↓ Move  A New folder  d Delete  " + tree.Hint + "  / Folder  a Add  f Update  p Publish"
-	}
+	right = slices.Concat(right, tree.Hint, shortcuts.List{{"/", "Folder"}, {"a", "Add"}, {"A", "New folder"}, {"p", "Publish"}, {"f", "Update"}, {"R", "Reload"}})
 	return workspace.Status{Left: left, Center: center, Right: right}
 }
 

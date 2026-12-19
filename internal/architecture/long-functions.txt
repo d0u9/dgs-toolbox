@@ -4,7 +4,6 @@ internal/apps/capture/organizer/timeline.go insertOnTimeline
 internal/apps/capture/route.go routeModel.updateKey
 internal/apps/capture/route.go routeModel.updateMouse
 internal/apps/conf/app.go New
-internal/apps/conf/bundlecli.go exportBundles
 internal/apps/conf/graph.go buildGraph
 internal/apps/conf/inspect.go InspectModel.Update
 internal/apps/conf/inspect.go renderServiceDetail

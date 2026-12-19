@@ -3,9 +3,11 @@ package capture
 import (
 	"dgs-toolbox/internal/entrytemplate"
 	"dgs-toolbox/internal/text"
+	"dgs-toolbox/internal/tui/shortcuts"
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -386,11 +388,11 @@ func (m archiveModel) moveKey(from archiveDestination, key string) (tea.Model, t
 }
 
 // rejectAllHint offers `D` only when something is marked to discard.
-func (m archiveModel) rejectAllHint() string {
+func (m archiveModel) rejectAllHint() shortcuts.List {
 	if m.discardedCount() > 0 {
-		return "  D Reject discarded"
+		return shortcuts.List{{"D", "Reject discarded"}}
 	}
-	return ""
+	return nil
 }
 
 // discardedCount is how many Captures in the root are marked to discard.
@@ -534,11 +536,11 @@ func (m archiveModel) undo() archiveModel {
 }
 
 // undoHint offers `u` only when there is a step to take back.
-func (m archiveModel) undoHint() string {
+func (m archiveModel) undoHint() shortcuts.List {
 	if len(m.history) > 0 {
-		return "  u Undo"
+		return shortcuts.List{{"u", "Undo"}}
 	}
-	return ""
+	return nil
 }
 
 func (m archiveModel) refresh() tea.Cmd {
@@ -1046,11 +1048,11 @@ func (m archiveModel) openArchiveMap() archiveModel {
 	return m
 }
 
-func (m archiveModel) detailHint() string {
-	hint := "  ⇧↑↓ Detail"
+func (m archiveModel) detailHint() shortcuts.List {
+	hint := shortcuts.List{{"⇧↑↓", "Detail"}}
 	if entry, ok := m.selected(); ok {
 		if _, hasPosition := archivePosition(entry); hasPosition {
-			hint += "  o Map"
+			hint = append(hint, shortcuts.List{{"o", "Map"}}...)
 		}
 	}
 	return hint
@@ -1182,21 +1184,21 @@ func (m archiveModel) Status() workspace.Status {
 		if m.rootControl.HasDialog() {
 			return workspace.Status{Left: "BROWSE", Center: "CAPTURE ROOT"}
 		}
-		return workspace.Status{Left: "BROWSE", Center: "CAPTURE ROOT", Right: m.rootControl.Hint()}
+		return workspace.Status{Left: "BROWSE", Center: "CAPTURE ROOT", Right: m.rootControl.Keys()}
 	}
 	center := m.statusValue()
 	if m.confirmingRejectAll {
-		return workspace.Status{Left: "REJECT ALL", Center: fmt.Sprintf("Reject the %d marked to discard?", m.discardedCount()), Right: "↵ Reject  esc Cancel"}
+		return workspace.Status{Left: "REJECT ALL", Center: fmt.Sprintf("Reject the %d marked to discard?", m.discardedCount()), Right: shortcuts.List{{"↵", "Reject"}, {"esc", "Cancel"}}}
 	}
 	switch m.fields.Current() {
 	case archiveRootField:
-		return workspace.Status{Left: "CAPTURE ROOT", Center: m.root, Right: "↵ Browse  R Refresh  tab Next"}
+		return workspace.Status{Left: "CAPTURE ROOT", Center: m.root, Right: shortcuts.List{{"↵", "Browse"}, {"R", "Refresh"}, {"tab", "Next"}}}
 	case archiveFolderField:
-		return workspace.Status{Left: "ARCHIVE", Center: center, Right: "↑↓ Move  R Restore  ⌫ Reject" + m.undoHint() + "  v View" + m.detailHint() + "  tab Next"}
+		return workspace.Status{Left: "ARCHIVE", Center: center, Right: slices.Concat(shortcuts.List{{"↑↓", "Move"}, {"R", "Restore"}, {"⌫", "Reject"}}, m.undoHint(), shortcuts.List{{"v", "View"}}, m.detailHint(), shortcuts.List{{"tab", "Next"}})}
 	case rejectFolderField:
-		return workspace.Status{Left: "REJECT", Center: center, Right: "↑↓ Move  R Restore  a Archive" + m.undoHint() + "  v View" + m.detailHint() + "  tab Next"}
+		return workspace.Status{Left: "REJECT", Center: center, Right: slices.Concat(shortcuts.List{{"↑↓", "Move"}, {"R", "Restore"}, {"a", "Archive"}}, m.undoHint(), shortcuts.List{{"v", "View"}}, m.detailHint(), shortcuts.List{{"tab", "Next"}})}
 	default:
-		return workspace.Status{Left: "ARCHIVE", Center: center, Right: "↑↓ Move  a Archive  ⌫ Reject" + m.rejectAllHint() + m.undoHint() + "  v View  R Refresh" + m.detailHint()}
+		return workspace.Status{Left: "ARCHIVE", Center: center, Right: slices.Concat(shortcuts.List{{"↑↓", "Move"}, {"a", "Archive"}, {"⌫", "Reject"}}, m.rejectAllHint(), m.undoHint(), shortcuts.List{{"v", "View"}, {"R", "Refresh"}}, m.detailHint())}
 	}
 }
 

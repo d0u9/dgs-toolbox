@@ -15,6 +15,9 @@ import (
 	"unicode"
 )
 
+//go:embed common.sh
+var common string
+
 //go:embed receive.sh
 var receiver string
 
@@ -94,7 +97,7 @@ func (OpenSSH) Publish(ctx context.Context, d Destination, data []byte, mode fs.
 	if code < 0 && err != nil {
 		return err
 	}
-	return p.result(code, string(reply))
+	return receiverResult(code, string(reply))
 }
 
 const confirmation = "published\n"
@@ -115,8 +118,14 @@ func (r *response) Write(p []byte) (int, error) {
 func (p publication) arguments() []string {
 	// Only the fixed receiver enters the login shell. All user input except
 	// the validated SSH destination travels as data through stdin.
-	command := "/bin/sh -c '" + strings.ReplaceAll(receiver, "'", "'\\''") + "'"
-	return []string{"-T", "-oStrictHostKeyChecking=yes", "-oClearAllForwardings=yes", "-oForwardAgent=no", "-oPermitLocalCommand=no", "-oEscapeChar=none", "--", p.target, command}
+	return sshArguments(p.target, receiver)
+}
+
+const sshOptions = "-T -oStrictHostKeyChecking=yes -oClearAllForwardings=yes -oForwardAgent=no -oPermitLocalCommand=no -oEscapeChar=none"
+
+func sshArguments(target, script string) []string {
+	command := "/bin/sh -c '" + strings.ReplaceAll(common+script, "'", "'\\''") + "'"
+	return append(strings.Fields(sshOptions), "--", target, command)
 }
 
 func (p publication) input() io.Reader {
@@ -124,15 +133,21 @@ func (p publication) input() io.Reader {
 	return io.MultiReader(strings.NewReader(header), bytes.NewReader(p.data))
 }
 
-func (publication) result(code int, reply string) error {
+func receiverResult(code int, reply string) error {
 	if strings.HasSuffix(reply, confirmation) && code == 0 {
 		return nil
 	}
 	switch code {
+	case 46:
+		return errors.New("remote directory changed or is locked; check before retrying")
+	case 47:
+		return errors.New("remote rollback failed; recover the backup shown by the receiver")
+	case 48:
+		return errors.New("remote directory published but cleanup failed")
 	case 40:
 		return errors.New("remote receiver could not prepare the destination or verify its permissions")
 	case 41:
-		return errors.New("remote file exists or atomic creation failed; use --force only to replace a regular file")
+		return errors.New("remote file exists or atomic creation failed")
 	case 42:
 		return errors.New("remote SHA-256 verification failed or no supported checksum tool available")
 	case 43:
@@ -142,5 +157,5 @@ func (publication) result(code int, reply string) error {
 	case 44:
 		return errors.New("remote file published but temporary link cleanup failed")
 	}
-	return fmt.Errorf("SSH exited with status %d without confirmed publication; check the remote file before retrying", code)
+	return fmt.Errorf("SSH exited with status %d without confirmed publication; check the remote destination before retrying", code)
 }

@@ -5,6 +5,7 @@ import (
 	photosettings "dgs-toolbox/internal/apps/photo/settings"
 	"dgs-toolbox/internal/desktop"
 	"dgs-toolbox/internal/text"
+	"dgs-toolbox/internal/tui/shortcuts"
 	"errors"
 	"fmt"
 	"io"
@@ -251,7 +252,6 @@ type importModel struct {
 	picker               fileexplorer.Model
 	width                int
 	height               int
-	help                 bool
 	stage                importStage
 	progress             float64
 	scan                 scanSummary
@@ -1174,7 +1174,6 @@ func (m importModel) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if m.stage == parameterStage {
 			m.syncResultLists()
 		}
-		m.help = false
 		return m, nil
 	}
 	visibleIDs := m.setupControlIDs()
@@ -1188,7 +1187,6 @@ func (m importModel) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				m.rebuildDirectoryControls()
 			}
 		}
-		m.help = false
 		return m, nil
 	}
 	if m.stage == setupStage && key == "backspace" {
@@ -1200,7 +1198,6 @@ func (m importModel) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 	switch key {
 	case "enter":
-		m.help = false
 		if m.stage == setupStage {
 			if index, ok := m.focusedDestination(); ok {
 				m.selectedTarget = index
@@ -1220,13 +1217,10 @@ func (m importModel) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 	case form.PrimaryActionKey:
-		m.help = false
 		if m.stage == setupStage {
 			return m.startScan()
 		}
 		return m.startProcessing()
-	case "?":
-		m.help = !m.help
 	}
 	return m, nil
 }
@@ -1949,18 +1943,6 @@ func (m importModel) View() string {
 	content := m.setupView()
 	if m.stage == parameterStage {
 		content = m.parameterView()
-	}
-	if m.help && !m.picking {
-		content = lipgloss.JoinVertical(
-			lipgloss.Left,
-			importTitleStyle.Render("PHOTO IMPORT HELP"),
-			"",
-			"Arrows or h/j/k/l  Move between controls",
-			"Tab / Shift+Tab    Move forward / backward",
-			"Enter              Select the focused control",
-			"Esc         Return to commands",
-			"q           Quit dgs",
-		)
 	}
 	workspace := lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Top, content)
 	if m.stage == setupStage {
@@ -2736,36 +2718,36 @@ func (m importModel) Status() workspace.Status {
 		if m.leaveExits {
 			left = "CONFIRM · EXIT"
 		}
-		return m.withWorkflow(workspace.Status{Left: left, Right: "tab Switch  ↵ Select  esc Continue"})
+		return m.withWorkflow(workspace.Status{Left: left, Right: shortcuts.List{{"tab", "Switch"}, {"↵", "Select"}, {"esc", "Continue"}}})
 	}
 	if m.stage == scanStage {
-		return m.withWorkflow(workspace.Status{Left: "SCAN · READING", Right: "esc Cancel"})
+		return m.withWorkflow(workspace.Status{Left: "SCAN · READING", Right: shortcuts.List{{"esc", "Cancel"}}})
 	}
 	if m.stage == processingStage {
 		left := "PROCESSING · RUNNING"
-		right := "p Pause  ↑↓ Workers  esc Back  q Quit"
+		right := shortcuts.List{{"p", "Pause"}, {"↑↓", "Workers"}, {"esc", "Back"}, {"q", "Quit"}}
 		if m.processing.paused {
 			left = "PROCESSING · PAUSED"
-			right = "p Resume  ↑↓ Workers  esc Back  q Quit"
+			right = shortcuts.List{{"p", "Resume"}, {"↑↓", "Workers"}, {"esc", "Back"}, {"q", "Quit"}}
 		}
 		if m.processingComplete() {
 			left = "PROCESSING · COMPLETE"
-			right = "n Next  ↑↓ Workers  esc Back  q Quit"
+			right = shortcuts.List{{"n", "Next"}, {"↑↓", "Workers"}, {"esc", "Back"}, {"q", "Quit"}}
 		}
 		return m.withWorkflow(workspace.Status{Left: left, Right: right})
 	}
 	if m.stage == postprocessStage {
 		left := "POST-PROCESSING · COMPLETE"
-		right := "n Next  esc Prev  q Quit"
+		right := shortcuts.List{{"n", "Next"}, {"esc", "Prev"}, {"q", "Quit"}}
 		if m.postprocess.running {
-			left, right = "POST-PROCESSING · RUNNING", ""
+			left, right = "POST-PROCESSING · RUNNING", nil
 		} else if m.postprocess.skipped {
 			left = "POST-PROCESSING · SKIPPED"
 		}
 		return m.withWorkflow(workspace.Status{Left: left, Right: right})
 	}
 	if m.stage == resultStage {
-		return m.withWorkflow(workspace.Status{Left: "RESULT · VERIFIED", Right: "r Again  ↑↓ Browse  alt+h/l Focus  q Quit"})
+		return m.withWorkflow(workspace.Status{Left: "RESULT · VERIFIED", Right: shortcuts.List{{"r", "Again"}, {"↑↓", "Browse"}, {"alt+h/l", "Focus"}, {"q", "Quit"}}})
 	}
 	if m.picking {
 		if m.picker.HasDialog() {
@@ -2773,20 +2755,17 @@ func (m importModel) Status() workspace.Status {
 		}
 		return m.withWorkflow(workspace.Status{
 			Left:  "BROWSE",
-			Right: m.picker.Hint(),
+			Right: m.picker.Keys(),
 		})
-	}
-	if m.help {
-		return m.withWorkflow(workspace.Status{Left: "HELP", Right: "? Close  esc Commands  q Quit"})
 	}
 	if m.controls.IsActive() {
 		if m.controls.CapturesText() {
-			return m.withWorkflow(workspace.Status{Left: "EDIT", Right: "↵ Apply  esc Cancel"})
+			return m.withWorkflow(workspace.Status{Left: "EDIT", Right: shortcuts.List{{"↵", "Apply"}, {"esc", "Cancel"}}})
 		}
-		return m.withWorkflow(workspace.Status{Left: "SELECT", Right: "↑↓ Choose  ↵ Apply  esc Cancel"})
+		return m.withWorkflow(workspace.Status{Left: "SELECT", Right: shortcuts.List{{"↑↓", "Choose"}, {"↵", "Apply"}, {"esc", "Cancel"}}})
 	}
 	if m.stage == parameterStage {
-		left, right := "PARAMETERS", "n Next  r Refresh  [/] Dest  space Preview  alt+hjkl Focus  esc Back"
+		left, right := "PARAMETERS", shortcuts.List{{"n", "Next"}, {"r", "Refresh"}, {"[/]", "Dest"}, {"space", "Preview"}, {"alt+hjkl", "Focus"}, {"esc", "Back"}}
 		if m.activeProfile != "" {
 			left += " · " + m.activeProfile
 		}
@@ -2796,16 +2775,16 @@ func (m importModel) Status() workspace.Status {
 		if m.refreshing {
 			left = "PARAMETERS · REFRESHING"
 		} else if m.actionNotice != "" {
-			right = m.actionNotice
+			return workspace.Status{Left: left, Center: m.actionNotice, Right: right}
 		}
 		return m.withWorkflow(workspace.Status{Left: left, Right: right})
 	}
 	if m.stage == setupStage && m.profileFocus {
-		return m.withWorkflow(workspace.Status{Left: "READY · PROFILE", Right: "↑↓ Profile  ↵ Scan  tab Directories  ? Help"})
+		return m.withWorkflow(workspace.Status{Left: "READY · PROFILE", Right: shortcuts.List{{"↑↓", "Profile"}, {"↵", "Scan"}, {"tab", "Directories"}, {"esc", "Back"}}})
 	}
 	return m.withWorkflow(workspace.Status{
 		Left:  "READY",
-		Right: "↵ Select  n Next  ↑↓ Move  ? Help",
+		Right: shortcuts.List{{"↵", "Select"}, {"n", "Next"}, {"↑↓", "Move"}, {"⌫", "Remove destination"}, {"tab", "Next field"}, {"esc", "Back"}},
 	})
 }
 
@@ -2841,9 +2820,9 @@ func (m importModel) CapturesShellKey(key string) bool {
 		return key == "esc"
 	}
 	if m.picking {
-		return key == "esc" || (key == "q" && m.picker.CapturesText())
+		return key == "esc" || (workspace.IsTextKey(key) && m.picker.CapturesText())
 	}
-	return m.controls.IsActive() && (key == "esc" || (key == "q" && m.controls.CapturesText()))
+	return m.controls.IsActive() && (key == "esc" || (workspace.IsTextKey(key) && m.controls.CapturesText()))
 }
 
 func (m importModel) CommandPath() []string {

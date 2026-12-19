@@ -59,6 +59,9 @@ func TestIncrementalBlocksIncompleteDestinationAndOverlappingRoots(t *testing.T)
 	model.paths = [pathFieldCount]string{root, filepath.Join(root, "out")}
 	updated, cmd = model.startProcessing()
 	model = updated.(importModel)
+	if status := model.Status(); status.Center != model.actionNotice || len(status.Right) == 0 {
+		t.Fatalf("the notice should take the center and leave the keys: %+v", status)
+	}
 	if cmd != nil || !strings.Contains(model.actionNotice, "overlap") {
 		t.Fatal(model.actionNotice)
 	}

@@ -9,6 +9,7 @@ import (
 
 	docweb "dgs-toolbox/internal/apps/doc/web"
 	"dgs-toolbox/internal/desktop"
+	"dgs-toolbox/internal/tui/shortcuts"
 	"dgs-toolbox/internal/tui/workspace"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -111,5 +112,5 @@ func (m Model) Status() workspace.Status {
 	if m.err != nil {
 		state = "FAILED"
 	}
-	return workspace.Status{Left: state, Center: "Doc", Right: "o Open page  esc Back  q Quit"}
+	return workspace.Status{Left: state, Center: "Doc", Right: shortcuts.List{{"o", "Open page"}, {"esc", "Back"}, {"q", "Quit"}}}
 }

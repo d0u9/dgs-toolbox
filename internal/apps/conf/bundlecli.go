@@ -6,14 +6,16 @@
 package conf
 
 import (
+	"context"
 	confsettings "dgs-toolbox/internal/apps/conf/settings"
 	"dgs-toolbox/internal/cliprompt"
 	"dgs-toolbox/internal/text"
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
+	"os/signal"
 	"strings"
+	"syscall"
 
 	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/config"
@@ -80,56 +82,46 @@ func exportBundles(in io.Reader, out io.Writer, args []string, flags dgsapp.Flag
 	if err != nil {
 		return err
 	}
-	dirs := bundleDirs(files)
-	if len(dirs) == 0 {
-		return fmt.Errorf("no matched instance has a manifest to build a bundle from")
-	}
-	described, err := describeBundles(files, opt)
+	target, err := s.Target(where, flags.String("to") != "")
 	if err != nil {
 		return err
 	}
-
-	var existing []string
-	fmt.Fprintf(out, "%s in %s:\n", text.Plural(len(dirs), "bundle"), where)
-	for _, dir := range dirs {
-		suffix := ""
-		if _, err := os.Lstat(filepath.Join(where, dir)); err == nil {
-			existing = append(existing, dir)
-			suffix = "  (rebuilds)"
-		}
-		fmt.Fprintf(out, "  %s/%s\n    %s\n", dir, suffix, described[dir])
+	defer target.Close()
+	plan, err := PlanBundles(r, instances, files, target, where, opt)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "%s in %s:\n", text.Plural(len(plan.bundles), "bundle"), where)
+	for _, b := range plan.bundles {
+		fmt.Fprintf(out, "  %s\n    %s\n", plan.label(b), b.summary)
 	}
 	fmt.Fprintln(out, "\nEach holds ctl and the rendered files, plaintext, with every credential in them.")
 
 	// As for any export, --yes answers the question but does not decide
 	// that replacing a bundle already on disk is what was meant.
-	if len(existing) > 0 && !flags.Bool("overwrite") {
+	if !confirmBundles(in, out, flags, plan) {
 		if flags.Bool("yes") {
-			return fmt.Errorf("%s already %s; pass --overwrite to rebuild %s",
-				text.Plural(len(existing), "bundle"), exists(len(existing)), them(len(existing)))
+			return fmt.Errorf("%s; pass --overwrite to rebuild %s", plan.existingNote(), them(len(plan.Existing)))
 		}
-		ok := cliprompt.Confirm(in, out, fmt.Sprintf("%s already %s. Rebuild %s and build the rest? [y/N] ",
-			text.Plural(len(existing), "bundle"), exists(len(existing)), them(len(existing))))
-		if !ok {
-			fmt.Fprintln(out, "nothing written")
-			return nil
-		}
-	} else if !flags.Bool("yes") {
-		ok := cliprompt.Confirm(in, out, "Build them? [y/N] ")
-		if !ok {
-			fmt.Fprintln(out, "nothing written")
-			return nil
-		}
+		fmt.Fprintln(out, "nothing written")
+		return nil
 	}
-
-	// Replacing what is there was confirmed, by --overwrite or the
-	// question, so a bundle built under another label prefix is rebuilt.
-	opt.Relabel = len(existing) > 0
-	results, err := writeBundles(r, instances, dirs, where, opt)
+	// An interrupt ends in an error, so the plaintext staging is removed.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	results, err := plan.build(ctx)
 	rcli.ReportBundleAssets(out, results)
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "wrote %s; copy one to its machine and run ./ctl install there\n", text.Plural(len(dirs), "bundle"))
+	fmt.Fprintf(out, "wrote %s; run ./ctl install on the target machine\n", text.Plural(len(plan.bundles), "bundle"))
 	return nil
+}
+
+func confirmBundles(in io.Reader, out io.Writer, flags dgsapp.Flags, plan bundlePlan) bool {
+	if plan.replaces() && !flags.Bool("overwrite") {
+		return !flags.Bool("yes") && cliprompt.Confirm(in, out, fmt.Sprintf("%s. Rebuild %s and build the rest? [y/N] ",
+			plan.existingNote(), them(len(plan.Existing))))
+	}
+	return flags.Bool("yes") || cliprompt.Confirm(in, out, "Build them? [y/N] ")
 }

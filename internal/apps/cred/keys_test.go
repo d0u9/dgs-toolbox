@@ -687,7 +687,7 @@ func TestECDSAPublicKeyWithoutAgeRegistration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if screen := view(m); !strings.Contains(screen, ssh.FingerprintSHA256(public)) || strings.Contains(m.Status().Right, "Register") {
+	if screen := view(m); !strings.Contains(screen, ssh.FingerprintSHA256(public)) || strings.Contains(m.Status().Right.String(), "Register") {
 		t.Fatal("expected SSH fingerprint and no age registration")
 	}
 	var copied string

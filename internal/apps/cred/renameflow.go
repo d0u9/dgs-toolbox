@@ -2,6 +2,7 @@ package cred
 
 import (
 	"dgs-toolbox/internal/text"
+	"dgs-toolbox/internal/tui/shortcuts"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -252,9 +253,9 @@ func (m keysModel) renameFlowStatus() workspace.Status {
 	flow := m.renameFlow
 	switch {
 	case flow.stage == keyForm && flow.form.IsActive():
-		return workspace.Status{Left: "RENAME HOST", Right: "↵ Apply  esc Cancel"}
+		return workspace.Status{Left: "RENAME HOST", Right: shortcuts.List{{"↵", "Apply"}, {"esc", "Cancel"}}}
 	case flow.stage == keyForm:
-		return workspace.Status{Left: "RENAME HOST", Right: "↑↓ Field  ↵ Edit  esc Back"}
+		return workspace.Status{Left: "RENAME HOST", Right: shortcuts.List{{"↑↓", "Field"}, {"↵", "Edit"}, {"esc", "Back"}}}
 	}
 	return workspace.Status{Left: "RENAME HOST"}
 }

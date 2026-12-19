@@ -3,10 +3,12 @@ package fileexplorer
 import (
 	"dgs-toolbox/internal/desktop"
 	"dgs-toolbox/internal/filebrowse"
+	"dgs-toolbox/internal/tui/shortcuts"
 	"dgs-toolbox/internal/tui/tree"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync/atomic"
@@ -674,24 +676,27 @@ func (t Model) HasDialog() bool {
 	return t.action != actionNone
 }
 
-// Hint returns controls for the explorer's current interaction state.
-func (t Model) Hint() string {
-	var hint string
+// Hint is Keys cut to the explorer's width.
+func (t Model) Hint() string { return ansi.Truncate(t.Keys().String(), t.viewport.Width, "…") }
+
+// Keys returns controls for the explorer's current interaction state.
+func (t Model) Keys() shortcuts.List {
+	var hint shortcuts.List
 	switch t.action {
 	case actionDelete:
 		// Delete controls are rendered beside the confirmation prompt.
-		return ""
+		return nil
 	case actionCreate, actionRename:
-		hint = "↵ Apply  esc Cancel"
+		hint = shortcuts.List{{"↵", "Apply"}, {"esc", "Cancel"}}
 	case actionPath:
-		hint = "tab Complete  ↵ Go  esc Cancel"
+		hint = shortcuts.List{{"tab", "Complete"}, {"↵", "Go"}, {"esc", "Cancel"}}
 		if len(t.completions) > 0 {
-			hint = "tab/←↑↓→ Move  / Open dir  ↵ Accept  esc Close"
+			hint = shortcuts.List{{"tab/←↑↓→", "Move"}, {"/", "Open dir"}, {"↵", "Accept"}, {"esc", "Close"}}
 		}
 	default:
-		hint = "a New  d Delete  / Path  " + tree.Hint + "  r Rename  - Up  = Root  R Reload  H Hidden"
+		hint = slices.Concat(shortcuts.List{{"a", "New"}, {"d", "Delete"}, {"/", "Path"}}, tree.Hint, shortcuts.List{{"r", "Rename"}, {"-", "Up"}, {"=", "Root"}, {"R", "Reload"}, {"H", "Hidden"}})
 	}
-	return ansi.Truncate(hint, t.viewport.Width, "…")
+	return hint
 }
 
 // Notice returns the latest non-fatal operation error.

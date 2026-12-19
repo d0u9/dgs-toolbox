@@ -2,6 +2,7 @@ package cred
 
 import (
 	"dgs-toolbox/internal/text"
+	"dgs-toolbox/internal/tui/shortcuts"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -316,14 +317,14 @@ func (m vaultModel) gitView() string {
 	return modalBox(lines, footer, w, h)
 }
 
-func (m vaultModel) gitStatus() (string, string) {
+func (m vaultModel) gitStatus() (string, shortcuts.List) {
 	switch m.git.stage {
 	case gitReading:
-		return "PUBLISH · READING", "esc Cancel"
+		return "PUBLISH · READING", shortcuts.List{{"esc", "Cancel"}}
 	case gitConfirm:
-		return "PUBLISH · CONFIRM", ""
+		return "PUBLISH · CONFIRM", nil
 	case gitRunning:
-		return "PUBLISH · RUNNING", ""
+		return "PUBLISH · RUNNING", nil
 	}
-	return "PUBLISH · MESSAGE", "↵ Continue  esc Cancel"
+	return "PUBLISH · MESSAGE", shortcuts.List{{"↵", "Continue"}, {"esc", "Cancel"}}
 }

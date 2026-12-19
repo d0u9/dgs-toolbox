@@ -2,6 +2,7 @@ package cred
 
 import (
 	"dgs-toolbox/internal/text"
+	"dgs-toolbox/internal/tui/shortcuts"
 	"fmt"
 	"strings"
 
@@ -139,5 +140,5 @@ func (m keysModel) hostCommentView() string {
 }
 
 func (m keysModel) hostCommentStatus() workspace.Status {
-	return workspace.Status{Left: "HOST COMMENT", Center: m.hostComment.host.Name, Right: "↵ Continue  esc Cancel"}
+	return workspace.Status{Left: "HOST COMMENT", Center: m.hostComment.host.Name, Right: shortcuts.List{{"↵", "Continue"}, {"esc", "Cancel"}}}
 }

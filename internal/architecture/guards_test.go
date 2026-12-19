@@ -41,6 +41,9 @@ func TestImportBoundaries(t *testing.T) {
 		}
 		from, imports := fields[0], fields[1:]
 		for _, target := range imports {
+			if within(from, module+"internal/apps/conf") && target == module+"internal/processgate" {
+				t.Errorf("%s must resolve export destinations through internal/destination", from)
+			}
 			if from == module+"internal/config" && (strings.HasPrefix(target, module) || strings.Contains(strings.Split(target, "/")[0], ".")) && target != module+"internal/homepath" {
 				t.Errorf("%s cannot depend on %s", from, target)
 			}

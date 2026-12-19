@@ -31,7 +31,7 @@ type sendPlan struct {
 func NewSendPlan(target, permissions string, force bool) (sendPlan, error) {
 	mode, err := strconv.ParseUint(permissions, 8, 9)
 	if err != nil {
-		return sendPlan{}, fmt.Errorf("--mode requires octal permissions from 0000 to 0777")
+		return sendPlan{}, fmt.Errorf("permissions must be octal, from 0000 to 0777")
 	}
 	destination, err := processgate.ParseDestination(target)
 	if err != nil {

@@ -6,6 +6,8 @@ import (
 	"dgs-toolbox/internal/tui/fieldset"
 	"dgs-toolbox/internal/tui/fileexplorer"
 	"dgs-toolbox/internal/tui/form"
+	"dgs-toolbox/internal/tui/shortcuts"
+	"dgs-toolbox/internal/tui/workspace"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -97,7 +99,7 @@ func (c *rootControl) Update(msg tea.Msg) (string, tea.Cmd) {
 
 // CapturesShellKey reports whether the overlay owns a global shell key.
 func (c rootControl) CapturesShellKey(key string) bool {
-	return c.picking && (key == "esc" || (key == "q" && c.picker.CapturesText()))
+	return c.picking && (key == "esc" || (workspace.IsTextKey(key) && c.picker.CapturesText()))
 }
 
 // Clicked reports whether a primary click at the given control-relative
@@ -143,7 +145,7 @@ func (c rootControl) OverlayView(width, height int) string {
 func (c rootControl) HasDialog() bool { return c.picker.HasDialog() }
 
 // Hint is the explorer's status-bar hint.
-func (c rootControl) Hint() string { return c.picker.Hint() }
+func (c rootControl) Keys() shortcuts.List { return c.picker.Keys() }
 
 func rootModalSize(width, height int) (int, int) {
 	return max(20, min(96, width-4)), max(8, min(30, height-2))

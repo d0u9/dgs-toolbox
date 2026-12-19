@@ -245,6 +245,19 @@ or backend candidates. A proxied backend's private address is never presented
 as a confirmed DNS answer. Each item asks for an authoritative lookup and
 verification from the networks clients use.
 
+## Storage review
+
+Before applying, review the warnings at the top of the report for both the
+old and new nodes. They include unchanged workloads. Back up named volumes
+and writable external mounts separately. Recreate read-only dependencies.
+Check live Docker mounts (including anonymous volumes) and symlink targets
+on the host. The report reads declarations and cannot inspect live storage.
+Stop services, then move each instance's whole directory: `mnt/`, and `ctl`
+with its records beside it.
+
+Apply asks for confirmation and defaults to No. CLI `--yes` confirms
+non-interactively. Apply never transfers runtime files or volumes.
+
 ## Execution and rollback
 
 Apply edits local inventory files and copies secrets whose instance keys

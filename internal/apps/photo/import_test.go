@@ -341,18 +341,18 @@ func TestProcessingStatusDistinguishesRunningPausedAndComplete(t *testing.T) {
 		files:   []scannedFile{{path: "one.JPG"}},
 		workers: []processingWorker{{number: 1, file: scannedFile{path: "one.JPG"}, phase: workerCopying}},
 	}
-	if status := model.Status(); status.Left != "PROCESSING · RUNNING" || !strings.Contains(status.Right, "p Pause") {
+	if status := model.Status(); status.Left != "PROCESSING · RUNNING" || !strings.Contains(status.Right.String(), "p Pause") {
 		t.Fatalf("running status = %#v", status)
 	}
 	model.processing.paused = true
-	if status := model.Status(); status.Left != "PROCESSING · PAUSED" || !strings.Contains(status.Right, "p Resume") {
+	if status := model.Status(); status.Left != "PROCESSING · PAUSED" || !strings.Contains(status.Right.String(), "p Resume") {
 		t.Fatalf("paused status = %#v", status)
 	}
 	model.processing.paused = false
 	model.processing.verified = append(model.processing.verified, model.processing.files[0])
 	model.processing.workers[0].phase = workerDone
 	model.processing.complete = true
-	if status := model.Status(); status.Left != "PROCESSING · COMPLETE" || strings.Contains(status.Right, "p Pause") {
+	if status := model.Status(); status.Left != "PROCESSING · COMPLETE" || strings.Contains(status.Right.String(), "p Pause") {
 		t.Fatalf("complete status = %#v", status)
 	}
 }
@@ -830,7 +830,7 @@ func TestExplorerDialogHintsAreNotRepeatedInStatusBar(t *testing.T) {
 	updated, _ = model.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'d'}})
 	model = updated.(importModel)
 
-	if status := model.Status(); status.Right != "" {
+	if status := model.Status(); len(status.Right) != 0 {
 		t.Fatalf("dialog controls repeated in status bar: %q", status.Right)
 	}
 	if !strings.Contains(model.View(), "y confirm") {

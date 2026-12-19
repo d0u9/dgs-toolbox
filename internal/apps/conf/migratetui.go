@@ -21,6 +21,7 @@ import (
 	"dgs-toolbox/internal/tui/form"
 	"dgs-toolbox/internal/tui/overlay"
 	"dgs-toolbox/internal/tui/scrolllist"
+	"dgs-toolbox/internal/tui/shortcuts"
 	"dgs-toolbox/internal/tui/workspace"
 
 	"github.com/d0u9/rhumb/inventory"
@@ -113,10 +114,10 @@ func (m *migrationTable) editing() bool { return m.form.IsActive() }
 
 func (m *migrationTable) captures(key string) bool {
 	if m.picking != "" {
-		return key == "esc" || (key == "q" && m.picker.CapturesText())
+		return key == "esc" || (workspace.IsTextKey(key) && m.picker.CapturesText())
 	}
 	if m.editing() {
-		return key == "esc" || key == "q"
+		return key == "esc" || workspace.IsTextKey(key)
 	}
 	return key == "esc" && m.mode != "plans"
 }
@@ -591,7 +592,7 @@ func (m *migrationTable) update(msg tea.KeyMsg, width, height int) tea.Cmd {
 	case "a":
 		if m.mode == "report" {
 			m.mode = "confirm-apply"
-			m.notice = "Apply the local inventory edits and secret copies? y applies; any other key cancels"
+			m.notice = migrate.StorageReminder + " Apply edits and secret copies? [y/N]"
 		}
 	case "esc":
 		if m.mode == "report" {
@@ -801,24 +802,24 @@ func (m *migrationTable) status() workspace.Status {
 	if m.notice != "" {
 		center = m.notice
 	}
-	right := "↑↓/Click Select  Enter Open  [/] Tabs"
+	right := shortcuts.List{{"↑↓/Click", "Select"}, {"Enter", "Open"}, {"[/]", "Tabs"}}
 	switch m.mode {
 	case "table":
-		right = "↑↓/Click Move  Enter Edit  s Save  r Report  Esc Plans"
+		right = shortcuts.List{{"↑↓/Click", "Move"}, {"Enter", "Edit"}, {"s", "Save"}, {"S", "Save as"}, {"r", "Report"}, {"g/G", "First/Last"}, {"Esc", "Plans"}}
 	case "report":
-		right = "↑↓ Scroll  c/y Copy  a Apply  s Save Plan  p Export Report  Esc Table"
+		right = shortcuts.List{{"↑↓", "Scroll"}, {"c/y", "Copy"}, {"a", "Apply"}, {"s", "Save Plan"}, {"S", "Save Plan as"}, {"p", "Export Report"}, {"r", "Regenerate"}, {"g/G", "First/Last"}, {"Esc", "Table"}}
 	case "confirm-apply":
-		right = "y Apply  any other key Cancel"
+		right = shortcuts.List{{"y", "Apply"}, {"other", "Cancel"}}
 	case "save":
-		right = "Enter Export  Esc Cancel"
+		right = shortcuts.List{{"Enter", "Export"}, {"Esc", "Cancel"}}
 	case "plan-name":
-		right = "Enter Save Plan  Esc Cancel"
+		right = shortcuts.List{{"Enter", "Save Plan"}, {"Esc", "Cancel"}}
 	}
 	if m.editing() && m.mode != "save" {
-		right = "Enter Apply  Esc Cancel"
+		right = shortcuts.List{{"Enter", "Apply"}, {"Esc", "Cancel"}}
 	}
 	if m.picking != "" {
-		right = m.picker.Hint()
+		right = m.picker.Keys()
 	}
 	return workspace.Status{Left: "MIGRATE", Center: center, Right: right}
 }

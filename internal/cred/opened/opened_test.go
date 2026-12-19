@@ -261,3 +261,14 @@ func TestClassify(t *testing.T) {
 }
 
 func gzipWriter(w io.Writer) (io.WriteCloser, error) { return gzip.NewWriter(w), nil }
+
+func TestCertificateWithKeyIsNotAnSSHIdentity(t *testing.T) {
+	const pem = "-----BEGIN CERTIFICATE-----\nAA==\n-----END CERTIFICATE-----\n-----BEGIN PRIVATE KEY-----\nAA==\n-----END PRIVATE KEY-----\n"
+	o, err := Expand("tls.pem", []byte(pem), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e := o.Entries[0]; e.Kind != KindPrivateKey || !e.Kind.Sensitive() || len(e.Identities) != 0 {
+		t.Fatalf("%s %v", e.Kind, e.Identities)
+	}
+}

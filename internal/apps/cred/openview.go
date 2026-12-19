@@ -2,12 +2,14 @@ package cred
 
 import (
 	sharedtext "dgs-toolbox/internal/text"
+	"dgs-toolbox/internal/tui/shortcuts"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -332,43 +334,6 @@ func (m vaultModel) rootEntry() (opened.Entry, bool) {
 	return opened.Entry{Path: actions.RootPath, Kind: opened.KindDirectory, Mode: fs.ModeDir | 0o755}, true
 }
 
-// moveOverEntry is CONTENTS folding, with the File Explorer's keys: l opens a
-// directory, o toggles it, h closes it or goes to its parent, and O closes the
-// parent and goes there.
-func (m *vaultModel) moveOverEntry(key string) {
-	entry, ok := m.selectedEntry()
-	if !ok {
-		return
-	}
-	open := m.open
-	isDir := entry.Kind == opened.KindDirectory
-	switch key {
-	case "l", "right":
-		if isDir {
-			open.collapsed[entry.Path] = false
-		}
-	case "o":
-		if isDir {
-			open.collapsed[entry.Path] = !open.collapsed[entry.Path]
-		}
-	case "h", "left":
-		if isDir && !open.collapsed[entry.Path] {
-			open.collapsed[entry.Path] = true
-			break
-		}
-		m.selectParent(entry.Path)
-	case "O":
-		parent := m.parentOf(entry.Path)
-		if parent == "" {
-			return
-		}
-		open.collapsed[parent] = true
-		m.selectParent(entry.Path)
-	}
-	m.rebuildContents()
-	open.scroll, open.reveal = 0, false
-}
-
 // parentOf is the path of the entry holding p, or empty for the topmost row.
 func (m vaultModel) parentOf(p string) string {
 	if p == actions.RootPath {
@@ -384,23 +349,6 @@ func (m vaultModel) parentOf(p string) string {
 	return parent
 }
 
-func (m *vaultModel) selectParent(p string) {
-	parent := m.parentOf(p)
-	if parent == "" {
-		return
-	}
-	if parent == actions.RootPath {
-		m.open.list.SelectID(rootItemID)
-		return
-	}
-	for i, entry := range m.open.opened.Entries {
-		if entry.Path == parent {
-			m.open.list.SelectID(strconv.Itoa(i))
-			return
-		}
-	}
-}
-
 func (m vaultModel) selectedEntry() (opened.Entry, bool) {
 	if m.open == nil {
 		return opened.Entry{}, false
@@ -409,11 +357,16 @@ func (m vaultModel) selectedEntry() (opened.Entry, bool) {
 	if !ok {
 		return opened.Entry{}, false
 	}
-	if item.ID == rootItemID {
+	return m.entryOf(item.ID)
+}
+
+// entryOf is the entry a CONTENTS row stands for.
+func (m vaultModel) entryOf(id string) (opened.Entry, bool) {
+	if id == rootItemID {
 		return m.rootEntry()
 	}
-	index, err := strconv.Atoi(item.ID)
-	if err != nil || index >= len(m.open.opened.Entries) {
+	index, err := strconv.Atoi(id)
+	if err != nil || index < 0 || index >= len(m.open.opened.Entries) {
 		return opened.Entry{}, false
 	}
 	return m.open.opened.Entries[index], true
@@ -454,23 +407,12 @@ func (m vaultModel) updateOpenKey(key string) (tea.Model, tea.Cmd, bool) {
 	}
 	switch m.fields.Current() {
 	case contentsField:
-		switch key {
-		case "esc":
-			m.closeOpen()
-			return m, nil, true
-		case "enter":
+		var cmd tea.Cmd
+		m.navigateContents(func(view tree.View) { key, cmd = m.navigation.Key(view, key) })
+		if key == "enter" {
 			m.startAction()
-			return m, nil, true
-		case "l", "right", "h", "left", "o", "O":
-			m.moveOverEntry(key)
-			return m, nil, true
 		}
-		before := open.list.Cursor()
-		moveKey(&open.list, key, &m.pendingGG)
-		if open.list.Cursor() != before {
-			open.scroll, open.reveal = 0, false
-		}
-		return m, nil, true
+		return m, cmd, true
 	case previewField:
 		switch key {
 		case "esc":
@@ -711,7 +653,7 @@ func (m vaultModel) promptView() string {
 	return modalBox(lines, pageactions.Footer(inner, "↵ Open · esc Cancel", pageactions.Inline("Open", true)), w, h)
 }
 
-func (m vaultModel) openStatus() (string, string, string) {
+func (m vaultModel) openStatus() (string, string, shortcuts.List) {
 	open := m.open
 	center := path.Base(open.file.Path)
 	if limit := m.snap.settings.IdleClose(); limit > 0 {
@@ -723,11 +665,11 @@ func (m vaultModel) openStatus() (string, string, string) {
 	}
 	switch m.fields.Current() {
 	case contentsField:
-		return "OPEN · CONTENTS", center, "↑↓ Move  o Fold  ↵ Actions  c Copy  v Show  tab Next  esc Close"
+		return "OPEN · CONTENTS", center, slices.Concat(shortcuts.List{{"↑↓", "Move"}, {"↵", "Actions"}, {"c", "Copy"}, {"v", "Show"}}, tree.Hint, shortcuts.List{{"tab", "Next"}, {"esc", "Close"}})
 	case previewField:
-		return "OPEN · PREVIEW", center, "↑↓ Scroll  c Copy  v Show  tab Next  esc Close"
+		return "OPEN · PREVIEW", center, shortcuts.List{{"↑↓", "Scroll"}, {"c", "Copy"}, {"v", "Show"}, {"tab", "Next"}, {"esc", "Close"}}
 	}
-	return "OPEN · VAULT", center, "↑↓ Move  " + tree.Hint + "  ↵ Open  tab Next"
+	return "OPEN · VAULT", center, slices.Concat(shortcuts.List{{"↑↓", "Move"}}, tree.Hint, shortcuts.List{{"↵", "Open"}, {"tab", "Next"}})
 }
 
 // CommandPath names the open file in the breadcrumb.

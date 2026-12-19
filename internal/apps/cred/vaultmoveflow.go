@@ -2,6 +2,7 @@ package cred
 
 import (
 	"dgs-toolbox/internal/text"
+	"dgs-toolbox/internal/tui/shortcuts"
 	"errors"
 	"fmt"
 	"path"
@@ -342,9 +343,9 @@ func (m vaultModel) moveStatus() workspace.Status {
 	flow := m.move
 	switch {
 	case flow.stage == keyForm && flow.form.IsActive():
-		return workspace.Status{Left: "MOVE", Center: flow.from, Right: "↵ Next field  esc Undo"}
+		return workspace.Status{Left: "MOVE", Center: flow.from, Right: shortcuts.List{{"↵", "Next field"}, {"esc", "Undo"}}}
 	case flow.stage == keyForm:
-		return workspace.Status{Left: "MOVE", Center: flow.from, Right: "↑↓ Field  ↵ Edit  esc Back"}
+		return workspace.Status{Left: "MOVE", Center: flow.from, Right: shortcuts.List{{"↑↓", "Field"}, {"↵", "Edit"}, {"esc", "Back"}}}
 	}
 	return workspace.Status{Left: "MOVE", Center: flow.from}
 }

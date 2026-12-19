@@ -123,12 +123,20 @@ second caller exists; with one, a plain function is enough.
   Native APIs use platform/cgo build tags and clear unsupported fallbacks.
 - Only `internal/processgate` may launch external programs.
   `TestProcessGate` enforces this boundary. The approved exceptions to
-  single-executable operation are system OpenSSH for the fixed Cred Send
-  receiver, Git for repository operations, and platform desktop launchers
+  single-executable operation are system OpenSSH for the fixed file and directory
+  receivers (Cred Send and Conf CLI exports), external rsync over OpenSSH
+  for Conf CLI staging, Git for repository operations, and platform desktop launchers
   for opening, previewing and revealing files. Callers use typed operations.
   Never expose executable selection, raw arguments or a shell to callers.
   Each new integration requires explicit approval, a registry entry, an
   ownership row and a guard review.
+- Before changing Conf bundles, installation or migration, read the
+  [bundle policy](../rhumb/docs/export.md#bundle-ownership-and-host-dependencies)
+  in the local rhumb checkout. Rhumb owns these decisions. Keep Conf's
+  previews and confirmations consistent with them.
+- Conf CLI exports resolve explicit destinations through
+  `internal/destination`. Only the transport backend calls the fixed SSH
+  receivers. `TestImportBoundaries` prevents Conf from calling the gate directly.
 - Follow confirmed app designs in [docs/apps/](docs/apps/). Do not expand Photo
   Encode beyond JPEG exports, GPX beyond confirmed milestones, or add runtime
   plugin loading or speculative infrastructure. Bundled plugin management is

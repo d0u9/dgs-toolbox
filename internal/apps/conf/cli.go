@@ -11,6 +11,7 @@ import (
 
 	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/config"
+	"dgs-toolbox/internal/destination"
 	rcli "github.com/d0u9/rhumb/cli"
 	"github.com/d0u9/rhumb/deploy"
 )
@@ -20,7 +21,7 @@ import (
 // rhumb declares for them.
 
 func settings(g config.Config) rcli.Settings {
-	return rcli.Settings{Root: confsettings.Of(g).ConfRoot(), Secrets: confsettings.Of(g).ConfSecrets(), ExportDir: confsettings.Of(g).ConfExportDir(), Deploy: configBundleOptions(g)}
+	return rcli.Settings{Destination: destination.Resolve, Root: confsettings.Of(g).ConfRoot(), Secrets: confsettings.Of(g).ConfSecrets(), ExportDir: confsettings.Of(g).ConfExportDir(), Deploy: configBundleOptions(g)}
 }
 
 // confDefaults is what a rhumb flag defaults to in dgs, in place of rhumb's
@@ -59,6 +60,9 @@ func rhumbFlags(path []string, only ...string) []dgsapp.Flag {
 		}
 		o.Default = cmp.Or(confDefaults[c.Name+" "+o.Name], confDefaults[o.Name], o.Default)
 		usage := o.Usage()
+		if (o.Name == "to" || o.Name == "zip") && (c.Name == "export" || slices.Equal(path, []string{"deploy", "build"})) {
+			usage += " (local or [user@]host:path)"
+		}
 		kind, ok := flagKinds[o.Kind]
 		if !ok {
 			panic(fmt.Sprintf("rhumb --%s has a kind dgs does not offer", o.Name))
