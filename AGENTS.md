@@ -115,6 +115,37 @@ second caller exists; with one, a plain function is enough.
 - *Lock behaviour before moving code*: characterization tests in a commit
   of their own, unchanged through the move.
 
+## Logging — mandatory
+
+Code depends on a logging abstraction, never on a logging library. Replacing
+the backend changes one adapter and the entry point, and no call site.
+
+- **One abstraction.** The abstraction is the standard `*slog.Logger`; its
+  backend is a `slog.Handler`. Do not declare another logging interface or
+  import a logging library elsewhere.
+- **Bound at the entry point.** `internal/logging` owns the handler, the log
+  file and its rotation; `cmd/dgs` connects it, with file, level and size
+  limit read from the shell configuration. The logger is passed in, never
+  read from a package variable, `slog.Default` or `slog.SetDefault`.
+- **No ad-hoc diagnostics.** Do not use `log.Print`, `fmt.Print`, `println`
+  or `os.Stderr` for diagnostics: the TUI owns the terminal. Command results
+  go to stdout and a command's final error to stderr. Prompts, OpenSSH and
+  rsync stderr, and the clipboard's terminal sequence are not logs.
+- **Domain packages return errors.** They report failures to the app layer,
+  which logs them, and do not import `internal/logging`. Rhumb returns errors
+  too and logs nothing.
+- **Handle an error once.** Return it with context or log it where it is
+  handled, not both. Log an error deliberately ignored, with the reason it is
+  safe to continue; a write that cannot fail needs neither.
+- **Structured and levelled.** The message is constant and values are named
+  fields, one name per meaning. `error`: an operation failed; `warn`:
+  degraded but continuing; `info`: lifecycle; `debug`: detail for diagnosis.
+- **Served pages.** `internal/webui` logs each 5xx response once, with method,
+  path and status, and the error when known. Handlers do not log it again.
+- **No secrets.** Never log credentials, decrypted content, personal data,
+  request bodies or URL queries, at any level. Remove them from error text
+  first. A log stays on this machine and never enters the repository.
+
 ## Project and scope
 
 - Go, Cobra, Bubble Tea; Bubbles and Lip Gloss when useful. `dgs` is the only
@@ -239,3 +270,7 @@ this file names that does not exist, and on a guard in
 `internal/architecture` this file does not name.
 
 - Functions over 80 lines: [long-functions.txt](internal/architecture/long-functions.txt).
+- Logging: `internal/logging` and its guard do not exist yet. `log.Printf` in
+  `internal/apps/doc/web`, discarded cache-save errors in `internal/doc` and
+  `internal/apps/doc/web`, and ignored `desktop.Open` errors in the GPX and
+  Doc workspaces predate the rule.
