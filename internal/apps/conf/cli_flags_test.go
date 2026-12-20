@@ -27,7 +27,7 @@ func TestRhumbValuesPassesOnlyGivenFlags(t *testing.T) {
 // --bundle, so each is refused without it.
 func TestExportRefusesBundleFlagsWithoutBundle(t *testing.T) {
 	for _, name := range bundleOnly {
-		err := exportAction(nil, io.Discard, []string{"*"}, confFlags("export", map[string]any{name: "x"}), config.Config{})
+		err := exportAction(nil, io.Discard, io.Discard, []string{"*"}, confFlags("export", map[string]any{name: "x"}), config.Config{})
 		if err == nil || !strings.Contains(err.Error(), "needs --bundle") {
 			t.Errorf("--%s without --bundle: %v", name, err)
 		}

@@ -5,6 +5,7 @@ package osrm
 
 import (
 	"context"
+	"dgs-toolbox/internal/diagnostic"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -75,7 +76,7 @@ func (c Client) Route(ctx context.Context, profile string, from, to geo.LatLon) 
 		} `json:"routes"`
 	}
 	if err := json.NewDecoder(response.Body).Decode(&body); err != nil {
-		return Route{}, fmt.Errorf("router answered %s, not a route", response.Status)
+		return Route{}, diagnostic.WithReason(fmt.Errorf("router answered %s, not a route", response.Status), "Router returned an invalid route response")
 	}
 	if body.Code != "Ok" || len(body.Routes) == 0 {
 		message := body.Message
@@ -85,7 +86,7 @@ func (c Client) Route(ctx context.Context, profile string, from, to geo.LatLon) 
 		if message == "" {
 			message = response.Status
 		}
-		return Route{}, errors.New("router: " + message)
+		return Route{}, diagnostic.WithReason(errors.New("router: "+message), "Router rejected the route request")
 	}
 	found := body.Routes[0]
 	route := Route{Distance: found.Distance, Duration: found.Duration}
@@ -93,7 +94,7 @@ func (c Client) Route(ctx context.Context, profile string, from, to geo.LatLon) 
 		route.Points = append(route.Points, geo.LatLon{Lat: lonLat[1], Lon: lonLat[0]})
 	}
 	if len(route.Points) == 0 {
-		return Route{}, errors.New("router: the route has no points")
+		return Route{}, diagnostic.WithReason(errors.New("router: the route has no points"), "Router route has no points")
 	}
 	return route, nil
 }

@@ -42,7 +42,7 @@ func New() dgsapp.App {
 			Description: "Show every plugin dgs carries in every place it goes: installed or not, which version, changed since or not, switched on or not. Changes nothing.",
 			MaxArgs:     64,
 			Flags:       []dgsapp.Flag{vaultFlag},
-			RunWithConfig: func(_ io.Reader, out io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
+			RunWithConfig: func(_ io.Reader, out io.Writer, _ io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
 				return run(out, args, flags, global, "status", false)
 			},
 		}, {
@@ -52,7 +52,7 @@ func New() dgsapp.App {
 			Description: "Install plugins, every one dgs carries when none is named, in every place they go. Leaves files changed by hand alone unless --force.",
 			MaxArgs:     64,
 			Flags:       []dgsapp.Flag{vaultFlag, forceFlag},
-			RunWithConfig: func(_ io.Reader, out io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
+			RunWithConfig: func(_ io.Reader, out io.Writer, _ io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
 				return run(out, args, flags, global, "install", flags.Bool("force"))
 			},
 		}, {
@@ -62,7 +62,7 @@ func New() dgsapp.App {
 			Description: "Replace installed plugins an older dgs wrote with what this one carries. Installs nothing new.",
 			MaxArgs:     64,
 			Flags:       []dgsapp.Flag{vaultFlag, forceFlag},
-			RunWithConfig: func(_ io.Reader, out io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
+			RunWithConfig: func(_ io.Reader, out io.Writer, _ io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
 				return run(out, args, flags, global, "update", flags.Bool("force"))
 			},
 		}, {
@@ -73,7 +73,7 @@ func New() dgsapp.App {
 			MinArgs:     1,
 			MaxArgs:     64,
 			Flags:       []dgsapp.Flag{vaultFlag, forceFlag},
-			RunWithConfig: func(_ io.Reader, out io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
+			RunWithConfig: func(_ io.Reader, out io.Writer, _ io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
 				return run(out, args, flags, global, "uninstall", flags.Bool("force"))
 			},
 		}, {
@@ -81,7 +81,7 @@ func New() dgsapp.App {
 			Help:        actionHelp["bootstrap"],
 			Description: "Set up a vault: install everything dgs carries, write the starting files it lacks, and list what is left to do by hand. Overwrites nothing.",
 			Flags:       []dgsapp.Flag{vaultFlag, fromFlag},
-			RunWithConfig: func(_ io.Reader, out io.Writer, _ []string, flags dgsapp.Flags, global config.Config) error {
+			RunWithConfig: func(_ io.Reader, out io.Writer, _ io.Writer, _ []string, flags dgsapp.Flags, global config.Config) error {
 				return bootstrap(out, flags, global)
 			},
 		}, {
@@ -92,7 +92,7 @@ func New() dgsapp.App {
 			MinArgs:     1,
 			MaxArgs:     1,
 			Flags:       []dgsapp.Flag{vaultFlag, forceFlag},
-			RunWithConfig: func(_ io.Reader, out io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
+			RunWithConfig: func(_ io.Reader, out io.Writer, _ io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
 				return export(out, args[0], flags, global)
 			},
 		}},

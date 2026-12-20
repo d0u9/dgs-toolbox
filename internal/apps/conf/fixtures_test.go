@@ -3,6 +3,7 @@ package conf
 import (
 	"bytes"
 	confsettings "dgs-toolbox/internal/apps/conf/settings"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -39,7 +40,7 @@ func examplesRoot(t *testing.T) (root, secretsDir string) {
 	secretsDir = t.TempDir()
 
 	var out bytes.Buffer
-	if err := rhumbAction("secret", "sync")(strings.NewReader(""), &out, nil, rhumbTestFlags([]string{"secret", "sync"}, map[string]any{"yes": true}), configFor(root, secretsDir)); err != nil {
+	if err := rhumbAction("secret", "sync")(strings.NewReader(""), &out, io.Discard, nil, rhumbTestFlags([]string{"secret", "sync"}, map[string]any{"yes": true}), configFor(root, secretsDir)); err != nil {
 		t.Fatalf("secret sync: %v\n%s", err, out.String())
 	}
 	return root, secretsDir

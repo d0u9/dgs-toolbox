@@ -24,7 +24,7 @@ func cryptAction(kind string) dgsapp.Action {
 		Description: map[string]string{"encrypt": "Encrypt", "decrypt": "Decrypt"}[kind] + " a file outside the vault without replacing files.",
 		Help:        map[string]string{"encrypt": encryptHelp, "decrypt": decryptHelp}[kind],
 		Flags:       []dgsapp.Flag{{Name: "output", Shorthand: "o", Usage: "destination file (default: add/remove .age; must not exist)"}},
-		RunWithConfig: func(_ io.Reader, out io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
+		RunWithConfig: func(_ io.Reader, out io.Writer, _ io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
 			return runCrypt(out, credsettings.Part.Path(global), kind, args[0], flags)
 		},
 	}

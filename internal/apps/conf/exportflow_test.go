@@ -427,7 +427,7 @@ func TestInspectExport_BundleMatchesCommandLine(t *testing.T) {
 	flags := confFlags("export", map[string]any{"to": command, "bundle": true, "yes": true})
 	g := configFor(root, secrets)
 	confsettings.Part.Update(&g, func(c *confsettings.Conf) { c.Services = services })
-	if err := exportAction(nil, io.Discard, []string{"node:srv"}, flags, g); err != nil {
+	if err := exportAction(nil, io.Discard, io.Discard, []string{"node:srv"}, flags, g); err != nil {
 		t.Fatal(err)
 	}
 	for _, dest := range []string{page, command} {

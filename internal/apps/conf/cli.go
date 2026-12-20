@@ -92,23 +92,23 @@ func rhumbValues(c rcli.Command, flags dgsapp.Flags) rcli.Values {
 }
 
 // callRhumb runs rhumb's command at path with the values given for its flags.
-func callRhumb(path []string, in io.Reader, out io.Writer, args []string, flags dgsapp.Flags, s rcli.Settings) error {
-	return rcli.Call(in, out, slices.Concat(path, args), rhumbValues(rhumbCommand(path...), flags), s)
+func callRhumb(path []string, in io.Reader, out, errOut io.Writer, args []string, flags dgsapp.Flags, s rcli.Settings) error {
+	return rcli.Call(in, out, errOut, slices.Concat(path, args), rhumbValues(rhumbCommand(path...), flags), s)
 }
 
 // rhumbAction is an action that runs rhumb's command at path as it is.
-func rhumbAction(path ...string) func(io.Reader, io.Writer, []string, dgsapp.Flags, config.Config) error {
-	return func(in io.Reader, out io.Writer, args []string, flags dgsapp.Flags, g config.Config) error {
-		return callRhumb(path, in, out, args, flags, settings(g))
+func rhumbAction(path ...string) func(io.Reader, io.Writer, io.Writer, []string, dgsapp.Flags, config.Config) error {
+	return func(in io.Reader, out, errOut io.Writer, args []string, flags dgsapp.Flags, g config.Config) error {
+		return callRhumb(path, in, out, errOut, args, flags, settings(g))
 	}
 }
 
 func writeCheckReport(out io.Writer, g config.Config) error {
-	return rcli.Call(nil, out, []string{"check"}, nil, settings(g))
+	return rcli.Call(nil, out, io.Discard, []string{"check"}, nil, settings(g))
 }
 
 func writeTargetReport(out io.Writer, g config.Config) error {
-	return rcli.Call(nil, out, []string{"targets"}, nil, settings(g))
+	return rcli.Call(nil, out, io.Discard, []string{"targets"}, nil, settings(g))
 }
 
 // bundleOnly are the flags export offers from deploy build, for --bundle.
@@ -124,7 +124,7 @@ func bundleFlags() []dgsapp.Flag {
 	return flags
 }
 
-func exportAction(in io.Reader, out io.Writer, args []string, flags dgsapp.Flags, g config.Config) error {
+func exportAction(in io.Reader, out, errOut io.Writer, args []string, flags dgsapp.Flags, g config.Config) error {
 	if flags.Bool("bundle") {
 		return exportBundles(in, out, args, flags, g)
 	}
@@ -133,7 +133,7 @@ func exportAction(in io.Reader, out io.Writer, args []string, flags dgsapp.Flags
 			return fmt.Errorf("--%s chooses how a bundle is built; it needs --bundle", name)
 		}
 	}
-	return callRhumb([]string{"export"}, in, out, args, flags, settings(g))
+	return callRhumb([]string{"export"}, in, out, errOut, args, flags, settings(g))
 }
 
 func exists(n int) string {

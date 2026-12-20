@@ -23,7 +23,7 @@ import (
 	"dgs-toolbox/internal/verifiedcopy"
 )
 
-func importDirectories(_ io.Reader, out io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
+func importDirectories(_ io.Reader, out io.Writer, _ io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	// The first signal cancels the import cleanly. Restoring the default

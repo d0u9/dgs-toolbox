@@ -1,10 +1,14 @@
 package app
 
-import "dgs-toolbox/internal/config"
+import (
+	"dgs-toolbox/internal/config"
+	"dgs-toolbox/internal/logging"
+)
 
 // Shell configures what every command shares: the top bar.
 type Shell struct {
-	TopBar TopBar `json:"top_bar"`
+	TopBar TopBar           `json:"top_bar"`
+	Log    logging.Settings `json:"log"`
 }
 
 type TopBar struct {
@@ -41,13 +45,18 @@ func (c Shell) Visibility() TopBarVisibility {
 // ShellPart belongs to the shell and is required for every launch.
 var ShellPart = config.NewPart("shell", func() Shell {
 	visibility := DefaultTopBarVisibility()
-	return Shell{TopBar: TopBar{
+	return Shell{Log: logging.Defaults(), TopBar: TopBar{
 		Disk:    boolPointer(visibility.Disk),
 		Network: boolPointer(visibility.Network),
 		CPU:     boolPointer(visibility.CPU),
 		Time:    boolPointer(visibility.Time),
 	}}
-}, nil)
+}, func(s *Shell) error {
+	if err := config.ExpandAll(map[string]*string{"log.file": &s.Log.File}); err != nil {
+		return err
+	}
+	return s.Log.Validate()
+})
 
 // ConfigRegistry assembles the shell's part and the registered apps' parts.
 func ConfigRegistry(apps []App) config.Registry {

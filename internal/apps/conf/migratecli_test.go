@@ -2,6 +2,7 @@ package conf
 
 import (
 	"bytes"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,7 +16,7 @@ func TestMigrateAction_PrintsPlanWithoutWriting(t *testing.T) {
 	g := configFor(root, secrets)
 	var out bytes.Buffer
 	run := rhumbAction("migrate", "node")
-	if err := run(nil, &out, nil, rhumbTestFlags([]string{"migrate", "node"}, map[string]any{"node": "from=srv,to=srv2"}), g); err != nil {
+	if err := run(nil, &out, io.Discard, nil, rhumbTestFlags([]string{"migrate", "node"}, map[string]any{"node": "from=srv,to=srv2"}), g); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "`srv` → `srv2`") {

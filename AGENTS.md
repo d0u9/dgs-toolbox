@@ -270,7 +270,7 @@ this file names that does not exist, and on a guard in
 `internal/architecture` this file does not name.
 
 - Functions over 80 lines: [long-functions.txt](internal/architecture/long-functions.txt).
-- Logging: `internal/logging` and its guard do not exist yet. `log.Printf` in
+- Logging: The logging guard does not exist yet. `log.Printf` in
   `internal/apps/doc/web`, discarded cache-save errors in `internal/doc` and
   `internal/apps/doc/web`, and ignored `desktop.Open` errors in the GPX and
   Doc workspaces predate the rule.

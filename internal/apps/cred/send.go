@@ -49,7 +49,7 @@ func sendAction() app.Action {
 		Description: "Decrypt a vault file in memory and send it over SSH.",
 		Help:        "Send one vault-relative age file through OpenSSH using unlocked local identities. Specify the final remote filename. New directories use 0700. Existing files require --force.\nExample:\n  dgs cred send secret.age host-a:~/.ssh/key",
 		Flags:       []app.Flag{{Name: "force", Kind: app.KindBool, Usage: "replace an existing regular file atomically"}, {Name: "mode", Default: defaultSendMode, Usage: "remote file permissions in octal"}},
-		RunWithConfig: func(_ io.Reader, out io.Writer, args []string, flags app.Flags, global config.Config) error {
+		RunWithConfig: func(_ io.Reader, out io.Writer, _ io.Writer, args []string, flags app.Flags, global config.Config) error {
 			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
 			return runSend(ctx, out, credsettings.Part.Path(global), args, flags, processgate.OpenSSH{})

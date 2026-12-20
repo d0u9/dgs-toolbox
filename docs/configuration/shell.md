@@ -7,6 +7,11 @@ bar shows. The design behind it is in [`tui.md`](../tui.md).
 
 ```json
 {
+  "log": {
+    "file": "",
+    "level": "info",
+    "max_bytes": 10485760
+  },
   "top_bar": {
     "disk": true,
     "network": true,
@@ -115,3 +120,22 @@ are listed in its own document.
 A command with a discardable local cache has a `cache.dir` key. Empty is
 `dgs/<command>` under the operating system's user cache directory
 (`~/Library/Caches/dgs/<command>` on macOS).
+
+## Diagnostic log
+
+| Key | Meaning |
+| --- | --- |
+| `log.file` | Empty uses `<user cache directory>/dgs/log/dgs.log`. |
+| `log.level` | `debug`, `info` (default), `warn`, or `error`. |
+| `log.max_bytes` | Positive rotation threshold in bytes, default `10485760`. |
+
+The shell appends JSON records to a private local file with mode `0600` on Unix
+and an owner-only ACL on Windows. The first JSON record identifies a dgs log.
+Existing files without that marker, files with additional hard links, and
+non-private files are refused without modification. At startup,
+a file above the threshold is rotated to `.1`, replacing a previous dgs
+rotation. The sibling `.lock` coordinates appends and rotation across dgs
+processes. These diagnostic files are discardable. If opening the log fails,
+the shell warns once before entering the TUI and continues without logging.
+A write failure during execution is reported once when the command exits,
+when its terminal workspace has closed.

@@ -1,4 +1,9 @@
 {
+  "log": {
+    "file": "",
+    "level": "info",
+    "max_bytes": 10485760
+  },
   "top_bar": {
     "disk": false,
     "network": false,

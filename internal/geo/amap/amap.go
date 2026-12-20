@@ -7,6 +7,7 @@ package amap
 
 import (
 	"context"
+	"dgs-toolbox/internal/diagnostic"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -58,7 +59,7 @@ func (c Client) Route(ctx context.Context, mode string, from, to geo.LatLon) (Ro
 		return Route{}, fmt.Errorf("unknown mode %q", mode)
 	}
 	if c.Key == "" {
-		return Route{}, errors.New("amap: no key; set geo.gpx.amap_key")
+		return Route{}, diagnostic.WithReason(errors.New("amap: no key; set geo.gpx.amap_key"), "Amap key is missing")
 	}
 	query := url.Values{
 		"key":         {c.Key},
@@ -72,7 +73,7 @@ func (c Client) Route(ctx context.Context, mode string, from, to geo.LatLon) (Ro
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, base+service+"?"+query.Encode(), nil)
 	if err != nil {
-		return Route{}, errors.New("amap: could not build the request")
+		return Route{}, diagnostic.WithReason(errors.New("amap: could not build the request"), "Amap request construction failed")
 	}
 	client := c.HTTP
 	if client == nil {
@@ -105,13 +106,13 @@ func (c Client) Route(ctx context.Context, mode string, from, to geo.LatLon) (Ro
 		} `json:"route"`
 	}
 	if err := json.NewDecoder(response.Body).Decode(&body); err != nil {
-		return Route{}, fmt.Errorf("amap answered %s, not a route", response.Status)
+		return Route{}, diagnostic.WithReason(fmt.Errorf("amap answered %s, not a route", response.Status), "Amap returned an invalid route response")
 	}
 	if body.Status != "1" {
-		return Route{}, fmt.Errorf("amap: %s (%s)", body.Info, body.Infocode)
+		return Route{}, diagnostic.WithReason(fmt.Errorf("amap: %s (%s)", body.Info, body.Infocode), "Amap rejected the route request")
 	}
 	if len(body.Route.Paths) == 0 {
-		return Route{}, errors.New("amap: no route found")
+		return Route{}, diagnostic.WithReason(errors.New("amap: no route found"), "Amap found no route")
 	}
 	path := body.Route.Paths[0]
 	route := Route{}
@@ -136,7 +137,7 @@ func (c Client) Route(ctx context.Context, mode string, from, to geo.LatLon) (Ro
 		}
 	}
 	if len(route.Points) == 0 {
-		return Route{}, errors.New("amap: the route has no points")
+		return Route{}, diagnostic.WithReason(errors.New("amap: the route has no points"), "Amap route has no points")
 	}
 	return route, nil
 }

@@ -54,7 +54,7 @@ func runDGS(t *testing.T, args ...string) (string, error) {
 	command := NewRootCommand(apps.All(), func(dgsapp.Launch) error {
 		t.Fatal("a report launched the workspace")
 		return nil
-	})
+	}, nil)
 	command.SetOut(&out)
 	command.SetErr(&out)
 	command.SetArgs(args)

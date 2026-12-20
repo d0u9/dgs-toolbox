@@ -93,6 +93,8 @@ from the standard library; never `strings.HasPrefix(rel, "..")`.
 | declare an app, its commands, actions and flags | `internal/app` `App` | fields in `internal/tui` |
 | be a workspace the shell hosts: status, tabs, shell keys | `internal/tui/workspace` `CommandModel` | importing the shell, `internal/tui` |
 | check an app's declarations | `internal/app` `Check` | a check in the CLI |
+| attach a safe reason to an error | `internal/diagnostic` `WithReason` | logging arbitrary error text |
+| open and rotate the diagnostic log | `internal/logging` `Open` | opening a log file in an app |
 | own an app's settings | `internal/config` `NewPart` | a field of `config.Config` |
 
 ## Served pages

@@ -23,7 +23,7 @@ func TestExportConfigCombinesShellAndRegisteredApps(t *testing.T) {
 	command := NewRootCommand(apps.All(), func(dgsapp.Launch) error {
 		t.Fatal("export launched the workspace")
 		return nil
-	})
+	}, nil)
 	command.SetOut(io.Discard)
 	command.SetArgs([]string{"--export-config", dir})
 	if err := command.Execute(); err != nil {

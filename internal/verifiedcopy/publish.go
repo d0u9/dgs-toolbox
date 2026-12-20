@@ -1,6 +1,7 @@
 package verifiedcopy
 
 import (
+	"dgs-toolbox/internal/diagnostic"
 	"errors"
 	"fmt"
 	"os"
@@ -120,7 +121,7 @@ func takeLock(lock, owner string) error {
 		}
 		held, _ := os.ReadFile(lock)
 		if attempt > 0 || !staleOwner(string(held)) {
-			return fmt.Errorf("%s is held by another dgs run (%s); remove it if none is running", lock, strings.TrimSpace(string(held)))
+			return diagnostic.WithReason(fmt.Errorf("%s is held by another dgs run (%s); remove it if none is running", lock, strings.TrimSpace(string(held))), "Another dgs process holds the publication lock")
 		}
 		// Unchanged since read: removing it does not remove a newer owner's.
 		if again, _ := os.ReadFile(lock); string(again) != string(held) {

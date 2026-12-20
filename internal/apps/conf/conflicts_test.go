@@ -3,6 +3,7 @@ package conf
 import (
 	"bytes"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -170,7 +171,7 @@ instances:
 		t.Fatalf("Check: %v\n%s", err, &report)
 	}
 	destination := t.TempDir()
-	if err := exportAction(strings.NewReader(""), &report, []string{"*"}, confFlags("export", map[string]any{"to": destination, "yes": true}), cfg); err != nil {
+	if err := exportAction(strings.NewReader(""), &report, io.Discard, []string{"*"}, confFlags("export", map[string]any{"to": destination, "yes": true}), cfg); err != nil {
 		t.Fatalf("Export: %v\n%s", err, &report)
 	}
 	data, err := os.ReadFile(filepath.Join(destination, "node-1", "example", "app-a", bundle.ManifestFile))
@@ -243,7 +244,7 @@ func TestMigrationApplyPreservesContainerManifest(t *testing.T) {
 				t.Fatalf("Check after apply: %v\n%s", err, &report)
 			}
 			destination := t.TempDir()
-			if err := exportAction(strings.NewReader(""), &report, []string{"*"}, confFlags("export", map[string]any{"to": destination, "yes": true}), cfg); err != nil {
+			if err := exportAction(strings.NewReader(""), &report, io.Discard, []string{"*"}, confFlags("export", map[string]any{"to": destination, "yes": true}), cfg); err != nil {
 				t.Fatalf("Export after apply: %v\n%s", err, &report)
 			}
 			targets, err := os.ReadDir(filepath.Join(destination, tc.toNode, "example"))

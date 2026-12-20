@@ -15,7 +15,7 @@ import (
 
 // verifyAction checks a tree against its sidecars and changes nothing. It
 // fails when it finds anything, so a script can tell.
-func verifyAction(_ io.Reader, out io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
+func verifyAction(_ io.Reader, out io.Writer, _ io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
 	var root string
 	if len(args) > 0 {
 		root = args[0]

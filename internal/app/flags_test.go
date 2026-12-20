@@ -42,7 +42,7 @@ func TestFlagsRejectAnUndeclaredName(t *testing.T) {
 func TestAppCheckRefusesFlagsAgainstTheirCommandKind(t *testing.T) {
 	apply := func(*config.Config, string) error { return nil }
 	run := func(io.Reader, io.Writer, []string, Flags) error { return nil }
-	runWithConfig := func(io.Reader, io.Writer, []string, Flags, config.Config) error { return nil }
+	runWithConfig := func(io.Reader, io.Writer, io.Writer, []string, Flags, config.Config) error { return nil }
 	for name, app := range map[string]App{
 		"workspace without Apply":                {ID: "a", Commands: []Command{{ID: "w", Flags: []Flag{{Name: "root"}}}}},
 		"bool workspace flag":                    {ID: "a", Commands: []Command{{ID: "w", Flags: []Flag{{Name: "on", Kind: KindBool, Apply: apply}}}}},

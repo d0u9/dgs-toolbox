@@ -489,3 +489,19 @@ func TestCaptureEntryTemplatesAreInTheVault(t *testing.T) {
 		t.Errorf("configured templates = %q", got)
 	}
 }
+
+func TestShellLoggingConfiguration(t *testing.T) {
+	loaded, err := registry().LoadDir(writeConfig(t, `{"shell":{"log":{"level":"debug"}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	log := dgsapp.ShellPart.Get(loaded).Log
+	if log.Level != "debug" || log.MaxBytes != 10485760 || log.File != "" {
+		t.Fatalf("log settings = %+v", log)
+	}
+	for _, input := range []string{`{"shell":{"log":{"level":"verbose"}}}`, `{"shell":{"log":{"max_bytes":0}}}`, `{"shell":{"log":{"unknown":true}}}`} {
+		if _, err := registry().LoadDir(writeConfig(t, input)); err == nil {
+			t.Fatalf("accepted %s", input)
+		}
+	}
+}

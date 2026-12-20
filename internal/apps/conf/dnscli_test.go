@@ -2,6 +2,7 @@ package conf
 
 import (
 	"bytes"
+	"io"
 	"strings"
 	"testing"
 )
@@ -13,7 +14,7 @@ func TestDNSAction_PassesDomainThrough(t *testing.T) {
 	g := configFor(root, secrets)
 	run := rhumbAction("dns")
 	var out bytes.Buffer
-	err := run(nil, &out, []string{"internet"}, rhumbTestFlags([]string{"dns"}, map[string]any{"domain": "not a domain"}), g)
+	err := run(nil, &out, io.Discard, []string{"internet"}, rhumbTestFlags([]string{"dns"}, map[string]any{"domain": "not a domain"}), g)
 	if err == nil || !strings.Contains(err.Error(), "invalid DNS domain") {
 		t.Fatalf("err = %v, want the domain refused", err)
 	}

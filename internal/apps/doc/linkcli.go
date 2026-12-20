@@ -18,7 +18,7 @@ import (
 // a bill's tenancy, by the bill's date. It lists what it would write, and
 // writes only with --apply. Where several Items fit it lists them and
 // writes nothing.
-func linkAction(_ io.Reader, out io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
+func linkAction(_ io.Reader, out io.Writer, _ io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
 	var root string
 	if len(args) > 0 {
 		root = args[0]

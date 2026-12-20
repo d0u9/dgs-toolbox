@@ -63,7 +63,7 @@ func TestRemoteArtifact(t *testing.T) {
 	run := func(flag, dest string, overwrite bool) error {
 		path := []string{"artifact", "export"}
 		flags := rhumbTestFlags(path, map[string]any{flag: "alice@host-a:~/" + dest, "yes": true, "overwrite": overwrite})
-		return rhumbAction(path...)(nil, io.Discard, []string{"node:host-a", "tools"}, flags, configFor(root, ""))
+		return rhumbAction(path...)(nil, io.Discard, io.Discard, []string{"node:host-a", "tools"}, flags, configFor(root, ""))
 	}
 	if err := run("to", "one two", false); err != nil {
 		t.Fatal(err)
@@ -104,13 +104,13 @@ func TestRemoteFolder(t *testing.T) {
 	g := configFor(buildExportableRoot(t))
 	flags := confFlags("export", map[string]any{"to": "host-a:out", "yes": true})
 	var out bytes.Buffer
-	if err := exportAction(nil, &out, []string{"node:srv"}, flags, g); err != nil {
+	if err := exportAction(nil, &out, io.Discard, []string{"node:srv"}, flags, g); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(home, "out/srv")); err != nil {
 		t.Fatal(err)
 	}
-	if err := exportAction(nil, &out, []string{"node:srv"}, flags, g); err == nil || !strings.Contains(err.Error(), "--overwrite") {
+	if err := exportAction(nil, &out, io.Discard, []string{"node:srv"}, flags, g); err == nil || !strings.Contains(err.Error(), "--overwrite") {
 		t.Fatal(err)
 	}
 }
@@ -125,7 +125,7 @@ func TestRemoteBundle(t *testing.T) {
 	path := []string{"deploy", "build"}
 	run := func() error {
 		flags := rhumbTestFlags(path, map[string]any{"to": "host-a:bundle", "bin": bin, "platform": "linux/amd64"})
-		return rhumbAction(path...)(nil, io.Discard, []string{export}, flags, g)
+		return rhumbAction(path...)(nil, io.Discard, io.Discard, []string{export}, flags, g)
 	}
 	if err := run(); err != nil {
 		t.Fatal(err)
@@ -182,7 +182,7 @@ func TestRemoteExportBundle(t *testing.T) {
 	confsettings.Part.Update(&g, func(c *confsettings.Conf) { c.Services = services })
 	run := func(overwrite bool, in string) error {
 		flags := confFlags("export", map[string]any{"bundle": true, "to": "host-a:out", "yes": in == "", "overwrite": overwrite})
-		return exportAction(strings.NewReader(in), io.Discard, []string{"node:srv"}, flags, g)
+		return exportAction(strings.NewReader(in), io.Discard, io.Discard, []string{"node:srv"}, flags, g)
 	}
 	if err := run(false, "n\n"); err != nil {
 		t.Fatal(err)
@@ -228,7 +228,7 @@ exec rsync --stats "$@" > "$DGS_TEST_STATS"
 	run := func() error {
 		path := []string{"deploy", "build"}
 		flags := rhumbTestFlags(path, map[string]any{"to": "alice@host-a:~/out dir/bundle", "bin": binFile, "platform": "linux/amd64"})
-		return rhumbAction(path...)(nil, io.Discard, []string{export}, flags, g)
+		return rhumbAction(path...)(nil, io.Discard, io.Discard, []string{export}, flags, g)
 	}
 	if err := run(); err != nil {
 		t.Fatal(err)
@@ -333,7 +333,7 @@ func TestRemoteBundleKeepsForeignFiles(t *testing.T) {
 	foreign := filepath.Join(home, "out/manifest.yaml")
 	writeFile(t, foreign, "mine")
 	flags := confFlags("export", map[string]any{"to": "host-a:out", "bundle": true, "yes": true, "overwrite": true})
-	if err := exportAction(nil, io.Discard, []string{"node:srv"}, flags, g); err == nil {
+	if err := exportAction(nil, io.Discard, io.Discard, []string{"node:srv"}, flags, g); err == nil {
 		t.Fatal("replaced a directory that is not a bundle")
 	}
 	if data, err := os.ReadFile(foreign); err != nil || string(data) != "mine" {

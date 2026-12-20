@@ -4,6 +4,7 @@ package app
 import (
 	"fmt"
 	"io"
+	"log/slog"
 
 	"dgs-toolbox/internal/config"
 
@@ -63,7 +64,7 @@ type Action struct {
 	// configuration — a generator root, a destination directory — the same
 	// way Command.NewWithConfig is New for a command that does. An action
 	// declaring it is called through it, and Run is not consulted.
-	RunWithConfig func(in io.Reader, out io.Writer, args []string, flags Flags, global config.Config) error
+	RunWithConfig func(in io.Reader, out, errOut io.Writer, args []string, flags Flags, global config.Config) error
 }
 
 // App describes a command domain and its leaf commands.
@@ -95,6 +96,7 @@ type Launch struct {
 	Command    string
 	ConfigPath string
 	Flags      Flags
+	Logger     *slog.Logger
 }
 
 // Runner is injected into the command tree to keep CLI tests independent of a

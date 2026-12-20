@@ -13,7 +13,7 @@ import (
 // NewRootCommand builds the dgs command hierarchy from the same app registry
 // rendered by the TUI. The runner is injected so routing can be tested without
 // opening a terminal.
-func NewRootCommand(apps []dgsapp.App, run dgsapp.Runner) *cobra.Command {
+func NewRootCommand(apps []dgsapp.App, run dgsapp.Runner, start func(config.Config)) *cobra.Command {
 	registry := dgsapp.ConfigRegistry(apps)
 	var exportConfig bool
 	var configPath string
@@ -55,7 +55,7 @@ func NewRootCommand(apps []dgsapp.App, run dgsapp.Runner) *cobra.Command {
 		if err := app.Check(); err != nil {
 			panic(err)
 		}
-		root.AddCommand(newAppCommand(app, run, commandConfig{registry: registry, path: &configPath}))
+		root.AddCommand(newAppCommand(app, run, commandConfig{registry: registry, path: &configPath, start: start}))
 	}
 	return root
 }
@@ -157,12 +157,20 @@ func runReport(command *cobra.Command, report dgsapp.Report, cfg commandConfig, 
 	if err != nil {
 		return err
 	}
+	cfg.startLogging(global)
 	return report.Run(command.OutOrStdout(), global)
 }
 
 type commandConfig struct {
 	registry config.Registry
 	path     *string
+	start    func(config.Config)
+}
+
+func (c commandConfig) startLogging(global config.Config) {
+	if c.start != nil {
+		c.start(global)
+	}
 }
 
 func (c commandConfig) loadWithFlags(command *cobra.Command, part string, flags registeredFlags) (config.Config, error) {

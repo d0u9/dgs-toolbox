@@ -27,7 +27,7 @@ import (
 // their folders: those given, or every one with rules or Snapshots and a
 // folder. The whole run is planned and checked first; any conflict, missing
 // key or problem means nothing is written.
-func exportAction(_ io.Reader, out io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
+func exportAction(_ io.Reader, out io.Writer, _ io.Writer, args []string, flags dgsapp.Flags, global config.Config) error {
 	named, err := docsettings.Of(global).DocTreeNamed(flags.String("tree"))
 	if err != nil {
 		return err

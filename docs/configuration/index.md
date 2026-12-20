@@ -100,6 +100,9 @@ Keys are written from the top of their part's file, `<config dir>/<part>/config.
 
 | Part | Key | Default |
 | --- | --- | --- |
+| [shell](shell.md#diagnostic-log) | `log.file` | `<user cache directory>/dgs/log/dgs.log` |
+| [shell](shell.md#diagnostic-log) | `log.level` | `info` |
+| [shell](shell.md#diagnostic-log) | `log.max_bytes` | `10485760` |
 | [shell](shell.md#the-top-bar) | `top_bar.disk` | `true` |
 | [shell](shell.md#the-top-bar) | `top_bar.network` | `true` |
 | [shell](shell.md#the-top-bar) | `top_bar.cpu` | `true` |
