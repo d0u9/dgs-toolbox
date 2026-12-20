@@ -431,7 +431,7 @@ func TestInspectExport_BundleMatchesCommandLine(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, dest := range []string{page, command} {
-		if _, err := os.Stat(filepath.Join(dest, deploy.IdentityFile)); err != nil {
+		if _, err := os.Stat(filepath.Join(dest, "quicproxy", "u-node-group-10", deploy.IdentityFile)); err != nil {
 			t.Error(err)
 		}
 	}

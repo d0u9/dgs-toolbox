@@ -86,7 +86,7 @@ func (d ssh) Plan(dirs []string, marker, ownership string) (rcli.Plan, error) {
 		// executing or copying unrelated remote files.
 		for i, s := range states {
 			if data := s.Ownership(); data != nil {
-				if err := atomicfile.Create(filepath.Join(root, dirs[i], ownership), data, 0600, atomicfile.Options{Durability: atomicfile.Cache}); err != nil {
+				if err := atomicfile.Create(filepath.Join(root, dirs[i], ownership), data, 0700, atomicfile.Options{Mode: 0600, Durability: atomicfile.Cache}); err != nil {
 					return err
 				}
 			}

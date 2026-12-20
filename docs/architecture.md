@@ -35,6 +35,7 @@ lookup means Git is unavailable. Preserve working-directory errors.
 | prepare a Cred remote destination, permissions and overwrite policy | `internal/apps/cred` `NewSendPlan` | separate CLI and Vault send rules |
 | resolve a CLI export destination and publish managed trees | `internal/destination` `Resolve` | protocol selection in callers |
 | plan and build Conf deploy bundles, for the command line and the inspect page | `internal/apps/conf` `PlanBundles` | a layout, rebuild check or build of its own in either |
+| choose node-relative bundle and artifact publication paths | `../rhumb/engine` `NodeExportDestinations` | removing service, instance or artifact path components in a caller |
 | stage Conf CLI exports over SSH | `internal/processgate` `Rsync` | caller-supplied rsync options or writes directly to live paths |
 | publish a batch of remote trees | `internal/processgate` `PublishTrees` | scripts or SSH arguments supplied by callers |
 | publish a verified remote file | `internal/processgate` `Publish` | direct remote writes in apps |

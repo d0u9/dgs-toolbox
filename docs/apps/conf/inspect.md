@@ -582,9 +582,9 @@ line prints. A successful export clears the marks.
 ### Deployment bundles
 
 Bundle writes, for each instance with a manifest, what `rhumb deploy build`
-makes of its export: `ctl`, `compose.yaml`, `files/` and the manifest. One
-bundle goes directly into the destination. Multiple bundles use `<instance>/`
-on one node and `<node>/<instance>/` across nodes, as on the command line.
+makes of its export: `ctl`, `compose.yaml`, `mnt/` and the manifest. Bundles use
+`<service>/<instance>/` for a single node and `<node>/<service>/<instance>/`
+across nodes, regardless of the number of instances, as on the command line.
 Copying one to its
 machine and running `./ctl install` there deploys it; no `rhumb` is needed
 beside `dgs`.
@@ -666,10 +666,9 @@ dgs conf artifact export node:host-a tools --to host-a:~/out
 dgs conf artifact export node:host-a tools --zip host-a:~/tools.zip
 ```
 
-For local and remote exports, one bundle goes directly into the
-destination. Multiple bundles use `<instance>/` on one node and
-`<node>/<instance>/` across nodes. The layout follows the selected bundles
-on each run. Changing the selection does not move previous exports.
+For local and remote bundle exports, paths within a node always use
+`<service>/<instance>/`. Exports covering multiple nodes also include the
+`<node>/` prefix. Changing the selection does not move previous exports.
 
 Use a trusted account and private destination. Exports can contain plaintext
 credentials. The SSH host key must already be trusted. Install rsync on both ends
@@ -717,7 +716,7 @@ dgs conf artifact export node:host-a tools --zip ./tools.zip
 Use one exact node and artifact name, and a directory or archive.
 Existing directories are reused. Confirm replacements or use `--overwrite --yes`.
 Unrelated files, including previously exported files no longer selected, remain.
-Directory exports write directly into the destination. ZIP entries retain
+Directory exports write into `<artifact>/` under the destination. ZIP entries retain
 `host-a/tools/`. The command uses the generator root
 and rhumb's node artifact manifest. Keep source files and values non-sensitive.
 To include an existing user export, declare it on the receiving node:

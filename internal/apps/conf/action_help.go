@@ -30,8 +30,8 @@ Use dgs conf --targets to discover targets and configure conf.root/secrets.
 --to selects a directory (default conf.export.dir) or - for stdout;
 --format yaml bundles stdout documents. --zip selects a ZIP destination.
 --bundle builds, under --to, one deploy bundle per matched instance with a
-manifest. One bundle goes directly into --to. Multiple bundles use <instance>/
-on one node or <node>/<instance>/ across nodes. --download build fetches
+manifest, at <service>/<instance>/ for one node, whatever the number of
+bundles, or <node>/<service>/<instance>/ across nodes. --download build fetches
 releases into the bundle or builds a declared source with --go-toolchain.
 For releases, install leaves the download to ctl on the machine.
 --services (default conf.services) names the directory of deploy definitions.

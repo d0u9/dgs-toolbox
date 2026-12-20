@@ -69,10 +69,10 @@ func TestRemoteArtifact(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkRemoteCalls(t, 1)
-	if data, err := os.ReadFile(filepath.Join(home, "one two/parts/9")); err != nil || string(data) != "part" {
+	if data, err := os.ReadFile(filepath.Join(home, "one two/tools/parts/9")); err != nil || string(data) != "part" {
 		t.Fatal("nested artifact", err)
 	}
-	file := filepath.Join(home, "one two/input")
+	file := filepath.Join(home, "one two/tools/input")
 	writeFile(t, file, "old")
 	if err := run("to", "one two", false); err == nil || !strings.Contains(err.Error(), "--overwrite") {
 		t.Fatal(err)
@@ -193,7 +193,7 @@ func TestRemoteExportBundle(t *testing.T) {
 	if err := run(false, ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(home, "out/ctl")); err != nil {
+	if _, err := os.Stat(filepath.Join(home, "out/quicproxy/u-node-group-10/ctl")); err != nil {
 		t.Fatal(err)
 	}
 	if err := run(false, ""); err == nil || !strings.Contains(err.Error(), "--overwrite") {
@@ -287,7 +287,7 @@ func checkRemoteCalls(t *testing.T, exports int) {
 
 func TestRemoteBatchTrees(t *testing.T) {
 	home := fakeSSH(t)
-	dirs := []string{"node-1/demo", "node-2/demo"}
+	dirs := []string{"node-1/app/demo", "node-2/app/demo"}
 	run := func(value string) {
 		t.Helper()
 		target, err := destination.Resolve("host-a:~/out dir")
@@ -330,7 +330,10 @@ func TestRemoteBatchTrees(t *testing.T) {
 func TestRemoteBundleKeepsForeignFiles(t *testing.T) {
 	home := fakeSSH(t)
 	g := configFor(buildExportableRoot(t))
-	foreign := filepath.Join(home, "out/manifest.yaml")
+	services := t.TempDir()
+	writeFile(t, filepath.Join(services, "quicproxy.yaml"), "binary: {name: demo, path: /opt/example/demo}\ncommand: ['{bin}/demo']\n")
+	confsettings.Part.Update(&g, func(c *confsettings.Conf) { c.Services = services })
+	foreign := filepath.Join(home, "out/quicproxy/u-node-group-10/manifest.yaml")
 	writeFile(t, foreign, "mine")
 	flags := confFlags("export", map[string]any{"to": "host-a:out", "bundle": true, "yes": true, "overwrite": true})
 	if err := exportAction(nil, io.Discard, io.Discard, []string{"node:srv"}, flags, g); err == nil {

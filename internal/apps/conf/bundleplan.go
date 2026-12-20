@@ -46,7 +46,7 @@ func PlanBundles(r engine.Renderer, instances []string, files []engine.File, tar
 		return bundlePlan{}, err
 	}
 	p := bundlePlan{renderer: r, instances: instances, where: where, opt: opt}
-	for i, dir := range engine.BundleDestinations(sources) {
+	for i, dir := range engine.NodeExportDestinations(sources) {
 		p.bundles = append(p.bundles, plannedBundle{sources[i], dir, described[sources[i]]})
 	}
 	p.Plan, err = target.Plan(p.dirs(), deploy.IdentityFile, deploy.HostManagedFile)
