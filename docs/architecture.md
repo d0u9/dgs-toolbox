@@ -58,6 +58,7 @@ lookup means Git is unavailable. Preserve working-directory errors.
 | list a folder for a person | `internal/filebrowse` `List` | `os.ReadDir` in a view |
 | complete a typed path | `internal/filebrowse` `Complete` | a reader of its own |
 | move something to the trash | `internal/desktop` `Trash` | `os.RemoveAll` |
+| open a workspace web page with failure diagnostics | `internal/tui/workspace` `OpenPage` | logging only when the workspace receives a result |
 | open a file or URL in its application | `internal/desktop` `Open` | `exec.Command` |
 | preview a file | `internal/desktop` `QuickLook` | `exec.Command("qlmanage")` |
 | show a file in the file manager | `internal/desktop` `Reveal` | `exec.Command` |
@@ -103,6 +104,7 @@ from the standard library; never `strings.HasPrefix(rel, "..")`.
 | --- | --- | --- |
 | serve a page once per owner | `internal/webui` `Server` | `net.Listen` and `http.Serve` |
 | protect a page | `internal/webui` `Guard` | an origin check of its own |
+| limit a request body | `internal/webui` `MaxBytesReader` | passing a wrapped writer to net/http |
 | answer JSON | `internal/webui` `WriteJSON` | `json.NewEncoder(w)` in a handler |
 | answer an error | `internal/webui` `WriteError` | `http.Error` with JSON by hand |
 | fetch JSON from a page | `api.js` `getJSON` | `fetch` and `response.json()` |

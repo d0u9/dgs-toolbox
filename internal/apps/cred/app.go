@@ -7,6 +7,7 @@ import (
 	dgsapp "dgs-toolbox/internal/app"
 	credsettings "dgs-toolbox/internal/apps/cred/settings"
 	"dgs-toolbox/internal/config"
+	"log/slog"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -29,7 +30,7 @@ func New() dgsapp.App {
 			New: func() tea.Model {
 				return newKeysModel()
 			},
-			NewWithConfig: func(global config.Config) tea.Model {
+			NewWithConfig: func(global config.Config, _ *slog.Logger) tea.Model {
 				m := newKeysModel()
 				m.path = credsettings.Part.Path(global)
 				return m
@@ -42,7 +43,7 @@ func New() dgsapp.App {
 			New: func() tea.Model {
 				return newVaultModel()
 			},
-			NewWithConfig: func(global config.Config) tea.Model {
+			NewWithConfig: func(global config.Config, _ *slog.Logger) tea.Model {
 				m := newVaultModel()
 				m.path = credsettings.Part.Path(global)
 				return m

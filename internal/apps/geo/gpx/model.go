@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strings"
 
-	"dgs-toolbox/internal/desktop"
 	"dgs-toolbox/internal/tui/workspace"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -21,6 +20,8 @@ var (
 		lipgloss.AdaptiveColor{Light: "#666666", Dark: "#999999"},
 	)
 )
+
+type browserOpenedMsg struct{ err error }
 
 type servedMsg struct {
 	url string
@@ -37,6 +38,7 @@ type focusMsg struct {
 // Model is the GPX command: it starts the local web page, shows where to find
 // it, and summarises the track focused there.
 type Model struct {
+	openErr  error
 	settings Settings
 	url      string
 	err      error
@@ -74,6 +76,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
+	case browserOpenedMsg:
+		m.openErr = msg.err
 	case servedMsg:
 		m.url, m.err = msg.url, msg.err
 	case focusMsg:
@@ -81,7 +85,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, watchFocus(msg.next)
 	case tea.KeyMsg:
 		if msg.String() == "o" && m.url != "" {
-			return m, openBrowser(m.url)
+			return m, m.openBrowser()
 		}
 	}
 	return m, nil
@@ -95,6 +99,9 @@ func (m Model) View() string {
 	case m.url != "":
 		line = hintStyle.Render("Web     " + m.url + "\nFolder  " + m.settings.Root)
 	}
+	if m.openErr != nil {
+		line += "\nOpen page failed: " + m.openErr.Error()
+	}
 	content := titleStyle.Render("GPX") + "\n\n" + line
 	if m.url != "" {
 		content += "\n\n" + summaryView(m.focus)
@@ -106,10 +113,9 @@ func (m Model) Status() workspace.Status {
 	return workspace.Status{Left: "ACTIVE", Center: "GPX", Right: shortcuts.List{{"o", "Open web"}, {"esc", "Back"}, {"q", "Quit"}}}
 }
 
-func openBrowser(url string) tea.Cmd {
+func (m Model) openBrowser() tea.Cmd {
 	return func() tea.Msg {
-		_ = desktop.Open(url)
-		return nil
+		return browserOpenedMsg{err: workspace.OpenPage(m.url, m.settings.Logger)}
 	}
 }
 

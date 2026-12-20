@@ -85,7 +85,7 @@ func (s server) exportPlan(w http.ResponseWriter, r *http.Request) {
 	}
 	out, _, status, err := s.plan(r.Context(), request)
 	if err != nil {
-		webui.WriteJSON(w, status, map[string]string{"error": err.Error()})
+		webui.WriteError(w, status, err)
 		return
 	}
 	webui.WriteJSON(w, http.StatusOK, out)
@@ -135,7 +135,7 @@ func (s server) exportRun(w http.ResponseWriter, r *http.Request) {
 	defer s.writing.Unlock()
 	out, items, status, err := s.plan(r.Context(), request)
 	if err != nil {
-		webui.WriteJSON(w, status, map[string]string{"error": err.Error()})
+		webui.WriteError(w, status, err)
 		return
 	}
 	if !out.Ready {

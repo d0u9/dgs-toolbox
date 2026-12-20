@@ -70,7 +70,7 @@ func (s server) snapshotTake(w http.ResponseWriter, r *http.Request) {
 	}
 	s.writing.Lock()
 	defer s.writing.Unlock()
-	fail := func(status int, err error) { webui.WriteJSON(w, status, map[string]string{"error": err.Error()}) }
+	fail := func(status int, err error) { webui.WriteError(w, status, err) }
 	var rule *view.View
 	if request.Rule != "" {
 		rules, err := outline.LoadRules(s.documents)
@@ -185,7 +185,7 @@ func (s server) snapshotNames(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &request) {
 		return
 	}
-	fail := func(status int, err error) { webui.WriteJSON(w, status, map[string]string{"error": err.Error()}) }
+	fail := func(status int, err error) { webui.WriteError(w, status, err) }
 	items, err := s.items.Items()
 	if err != nil {
 		fail(http.StatusConflict, err)

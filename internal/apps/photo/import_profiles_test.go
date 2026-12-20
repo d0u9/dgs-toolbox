@@ -33,7 +33,7 @@ func profileModel(t *testing.T, card photosettings.PhotoImportProfile) (importMo
 			"gone": {Source: filepath.Join(root, "absent"), Dest: []string{filepath.Join(root, "library")}},
 		}
 	})
-	model := New().Commands[0].NewWithConfig(global).(importModel)
+	model := New().Commands[0].NewWithConfig(global, nil).(importModel)
 	model.width, model.height = 120, 40
 	return model, root
 }
@@ -188,7 +188,7 @@ func TestClickingAProfileRowChoosesIt(t *testing.T) {
 }
 
 func TestSetupWithoutProfilesIsUnchanged(t *testing.T) {
-	model := New().Commands[0].NewWithConfig(config.Default()).(importModel)
+	model := New().Commands[0].NewWithConfig(config.Default(), nil).(importModel)
 	if model.profileFocus || strings.Contains(model.View(), "Profiles") || !model.controls.Focused(sourceID) {
 		t.Fatal("Setup without profiles changed")
 	}

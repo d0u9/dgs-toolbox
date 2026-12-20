@@ -20,7 +20,7 @@ type Command struct {
 	Name          string
 	Description   string
 	New           func() tea.Model
-	NewWithConfig func(config.Config) tea.Model
+	NewWithConfig func(config.Config, *slog.Logger) tea.Model
 	// Flags are command-line options of this command. The CLI registers them
 	// on the command's leaf, and a value given at launch is applied to the
 	// configuration before the command is built, so it wins over the file.

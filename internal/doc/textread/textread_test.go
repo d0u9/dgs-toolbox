@@ -2,6 +2,8 @@ package textread
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -59,7 +61,7 @@ func wait(t *testing.T, f *fake, n int) []string {
 func TestPageIsReadOnceAndKept(t *testing.T) {
 	f := &fake{count: 2}
 	store := textcache.Store{Dir: t.TempDir()}
-	r := New(f.read, store, 0, 1)
+	r := New(f.read, store, 0, 1, nil)
 	defer r.Stop()
 	for range 2 {
 		page, count, err := r.Page(context.Background(), "a", digest("a"), 0)
@@ -74,7 +76,7 @@ func TestPageIsReadOnceAndKept(t *testing.T) {
 	}
 	r.Stop()
 	// A new Reader over the same cache reads nothing.
-	again := New(f.read, store, 0, 1)
+	again := New(f.read, store, 0, 1, nil)
 	defer again.Stop()
 	for n := range 2 {
 		if _, _, err := again.Page(context.Background(), "a", digest("a"), n); err != nil {
@@ -89,7 +91,7 @@ func TestPageIsReadOnceAndKept(t *testing.T) {
 
 func TestLookingJumpsAheadOfReadingAhead(t *testing.T) {
 	f := &fake{count: 3, hold: make(chan struct{}), started: make(chan string, 16)}
-	r := New(f.read, textcache.Store{Dir: t.TempDir()}, 0, 1)
+	r := New(f.read, textcache.Store{Dir: t.TempDir()}, 0, 1, nil)
 	defer r.Stop()
 	r.Ahead("b", digest("b"))
 	<-f.started // taken by the one worker, and held
@@ -118,7 +120,7 @@ func TestLookingJumpsAheadOfReadingAhead(t *testing.T) {
 
 func TestReadingAheadStopsAtMaxPages(t *testing.T) {
 	f := &fake{count: 10}
-	r := New(f.read, textcache.Store{Dir: t.TempDir()}, 2, 1)
+	r := New(f.read, textcache.Store{Dir: t.TempDir()}, 2, 1, nil)
 	defer r.Stop()
 	r.Ahead("e", digest("e"))
 	wait(t, f, 2)
@@ -130,7 +132,7 @@ func TestReadingAheadStopsAtMaxPages(t *testing.T) {
 
 func TestAWaitGivesUpWithItsContext(t *testing.T) {
 	f := &fake{count: 1, hold: make(chan struct{})}
-	r := New(f.read, textcache.Store{Dir: t.TempDir()}, 0, 1)
+	r := New(f.read, textcache.Store{Dir: t.TempDir()}, 0, 1, nil)
 	defer r.Stop()
 	defer close(f.hold) // before Stop, which waits for the held page
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
@@ -153,7 +155,7 @@ func contains(list []string, s string) bool {
 // read in advance.
 func TestLaterPagesFollowTheFirst(t *testing.T) {
 	f := &fake{count: 3, hold: make(chan struct{}), started: make(chan string, 16)}
-	r := New(f.read, textcache.Store{Dir: t.TempDir()}, 0, 1)
+	r := New(f.read, textcache.Store{Dir: t.TempDir()}, 0, 1, nil)
 	defer r.Stop()
 	go func() { _, _, _ = r.Page(context.Background(), "a", digest("a"), 0) }()
 	<-f.started
@@ -163,5 +165,28 @@ func TestLaterPagesFollowTheFirst(t *testing.T) {
 	got := wait(t, f, 3)
 	if got[0] != "a:0" || got[1] != "a:1" || got[2] != "a:2" {
 		t.Fatalf("order %v", got)
+	}
+}
+
+func TestSaveFailureReportsAndReturnsText(t *testing.T) {
+	f := &fake{count: 1}
+	file := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(file, []byte("not a directory"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	reported := make(chan error, 1)
+	r := New(f.read, textcache.Store{Dir: file}, 0, 1, func(err error) { reported <- err })
+	defer r.Stop()
+	page, count, err := r.Page(t.Context(), "a", digest("a"), 0)
+	if err != nil || count != 1 || page.Text() != "a 0" {
+		t.Fatalf("page = %+v, count = %d, error = %v", page, count, err)
+	}
+	select {
+	case err := <-reported:
+		if err == nil {
+			t.Fatal("nil error")
+		}
+	default:
+		t.Fatal("cache failure not reported")
 	}
 }

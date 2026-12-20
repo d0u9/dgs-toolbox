@@ -26,7 +26,7 @@ func TestPhotoAppInjectsConfiguredImportStateFilename(t *testing.T) {
 		Source:      "~/Pictures/camera",
 		Destination: "/Volumes/Photos/import",
 	}})
-	model := app.Commands[0].NewWithConfig(global).(importModel)
+	model := app.Commands[0].NewWithConfig(global, nil).(importModel)
 	if model.stateFilename != ".custom-photo-state" {
 		t.Fatalf("state filename = %q", model.stateFilename)
 	}

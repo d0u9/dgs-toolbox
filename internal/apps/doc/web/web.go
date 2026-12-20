@@ -5,11 +5,13 @@ package web
 import (
 	"context"
 	docsettings "dgs-toolbox/internal/apps/doc/settings"
+	"dgs-toolbox/internal/logging"
 	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
@@ -44,6 +46,7 @@ var webFiles embed.FS
 
 // Settings is what the server needs from the configuration.
 type Settings struct {
+	Logger       *slog.Logger
 	KeepOriginal *bool
 	Addr         string
 	// Root is the tree the page lists when Trees is empty. Empty is the
@@ -139,6 +142,7 @@ type stateJSON struct {
 }
 
 type server struct {
+	logger       *slog.Logger
 	keepOriginal bool
 	root         string
 	documents    *tree.Store
@@ -183,12 +187,14 @@ func Handler(settings Settings) http.Handler {
 		read = ocr.RecognizePage
 	}
 	trees := settings.ResolvedTrees()
+	logger := logging.OrDiscard(settings.Logger)
 	shared := server{
+		logger:       logger,
 		keepOriginal: settings.KeepOriginal == nil || *settings.KeepOriginal,
-		now:          time.Now, pictures: newPictures(pagecache.Store{Dir: settings.CacheDir}), dateOrder: settings.DateOrder, soon: settings.ExpiringWithin,
+		now:          time.Now, pictures: newPictures(pagecache.Store{Dir: settings.CacheDir}, logger), dateOrder: settings.DateOrder, soon: settings.ExpiringWithin,
 		writing: &sync.Mutex{}, exporting: &exportProgress{}, trees: trees,
 		store:  textcache.Store{Dir: settings.CacheDir},
-		reader: textread.New(read, textcache.Store{Dir: settings.CacheDir}, ocr.DefaultMaxPages, textread.DefaultWorkers),
+		reader: textread.New(read, textcache.Store{Dir: settings.CacheDir}, ocr.DefaultMaxPages, textread.DefaultWorkers, func(err error) { logger.Warn("Text cache save failed", "error", logging.SafeError(err)) }),
 	}
 	// Each tree has its own API; a request names its tree by ?tree=, and
 	// one that names none is the first tree's.
@@ -198,7 +204,7 @@ func Handler(settings Settings) http.Handler {
 		s.root, s.name = t.Root, t.Name
 		s.documents, s.treeError = tree.Open(t.Root)
 		if s.documents != nil {
-			allowCheckRename(t.Root)
+			s.allowCheckRename(t.Root)
 		}
 		s.bindItemChanges(settings.CacheDir)
 		apis[t.Name] = s.apiWhenReady(settings.CacheDir)
@@ -421,7 +427,7 @@ func (s server) sourceFile(w http.ResponseWriter, r *http.Request) {
 func (s server) revision(w http.ResponseWriter, r *http.Request) {
 	path, status, err := s.revisionPath(r.URL.Query().Get("item"), r.URL.Query().Get("digest"))
 	if err != nil {
-		http.Error(w, err.Error(), status)
+		webui.WritePlainError(w, status, err)
 		return
 	}
 	if !docfile.IsPDF(path) {
@@ -484,7 +490,7 @@ func (s server) originalPath(id, digest string) (string, int, error) {
 func (s server) original(w http.ResponseWriter, r *http.Request) {
 	path, status, err := s.originalPath(r.URL.Query().Get("item"), r.URL.Query().Get("original"))
 	if err != nil {
-		http.Error(w, err.Error(), status)
+		webui.WritePlainError(w, status, err)
 		return
 	}
 	w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
@@ -524,7 +530,7 @@ func (s server) reveal(w http.ResponseWriter, r *http.Request) {
 		status = http.StatusInternalServerError
 	}
 	if err != nil {
-		webui.WriteJSON(w, status, map[string]string{"error": err.Error()})
+		webui.WriteError(w, status, err)
 		return
 	}
 	webui.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
@@ -697,7 +703,7 @@ func servePDF(w http.ResponseWriter, r *http.Request, path string) {
 	defer file.Close()
 	info, err := file.Stat()
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		webui.WritePlainError(w, http.StatusInternalServerError, err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/pdf")
@@ -853,7 +859,7 @@ func answer(w http.ResponseWriter, item tree.Item, err error) {
 		if errors.Is(err, tree.ErrNoItem) {
 			status = http.StatusNotFound
 		}
-		webui.WriteJSON(w, status, map[string]string{"error": err.Error()})
+		webui.WriteError(w, status, err)
 		return
 	}
 	webui.WriteJSON(w, http.StatusOK, map[string]any{"item": item})
@@ -1063,7 +1069,7 @@ func (s server) historyLog(w http.ResponseWriter, r *http.Request) {
 	}
 	items, err := s.items.Items()
 	if err != nil {
-		webui.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		webui.WriteError(w, http.StatusInternalServerError, err)
 		return
 	}
 	if id := r.URL.Query().Get("item"); id != "" {
@@ -1104,7 +1110,7 @@ var pageServer webui.Server
 
 // Serve starts the page once per process and returns the bound URL to open.
 func Serve(settings Settings) (string, error) {
-	return pageServer.Start(settings.Addr, pageURL, func() http.Handler { return Handler(settings) }, nil)
+	return pageServer.Start(settings.Addr, pageURL, func() http.Handler { return Handler(settings) }, nil, settings.Logger)
 }
 
 func pageURL(addr *net.TCPAddr) string {
@@ -1186,12 +1192,12 @@ func (s server) supersessionCandidates(w http.ResponseWriter, r *http.Request) {
 func (s server) values(w http.ResponseWriter, r *http.Request) {
 	items, err := s.items.Items()
 	if err != nil {
-		webui.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		webui.WriteError(w, http.StatusInternalServerError, err)
 		return
 	}
 	templates, err := s.templates()
 	if err != nil {
-		webui.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		webui.WriteError(w, http.StatusInternalServerError, err)
 		return
 	}
 	typ, key := r.URL.Query().Get("type"), r.URL.Query().Get("key")
@@ -1213,7 +1219,7 @@ func (s server) values(w http.ResponseWriter, r *http.Request) {
 func (s server) issuers(w http.ResponseWriter, r *http.Request) {
 	items, err := s.items.Items()
 	if err != nil {
-		webui.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		webui.WriteError(w, http.StatusInternalServerError, err)
 		return
 	}
 	webui.WriteJSON(w, http.StatusOK, tree.FieldValues(items, r.URL.Query().Get("type"), r.URL.Query().Get("country"), "issuer"))

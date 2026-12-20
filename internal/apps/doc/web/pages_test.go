@@ -11,10 +11,12 @@ import (
 	"image/jpeg"
 	"image/png"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/pdfcpu/pdfcpu/pkg/api"
@@ -116,5 +118,22 @@ func TestPagesAreKeptInTheCache(t *testing.T) {
 	must(t, os.WriteFile(kept[0], []byte("kept"), 0o644))
 	if again := do(h, "GET", "/api/page?"+base+"scan.pdf&n=1&size=thumb", ""); again.Body.String() != "kept" {
 		t.Fatalf("not answered from the cache: %q", again.Body.String()[:8])
+	}
+}
+
+func TestPageCacheSaveFailureKeepsResponseSuccessful(t *testing.T) {
+	root, scans := setup(t, false)
+	write(t, filepath.Join(scans, "scan.pdf"), string(scan(t)))
+	cache := filepath.Join(t.TempDir(), "file")
+	write(t, cache, "not a directory")
+	var records bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&records, nil))
+	h := Handler(Settings{Root: root, CacheDir: cache, Logger: logger})
+	response := do(h, "GET", "/api/page?dir="+url.QueryEscape(scans)+"&path=scan.pdf&n=1", "")
+	if response.Code != http.StatusOK {
+		t.Fatalf("response = %d", response.Code)
+	}
+	if !strings.Contains(records.String(), "Picture cache save failed") {
+		t.Fatalf("records = %s", records.String())
 	}
 }

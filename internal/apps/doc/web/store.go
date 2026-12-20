@@ -2,9 +2,9 @@ package web
 
 import (
 	"dgs-toolbox/internal/doc/tree"
+	"dgs-toolbox/internal/logging"
 	"dgs-toolbox/internal/verifiedcopy"
 	"dgs-toolbox/internal/webui"
-	"log"
 	"net/http"
 	"sync"
 )
@@ -16,9 +16,9 @@ import (
 // program writing the same name in between, is accepted for usability.
 // Without the lock, as when another host holds it, publication is refused
 // as before.
-func allowCheckRename(root string) {
+func (s server) allowCheckRename(root string) {
 	if _, err := verifiedcopy.AllowCheckRenameWhereUnsafe(root); err != nil {
-		log.Printf("doc: %s: check-then-rename unavailable: %v", root, err)
+		logging.OrDiscard(s.logger).Warn("Check-then-rename unavailable", "error", logging.SafeError(err))
 	}
 }
 
@@ -63,7 +63,7 @@ func (s server) apiWhenReady(cacheDir string) http.Handler {
 		opening.Lock()
 		if s.documents == nil {
 			if store, err := tree.Open(s.root); err == nil {
-				allowCheckRename(s.root)
+				s.allowCheckRename(s.root)
 				s.documents, s.treeError = store, nil
 				s.bindItemChanges(cacheDir)
 				current = s.api()

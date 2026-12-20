@@ -128,9 +128,11 @@ the backend changes one adapter and the entry point, and no call site.
   limit read from the shell configuration. The logger is passed in, never
   read from a package variable, `slog.Default` or `slog.SetDefault`.
 - **No ad-hoc diagnostics.** Do not use `log.Print`, `fmt.Print`, `println`
-  or `os.Stderr` for diagnostics: the TUI owns the terminal. Command results
-  go to stdout and a command's final error to stderr. Prompts, OpenSSH and
-  rsync stderr, and the clipboard's terminal sequence are not logs.
+  or `os.Stderr` for diagnostics: the TUI owns the terminal.
+  `TestLoggingBoundaries` checks diagnostic calls, stderr owners and handler
+  construction. Command results go to stdout and a command's final error
+  to stderr. Prompts, OpenSSH and rsync stderr, and the clipboard's terminal
+  sequence are not logs.
 - **Domain packages return errors.** They report failures to the app layer,
   which logs them, and do not import `internal/logging`. Rhumb returns errors
   too and logs nothing.
@@ -270,7 +272,3 @@ this file names that does not exist, and on a guard in
 `internal/architecture` this file does not name.
 
 - Functions over 80 lines: [long-functions.txt](internal/architecture/long-functions.txt).
-- Logging: The logging guard does not exist yet. `log.Printf` in
-  `internal/apps/doc/web`, discarded cache-save errors in `internal/doc` and
-  `internal/apps/doc/web`, and ignored `desktop.Open` errors in the GPX and
-  Doc workspaces predate the rule.

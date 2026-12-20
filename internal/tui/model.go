@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -22,6 +23,7 @@ type choice struct {
 // Model is the single shell model. It owns the picker and exactly one active
 // leaf command; replacing or leaving a command discards its model.
 type Model struct {
+	logger        *slog.Logger
 	apps          []dgsapp.App
 	pickerApp     int
 	selected      int
@@ -68,6 +70,7 @@ func boolPointer(value bool) *bool { return &value }
 func NewModelWithGlobalConfig(apps []dgsapp.App, launch dgsapp.Launch, global dgsconfig.Config) Model {
 	m := Model{
 		apps:             apps,
+		logger:           launch.Logger,
 		pickerApp:        -1,
 		activeApp:        -1,
 		activeCommand:    -1,
@@ -322,7 +325,7 @@ func (m Model) activate(selected choice) Model {
 	}
 	var model tea.Model
 	if command.NewWithConfig != nil {
-		model = command.NewWithConfig(m.globalConfig)
+		model = command.NewWithConfig(m.globalConfig, m.logger)
 	} else {
 		model = command.New()
 	}

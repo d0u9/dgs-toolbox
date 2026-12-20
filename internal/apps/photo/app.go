@@ -5,6 +5,7 @@ import (
 	"dgs-toolbox/internal/apps/photo/postprocess"
 	photosettings "dgs-toolbox/internal/apps/photo/settings"
 	"dgs-toolbox/internal/config"
+	"log/slog"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -27,7 +28,7 @@ func New() dgsapp.App {
 				New: func() tea.Model {
 					return newImportModel()
 				},
-				NewWithConfig: func(global config.Config) tea.Model {
+				NewWithConfig: func(global config.Config, _ *slog.Logger) tea.Model {
 					source, destinations := photosettings.Of(global).PhotoImportPaths()
 					return newImportModelWithSettings(photosettings.Of(global).PhotoImportStateFile(), source, destinations...).(importModel).withProfiles(global)
 				},
@@ -40,7 +41,9 @@ func New() dgsapp.App {
 				New: func() tea.Model {
 					return newEncodeModel(photosettings.Part.Get(config.Default()).Encode)
 				},
-				NewWithConfig: func(global config.Config) tea.Model { return newEncodeModel(photosettings.Part.Get(global).Encode) },
+				NewWithConfig: func(global config.Config, _ *slog.Logger) tea.Model {
+					return newEncodeModel(photosettings.Part.Get(global).Encode)
+				},
 			},
 		},
 		Actions: []dgsapp.Action{

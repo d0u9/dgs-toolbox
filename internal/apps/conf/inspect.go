@@ -7,6 +7,7 @@ package conf
 import (
 	"fmt"
 	"github.com/d0u9/rhumb/engine"
+	"log/slog"
 	"maps"
 	"slices"
 	"sort"
@@ -47,6 +48,7 @@ const (
 // docs/apps/conf/inspect.md#layout. There is no separate open or closed
 // state: moving the cursor is the only navigation within a tab.
 type InspectModel struct {
+	logger               *slog.Logger
 	rootPath, secretsDir string
 	// bundleBase is the deploy options conf.services, conf.install_root
 	// and conf.label_prefix give every bundle built here.

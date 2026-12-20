@@ -1,6 +1,7 @@
 package doc
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -32,5 +33,18 @@ func TestModelShowsEveryConfiguredTree(t *testing.T) {
 			t.Errorf("roots are not aligned: %s", view)
 		}
 		column = at
+	}
+}
+
+func TestBrowserOpenFailureIsShown(t *testing.T) {
+	model := NewModel(docweb.Settings{})
+	active, _ := model.Update(servedMsg{url: "http://example.test"})
+	active, _ = active.Update(browserOpenedMsg{err: errors.New("browser unavailable")})
+	if !strings.Contains(active.View(), "Open page failed") || !strings.Contains(active.View(), "http://example.test") {
+		t.Fatal("browser failure hid the running page")
+	}
+	active, _ = active.Update(browserOpenedMsg{})
+	if strings.Contains(active.View(), "Open page failed") {
+		t.Fatal("successful retry did not clear failure")
 	}
 }

@@ -600,7 +600,7 @@ func (m InspectModel) openGraph() tea.Cmd {
 				return webgraph.Graph{}, err
 			}
 			return buildGraph(l, "conf · "+filepath.Base(root)), nil
-		})
+		}, m.logger)
 		if err != nil {
 			return graphOpenedMsg{err: err}
 		}

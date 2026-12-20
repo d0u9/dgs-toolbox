@@ -1,8 +1,10 @@
 package web
 
 import (
+	"dgs-toolbox/internal/logging"
 	"dgs-toolbox/internal/webui"
 	"errors"
+	"log/slog"
 	"net/http"
 	"os"
 	"strconv"
@@ -28,10 +30,11 @@ import (
 // maxPictures of them, and every one on disk in store, so a page is drawn
 // once per machine.
 type pictures struct {
-	store pagecache.Store
-	mu    sync.Mutex
-	order []string
-	jpegs map[string][]byte
+	logger *slog.Logger
+	store  pagecache.Store
+	mu     sync.Mutex
+	order  []string
+	jpegs  map[string][]byte
 	// open is the last PDF parsed for paging, so the pages of one document
 	// asked for together parse it once. scanmeta.Pages is not safe for
 	// concurrent use, so it is only touched under mu.
@@ -55,8 +58,8 @@ const (
 // largeSize is enough for a 300 dpi A4 scan at its own resolution.
 const largeSize = 3600
 
-func newPictures(store pagecache.Store) *pictures {
-	return &pictures{store: store, jpegs: map[string][]byte{}}
+func newPictures(store pagecache.Store, logger *slog.Logger) *pictures {
+	return &pictures{logger: logger, store: store, jpegs: map[string][]byte{}}
 }
 
 // longSides are the pixels of a drawn page's longer side, by size.
@@ -76,7 +79,7 @@ func (p *pictures) look(path, digest string, n int, size string) ([]byte, error)
 	}
 	jpeg, err := p.draw(path, digest, n, size)
 	if err == nil {
-		_ = p.store.Save(digest, n, size, jpeg)
+		p.save(digest, n, size, jpeg)
 	}
 	return jpeg, err
 }
@@ -247,4 +250,13 @@ func (s server) page(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "private, max-age=86400, immutable")
 	}
 	_, _ = w.Write(jpeg)
+}
+
+func (p *pictures) save(digest string, n int, size string, jpeg []byte) {
+	if p.store.Dir == "" {
+		return
+	}
+	if err := p.store.Save(digest, n, size, jpeg); err != nil {
+		logging.OrDiscard(p.logger).Warn("Picture cache save failed", "error", logging.SafeError(err))
+	}
 }

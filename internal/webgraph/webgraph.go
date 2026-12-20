@@ -12,9 +12,9 @@ package webgraph
 
 import (
 	"embed"
-	"encoding/json"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"net"
 	"net/http"
 
@@ -130,13 +130,10 @@ func Handler(load Load) http.Handler {
 	mux.HandleFunc("GET /api/graph", func(w http.ResponseWriter, _ *http.Request) {
 		g, err := load()
 		if err != nil {
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusInternalServerError)
-			_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+			webui.WriteError(w, http.StatusInternalServerError, err)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(g)
+		webui.WriteJSON(w, http.StatusOK, g)
 	})
 	webui.Mount(mux)
 	mux.Handle("GET /", http.FileServerFS(static))
@@ -151,8 +148,8 @@ type Server struct {
 
 // Start listens on addr and serves load's graph, once per Server. It returns
 // the URL to open. The server runs until the process exits.
-func (s *Server) Start(addr string, load Load) (string, error) {
-	return s.page.Start(addr, pageURL, func() http.Handler { return Handler(load) }, nil)
+func (s *Server) Start(addr string, load Load, logger *slog.Logger) (string, error) {
+	return s.page.Start(addr, pageURL, func() http.Handler { return Handler(load) }, nil, logger)
 }
 
 // pageURL is the address to open. A server listening on every interface is

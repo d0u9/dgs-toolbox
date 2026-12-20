@@ -3,6 +3,7 @@ package geo
 import (
 	geosettings "dgs-toolbox/internal/apps/geo/settings"
 	"fmt"
+	"log/slog"
 	"net"
 	"strconv"
 
@@ -31,8 +32,10 @@ func New() dgsapp.App {
 				New: func() tea.Model {
 					return gpx.New(gpx.SettingsFrom(config.Default()))
 				},
-				NewWithConfig: func(global config.Config) tea.Model {
-					return gpx.New(gpx.SettingsFrom(global))
+				NewWithConfig: func(global config.Config, logger *slog.Logger) tea.Model {
+					settings := gpx.SettingsFrom(global)
+					settings.Logger = logger
+					return gpx.New(settings)
 				},
 				Flags: []dgsapp.Flag{
 					{

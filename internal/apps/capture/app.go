@@ -4,6 +4,7 @@ import (
 	dgsapp "dgs-toolbox/internal/app"
 	capturesettings "dgs-toolbox/internal/apps/capture/settings"
 	"dgs-toolbox/internal/config"
+	"log/slog"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -38,7 +39,7 @@ func New() dgsapp.App {
 			New: func() tea.Model {
 				return newSession()
 			},
-			NewWithConfig: func(global config.Config) tea.Model {
+			NewWithConfig: func(global config.Config, _ *slog.Logger) tea.Model {
 				root, indexFile := capturesettings.Of(global).CaptureScanSettings()
 				archiveRoot, rejectRoot := capturesettings.Of(global).CaptureArchiveFolders()
 				return newSessionWithSettings(root, indexFile, archiveRoot, rejectRoot, loadRecipes(global).Set, obsidianSettings(global))

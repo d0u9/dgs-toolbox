@@ -25,8 +25,9 @@ const Version = 6
 // rebuild and a write never overlap, so a write is never lost to a rebuild
 // that began before it.
 type Cache struct {
-	root  string
-	store *tree.Store
+	report func(error)
+	root   string
+	store  *tree.Store
 	// file is where the cache is kept between runs; empty keeps it only in
 	// memory.
 	file string
@@ -46,12 +47,12 @@ type onDisk struct {
 
 // New is the cache of the tree at root, kept under dir, one file per tree.
 // An empty dir keeps it only in memory.
-func New(store *tree.Store, dir string) *Cache {
+func New(store *tree.Store, dir string, report func(error)) *Cache {
 	root := ""
 	if store != nil {
 		root = store.Root()
 	}
-	c := &Cache{root: root, store: store}
+	c := &Cache{root: root, store: store, report: report}
 	if dir != "" {
 		abs, err := filepath.Abs(root)
 		if err != nil {
@@ -132,7 +133,7 @@ func (c *Cache) Wrote(ids ...string) error {
 		}
 	}
 	c.token = token
-	c.writeFile()
+	c.save()
 	return nil
 }
 
@@ -151,7 +152,7 @@ func (c *Cache) rebuild(token string) error {
 		}
 	}
 	c.items, c.token, c.loaded = items, token, true
-	c.writeFile()
+	c.save()
 	return nil
 }
 
@@ -177,20 +178,26 @@ func (c *Cache) readFile(token string) {
 	c.items, c.token, c.loaded = kept.Items, kept.Token, true
 }
 
-// writeFile keeps the cache for the next run. Failing to is no error: the
-// next run reads the tree instead.
-func (c *Cache) writeFile() {
+// save keeps the cache for the next run. A failure leaves the in-memory
+// model usable and is reported to the caller's diagnostic sink.
+func (c *Cache) save() {
+	if err := c.writeFile(); err != nil && c.report != nil {
+		c.report(err)
+	}
+}
+
+func (c *Cache) writeFile() error {
 	if c.file == "" {
-		return
+		return nil
 	}
 	data, err := json.Marshal(onDisk{Version: Version, Root: c.root, Token: c.token, Items: c.items})
 	if err != nil {
-		return
+		return err
 	}
-	if os.MkdirAll(filepath.Dir(c.file), 0o755) != nil {
-		return
+	if err := os.MkdirAll(filepath.Dir(c.file), 0o755); err != nil {
+		return err
 	}
-	_ = atomicfile.Write(c.file, data, atomicfile.Options{Pattern: ".items-*.part", Durability: atomicfile.Cache})
+	return atomicfile.Write(c.file, data, atomicfile.Options{Pattern: ".items-*.part", Durability: atomicfile.Cache})
 }
 
 func clone(items []tree.Item) []tree.Item {
@@ -214,7 +221,7 @@ func (c *Cache) Marked() error {
 	}
 	if c.loaded {
 		c.token = token
-		c.writeFile()
+		c.save()
 	}
 	return nil
 }

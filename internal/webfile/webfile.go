@@ -185,7 +185,7 @@ func inRoot(root, path string) bool {
 
 // readJSON decodes a request body, and says whether the handler may go on.
 func readJSON(w http.ResponseWriter, r *http.Request, into any) bool {
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(into); err != nil {
+	if err := json.NewDecoder(webui.MaxBytesReader(w, r.Body, 64<<10)).Decode(into); err != nil {
 		webui.WriteError(w, http.StatusBadRequest, err)
 		return false
 	}

@@ -94,11 +94,11 @@ func TestServer_StartsOnce(t *testing.T) {
 	var s Server
 	load := func() (Graph, error) { return testGraph(), nil }
 
-	first, err := s.Start("127.0.0.1:0", load)
+	first, err := s.Start("127.0.0.1:0", load, nil)
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	second, err := s.Start("127.0.0.1:0", load)
+	second, err := s.Start("127.0.0.1:0", load, nil)
 	if err != nil {
 		t.Fatalf("Start again: %v", err)
 	}
@@ -113,11 +113,11 @@ func TestServer_StartsOnce(t *testing.T) {
 func TestServer_InstancesStartIndependently(t *testing.T) {
 	var first, second Server
 	load := func() (Graph, error) { return testGraph(), nil }
-	firstURL, err := first.Start("127.0.0.1:0", load)
+	firstURL, err := first.Start("127.0.0.1:0", load, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	secondURL, err := second.Start("127.0.0.1:0", load)
+	secondURL, err := second.Start("127.0.0.1:0", load, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

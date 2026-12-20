@@ -2,6 +2,8 @@ package web
 
 import (
 	"encoding/json"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -18,7 +20,12 @@ import (
 )
 
 func TestServeReusesProcessURL(t *testing.T) {
-	settings := Settings{Addr: "127.0.0.1:0", Root: t.TempDir(), CacheDir: t.TempDir()}
+	root, _ := setup(t, true)
+	logPath := filepath.Join(t.TempDir(), "diagnostic.log")
+	file, err := os.Create(logPath)
+	must(t, err)
+	defer file.Close()
+	settings := Settings{Addr: "127.0.0.1:0", Root: root, CacheDir: t.TempDir(), Logger: slog.New(slog.NewJSONHandler(file, nil))}
 	first, err := Serve(settings)
 	must(t, err)
 	if !strings.HasPrefix(first, "http://127.0.0.1:") || !strings.HasSuffix(first, "/") {
@@ -29,6 +36,23 @@ func TestServeReusesProcessURL(t *testing.T) {
 	if second != first {
 		t.Fatalf("second Serve URL = %q, want initial URL %q", second, first)
 	}
+	must(t, os.Mkdir(filepath.Join(root, tree.ChangeMarkName), 0o700))
+	response, err := http.Get(first + "api/history?probe=synthetic")
+	must(t, err)
+	_, err = io.Copy(io.Discard, response.Body)
+	must(t, err)
+	must(t, response.Body.Close())
+	if response.StatusCode != 500 {
+		t.Fatalf("status = %d", response.StatusCode)
+	}
+	data, err := os.ReadFile(logPath)
+	must(t, err)
+	var record map[string]any
+	must(t, json.Unmarshal(data, &record))
+	if record["status"] != float64(500) || record["path"] != "/api/history" || record["error"] == nil {
+		t.Fatalf("record = %v", record)
+	}
+
 }
 
 func must(t *testing.T, err error) {

@@ -4,6 +4,7 @@ import (
 	geosettings "dgs-toolbox/internal/apps/geo/settings"
 	"embed"
 	"io/fs"
+	"log/slog"
 	"net"
 	"net/http"
 	"strconv"
@@ -19,9 +20,10 @@ var webFiles embed.FS
 
 // Settings is what the server needs from the configuration.
 type Settings struct {
-	Addr  string
-	Root  string
-	Tiles []geosettings.GeoGPXTile
+	Logger *slog.Logger
+	Addr   string
+	Root   string
+	Tiles  []geosettings.GeoGPXTile
 	// Reveal shows a path in the file manager; nil uses desktop.Reveal.
 	Reveal func(path string) error
 	// Router fills a stretch along the road; nil uses the public OSRM services.
@@ -126,7 +128,7 @@ var pageServer = struct {
 // Serve starts the web server once per process and returns its URL. Reopening
 // the command reuses the running server; it stops when the toolbox exits.
 func Serve(settings Settings) (string, error) {
-	return pageServer.Start(settings.Addr, pageURL, func() http.Handler { return handler(settings, pageServer.session) }, settings.tilesErr)
+	return pageServer.Start(settings.Addr, pageURL, func() http.Handler { return handler(settings, pageServer.session) }, settings.tilesErr, settings.Logger)
 }
 
 // pageURL is the address to open the page at. A server listening on every

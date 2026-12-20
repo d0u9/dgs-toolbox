@@ -2,6 +2,7 @@ package conf
 
 import (
 	confsettings "dgs-toolbox/internal/apps/conf/settings"
+	"log/slog"
 	"path/filepath"
 	"slices"
 
@@ -134,8 +135,9 @@ func New() dgsapp.App {
 				New: func() tea.Model {
 					return newInspectModel("", "")
 				},
-				NewWithConfig: func(global config.Config) tea.Model {
+				NewWithConfig: func(global config.Config, logger *slog.Logger) tea.Model {
 					m := newInspectModel(confsettings.Of(global).ConfRoot(), confsettings.Of(global).ConfSecrets())
+					m.logger = logger
 					m.exportDir = confsettings.Of(global).ConfExportDir()
 					m.bundleBase = configBundleOptions(global)
 					if m.migration != nil {

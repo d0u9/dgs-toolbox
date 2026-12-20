@@ -52,16 +52,16 @@ func same(t *testing.T, c *Cache, root string) {
 
 func TestRebuiltFromSidecarsMatches(t *testing.T) {
 	root, dir := newTree(t, "A", "B"), t.TempDir()
-	same(t, New(testStore(t, root), dir), root)
+	same(t, New(testStore(t, root), dir, nil), root)
 	// A second run takes the kept file, and answers the same.
-	same(t, New(testStore(t, root), dir), root)
+	same(t, New(testStore(t, root), dir, nil), root)
 	os.RemoveAll(dir)
-	same(t, New(testStore(t, root), dir), root)
+	same(t, New(testStore(t, root), dir, nil), root)
 }
 
 func TestAMissingMarkIsWritten(t *testing.T) {
 	root := newTree(t, "A")
-	if _, err := New(testStore(t, root), "").Items(); err != nil {
+	if _, err := New(testStore(t, root), "", nil).Items(); err != nil {
 		t.Fatal(err)
 	}
 	if token, _ := testStore(t, root).ReadChangeMark(); token == "" {
@@ -71,7 +71,7 @@ func TestAMissingMarkIsWritten(t *testing.T) {
 
 func TestWroteReadsOnlyTheItemsNamed(t *testing.T) {
 	root := newTree(t, "B")
-	c := New(testStore(t, root), t.TempDir())
+	c := New(testStore(t, root), t.TempDir(), nil)
 	same(t, c, root)
 	write(t, root, "A", "new")
 	write(t, root, "C", "new")
@@ -89,7 +89,7 @@ func TestWroteReadsOnlyTheItemsNamed(t *testing.T) {
 
 func TestAChangeElsewhereIsSeenByItsMark(t *testing.T) {
 	root := newTree(t, "A")
-	c := New(testStore(t, root), "")
+	c := New(testStore(t, root), "", nil)
 	same(t, c, root)
 	write(t, root, "A", "elsewhere")
 	// Without a new mark the cache does not look.
@@ -104,13 +104,13 @@ func TestAChangeElsewhereIsSeenByItsMark(t *testing.T) {
 
 func TestAnUnreadableOrOtherFileIsRebuilt(t *testing.T) {
 	root, dir := newTree(t, "A"), t.TempDir()
-	c := New(testStore(t, root), dir)
+	c := New(testStore(t, root), dir, nil)
 	same(t, c, root)
 	for _, content := range []string{"not json", `{"version":999}`} {
 		if err := os.WriteFile(c.file, []byte(content), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		same(t, New(testStore(t, root), dir), root)
+		same(t, New(testStore(t, root), dir, nil), root)
 	}
 	if _, err := os.Stat(filepath.Dir(c.file)); err != nil {
 		t.Fatal(err)
@@ -119,7 +119,7 @@ func TestAnUnreadableOrOtherFileIsRebuilt(t *testing.T) {
 
 func TestACopyChangedLeavesTheCache(t *testing.T) {
 	root := newTree(t, "A")
-	c := New(testStore(t, root), "")
+	c := New(testStore(t, root), "", nil)
 	items, _ := c.Items()
 	items[0].Fields["issuer"] = "changed"
 	same(t, c, root)
@@ -141,9 +141,9 @@ func TestInPlaceCacheRebuildPreservesPaths(t *testing.T) {
 	if _, err := st.WriteChangeMark(); err != nil {
 		t.Fatal(err)
 	}
-	c := New(st, dir)
+	c := New(st, dir, nil)
 	same(t, c, root)
-	same(t, New(st, dir), root)
+	same(t, New(st, dir, nil), root)
 	for _, version := range []int{Version - 1, Version} {
 		bad := item
 		bad.Revisions = []tree.Revision{{Digest: "digest", Path: "../outside.pdf"}}
@@ -154,10 +154,28 @@ func TestInPlaceCacheRebuildPreservesPaths(t *testing.T) {
 		if err := os.WriteFile(c.file, data, 0600); err != nil {
 			t.Fatal(err)
 		}
-		same(t, New(st, dir), root)
+		same(t, New(st, dir, nil), root)
 	}
 	if err := os.Remove(c.file); err != nil {
 		t.Fatal(err)
 	}
-	same(t, New(st, dir), root)
+	same(t, New(st, dir, nil), root)
+}
+
+func TestSaveFailureReportsAndKeepsItems(t *testing.T) {
+	root := newTree(t, "A")
+	file := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(file, []byte("not a directory"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var reported []error
+	c := New(testStore(t, root), file, func(err error) { reported = append(reported, err) })
+	same(t, c, root)
+	if len(reported) != 1 {
+		t.Fatalf("reported %d errors", len(reported))
+	}
+	same(t, c, root)
+	if len(reported) != 1 {
+		t.Fatal("in-memory cache was lost")
+	}
 }

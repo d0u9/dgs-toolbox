@@ -59,7 +59,7 @@ func BenchmarkImportCacheUpdate(b *testing.B) {
 					b.Fatal(err)
 				}
 			}
-			cache := itemcache.New(st, filepath.Join(b.TempDir(), "cache"))
+			cache := itemcache.New(st, filepath.Join(b.TempDir(), "cache"), nil)
 			if _, err := cache.Items(); err != nil {
 				b.Fatal(err)
 			}

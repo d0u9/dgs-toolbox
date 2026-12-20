@@ -394,7 +394,7 @@ func TestMultipleProgressPreservesInterleavedTargets(t *testing.T) {
 func TestPhotoConfigInitializesAllDestinations(t *testing.T) {
 	var configured config.Config
 	photosettings.Part.Set(&configured, photosettings.Photo{Import: photosettings.PhotoImport{Source: "/card", Dest: []string{"/library-a", "/library-b"}}})
-	m := New().Commands[0].NewWithConfig(configured).(importModel)
+	m := New().Commands[0].NewWithConfig(configured, nil).(importModel)
 	roots := m.destinationRoots()
 	if len(roots) != 2 || roots[0] != "/library-a" || roots[1] != "/library-b" {
 		t.Fatalf("roots = %q", roots)
@@ -406,7 +406,7 @@ func TestPhotoConfigInitializesAllDestinations(t *testing.T) {
 	if photosettings.Part.Get(configured).Import.Dest[1] != "/library-b" {
 		t.Fatal("session mutated configuration")
 	}
-	empty := New().Commands[0].NewWithConfig(config.Config{}).(importModel)
+	empty := New().Commands[0].NewWithConfig(config.Config{}, nil).(importModel)
 	if len(empty.destinationRoots()) != 1 || empty.paths[destinationField] == "" {
 		t.Fatal("missing destinations did not retain default")
 	}

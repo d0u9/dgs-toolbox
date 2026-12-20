@@ -153,7 +153,7 @@ func (a api) addPhoto(w http.ResponseWriter, r *http.Request) {
 		webui.WriteError(w, statusFor(err), err)
 		return
 	}
-	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxPhotoUpload))
+	data, err := io.ReadAll(webui.MaxBytesReader(w, r.Body, maxPhotoUpload))
 	if err != nil {
 		webui.WriteError(w, http.StatusRequestEntityTooLarge, err)
 		return

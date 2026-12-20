@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	docweb "dgs-toolbox/internal/apps/doc/web"
-	"dgs-toolbox/internal/desktop"
 	"dgs-toolbox/internal/tui/shortcuts"
 	"dgs-toolbox/internal/tui/workspace"
 
@@ -28,6 +27,8 @@ var (
 	)
 )
 
+type browserOpenedMsg struct{ err error }
+
 type servedMsg struct {
 	url string
 	err error
@@ -35,6 +36,7 @@ type servedMsg struct {
 
 // Model is dgs doc: it starts the page and says where it is.
 type Model struct {
+	openErr  error
 	settings docweb.Settings
 	url      string
 	err      error
@@ -58,14 +60,15 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
+	case browserOpenedMsg:
+		m.openErr = msg.err
 	case servedMsg:
 		m.url, m.err = msg.url, msg.err
 	case tea.KeyMsg:
 		if msg.String() == "o" && m.url != "" {
 			url := m.url
 			return m, func() tea.Msg {
-				_ = desktop.Open(url)
-				return nil
+				return browserOpenedMsg{err: workspace.OpenPage(url, m.settings.Logger)}
 			}
 		}
 	}
@@ -95,6 +98,9 @@ func (m Model) View() string {
 		lines = append(lines, hintStyle.Render("Starting the local page…"))
 	default:
 		lines = append(lines, label("Page")+m.url)
+	}
+	if m.openErr != nil {
+		lines = append(lines, warnStyle.Render("Open page failed: "+m.openErr.Error()))
 	}
 	for i, tree := range trees {
 		lines = append(lines, label(labels[i])+tree.Root)

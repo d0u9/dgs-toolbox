@@ -18,5 +18,5 @@ func main() {
 		fmt.Fprintln(os.Stderr, "mockcapture:", err)
 		os.Exit(1)
 	}
-	fmt.Println("wrote", root)
+	fmt.Fprintln(os.Stdout, "wrote", root)
 }

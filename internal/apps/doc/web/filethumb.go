@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"dgs-toolbox/internal/doc/filethumb"
 	"dgs-toolbox/internal/doc/tree"
+	"dgs-toolbox/internal/webui"
 	imagejpeg "image/jpeg"
 	"net/http"
 )
@@ -39,10 +40,10 @@ func (s server) fileThumbnail(w http.ResponseWriter, r *http.Request) {
 		}
 		jpeg, err = filethumb.Render(p)
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusNotImplemented)
+			webui.WritePlainError(w, http.StatusNotImplemented, err)
 			return
 		}
-		_ = s.pictures.store.Save(digest, 1, "file", jpeg)
+		s.pictures.save(digest, 1, "file", jpeg)
 	}
 	w.Header().Set("Content-Type", "image/jpeg")
 	_, _ = w.Write(jpeg)

@@ -46,6 +46,7 @@ type job struct {
 
 // Reader reads pages through a queue.
 type Reader struct {
+	report   func(error)
 	read     ReadFunc
 	store    textcache.Store
 	maxPages int
@@ -63,14 +64,14 @@ type Reader struct {
 // New starts a Reader with workers goroutines. A Store with no Dir keeps
 // nothing on disk; maxPages bounds reading in advance, zero or less using
 // ocr.DefaultMaxPages; workers zero or less uses DefaultWorkers.
-func New(read ReadFunc, store textcache.Store, maxPages, workers int) *Reader {
+func New(read ReadFunc, store textcache.Store, maxPages, workers int, report func(error)) *Reader {
 	if maxPages <= 0 {
 		maxPages = ocr.DefaultMaxPages
 	}
 	if workers <= 0 {
 		workers = DefaultWorkers
 	}
-	r := &Reader{read: read, store: store, maxPages: maxPages, jobs: map[key]*job{}, counts: map[string]int{}}
+	r := &Reader{report: report, read: read, store: store, maxPages: maxPages, jobs: map[key]*job{}, counts: map[string]int{}}
 	r.wake = sync.NewCond(&r.mu)
 	r.workers.Add(workers)
 	for range workers {
@@ -203,8 +204,10 @@ func (r *Reader) work() {
 		r.mu.Unlock()
 
 		j.page, j.count, j.err = r.read(j.path, j.key.page)
-		if j.err == nil {
-			_ = r.store.Save(j.digest, j.key.page, j.count, j.page)
+		if j.err == nil && r.store.Dir != "" {
+			if err := r.store.Save(j.digest, j.key.page, j.count, j.page); err != nil && r.report != nil {
+				r.report(err)
+			}
 		}
 
 		r.mu.Lock()

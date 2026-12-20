@@ -24,12 +24,12 @@ func (s server) links(w http.ResponseWriter, r *http.Request) {
 	}
 	templates, err := s.documents.LoadTemplates()
 	if err != nil {
-		webui.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		webui.WriteError(w, http.StatusInternalServerError, err)
 		return
 	}
 	items, err := s.items.Items()
 	if err != nil {
-		webui.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		webui.WriteError(w, http.StatusInternalServerError, err)
 		return
 	}
 	var field *tree.Field

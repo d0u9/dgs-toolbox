@@ -3,6 +3,7 @@ package doc
 import (
 	docsettings "dgs-toolbox/internal/apps/doc/settings"
 	"fmt"
+	"log/slog"
 	"strconv"
 
 	dgsapp "dgs-toolbox/internal/app"
@@ -81,15 +82,17 @@ func New() dgsapp.App {
 }
 
 func command() dgsapp.Command {
-	build := func(global config.Config) tea.Model {
-		return NewModel(docweb.SettingsFrom(global))
+	build := func(global config.Config, logger *slog.Logger) tea.Model {
+		settings := docweb.SettingsFrom(global)
+		settings.Logger = logger
+		return NewModel(settings)
 	}
 	return dgsapp.Command{
 		ID:            "doc",
 		Help:          docHelp,
 		Name:          "Doc",
 		Description:   "Start the local page for the document tree.",
-		New:           func() tea.Model { return build(config.Default()) },
+		New:           func() tea.Model { return build(config.Default(), nil) },
 		NewWithConfig: build,
 		Flags: []dgsapp.Flag{{
 			Name:  "root",
