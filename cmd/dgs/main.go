@@ -1,9 +1,7 @@
 package main
 
 import (
-	"dgs-toolbox/internal/config"
 	"dgs-toolbox/internal/logging"
-	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -23,35 +21,36 @@ func main() {
 	}
 }
 
-func execute() (err error) {
+func execute() error {
 	registry := apps.All()
-	logger := logging.OrDiscard(nil)
-	closeLog := func() error { return nil }
-	start := func(global config.Config) {
-		logger, closeLog = openLogger(dgsapp.ShellPart.Get(global).Log, os.Stderr)
-		log.SetOutput(logging.StandardLogWriter(logger.Handler()))
-		log.SetFlags(0)
-	}
-	defer func() { err = errors.Join(err, closeLog()) }()
 	run := func(launch dgsapp.Launch) error {
 		global, err := dgsapp.ConfigRegistry(registry).LoadFor(launch.ConfigPath, launch.App)
 		if err != nil {
 			return err
 		}
-		start(global)
+		logger, closeLog := openLogger(dgsapp.ShellPart.Get(global).Log, os.Stderr)
+		defer closeLog()
+		log.SetOutput(logging.StandardLogWriter(logger.Handler()))
+		log.SetFlags(0)
 		launch.Logger = logger
 		logger.Info("TUI started")
 		defer logger.Info("TUI stopped")
 		return tui.Run(registry, launch, global)
 	}
-	return cli.NewRootCommand(registry, run, start).Execute()
+	return cli.NewRootCommand(registry, run).Execute()
 }
 
-func openLogger(settings logging.Settings, warnings io.Writer) (*slog.Logger, func() error) {
+// openLogger returns the diagnostic log and what closes it. The log is
+// discardable, so its failures are warnings and never the command's result.
+func openLogger(settings logging.Settings, warnings io.Writer) (*slog.Logger, func()) {
 	logger, file, err := logging.Open(settings)
 	if err != nil {
 		fmt.Fprintln(warnings, "Cannot open diagnostic log; continuing without logging:", logging.SafeError(err))
-		return logging.OrDiscard(nil), func() error { return nil }
+		return logging.OrDiscard(nil), func() {}
 	}
-	return logger, file.Close
+	return logger, func() {
+		if err := file.Close(); err != nil {
+			fmt.Fprintln(warnings, "Diagnostic log is incomplete:", logging.SafeError(err))
+		}
+	}
 }

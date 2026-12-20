@@ -1,6 +1,7 @@
 package tree
 
 import (
+	"dgs-toolbox/internal/diagnostic"
 	"dgs-toolbox/internal/doc/country"
 
 	"fmt"
@@ -479,7 +480,7 @@ func (st *Store) loadRawTemplates() ([]Template, error) {
 func (st *Store) LoadTemplates() ([]Template, error) {
 	all, err := st.LoadAllTemplates()
 	if err != nil {
-		return nil, err
+		return nil, diagnostic.WithReason(err, "Document templates cannot be read")
 	}
 	return slices.DeleteFunc(all, func(t Template) bool { return t.Abstract }), nil
 }

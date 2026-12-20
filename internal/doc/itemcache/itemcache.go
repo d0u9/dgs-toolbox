@@ -7,6 +7,7 @@ package itemcache
 
 import (
 	"crypto/sha256"
+	"dgs-toolbox/internal/diagnostic"
 	"encoding/hex"
 	"encoding/json"
 	"os"
@@ -143,7 +144,7 @@ func (c *Cache) rebuild(token string) error {
 	items, err := c.store.LoadItems()
 	if err != nil {
 		c.loaded = false
-		return err
+		return diagnostic.WithReason(err, "Document sidecars cannot be read")
 	}
 	if token == "" {
 		if token, err = c.store.WriteChangeMark(); err != nil {

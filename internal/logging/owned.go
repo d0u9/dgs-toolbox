@@ -1,74 +1,94 @@
 package logging
 
 import (
-	"bytes"
-	"dgs-toolbox/internal/atomicfile"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
+	"sync"
+
+	"dgs-toolbox/internal/atomicfile"
 )
 
 const logMarker = "{\"level\":\"INFO\",\"msg\":\"DGS diagnostic log\",\"dgs_log\":1}\n"
 
 var errUnowned = errors.New("log file has no dgs ownership marker")
-var errUnsafeFile = errors.New("log file is not a private regular file owned by the current user")
 
-// openOwned never modifies an existing file before validating ownership.
-func openOwned(path, marker string, create bool) (*os.File, bool, error) {
-	file, err := openPrivate(path, false)
-	if errors.Is(err, fs.ErrNotExist) && create {
-		file, err = openPrivate(path, true)
-		if err == nil {
-			if _, err = file.WriteString(marker); err != nil {
-				return nil, false, errors.Join(err, file.Close())
-			}
-			return file, true, nil
-		}
-		if errors.Is(err, fs.ErrExist) {
-			file, err = openPrivate(path, false)
-		}
-	}
-	if err != nil {
-		return nil, false, err
-	}
-	prefix := make([]byte, len(marker))
-	if _, err := file.ReadAt(prefix, 0); err != nil || !bytes.Equal(prefix, []byte(marker)) {
-		return nil, false, errors.Join(errUnowned, file.Close())
-	}
-	return file, false, nil
+// Log is the open log file. It keeps the first write failure for Close,
+// because slog drops the errors of its handler.
+type Log struct {
+	mu      sync.Mutex
+	file    *os.File
+	failure error
 }
 
-func checkIdentity(path string, file *os.File) error {
-	actual, err := file.Stat()
-	if err != nil {
-		return err
+func (l *Log) Write(data []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	n, err := l.file.Write(data)
+	if l.failure == nil {
+		l.failure = err
 	}
-	current, err := os.Lstat(path)
-	if err != nil {
-		return err
-	}
-	if !current.Mode().IsRegular() || !os.SameFile(actual, current) {
-		return errUnsafeFile
-	}
-	return nil
+	return n, err
 }
 
-func rotateOwned(path string, current *os.File) error {
-	if err := checkIdentity(path, current); err != nil {
-		return err
-	}
-	previous, _, err := openOwned(path+".1", logMarker, false)
-	if errors.Is(err, fs.ErrNotExist) {
-		return atomicfile.MoveExclusive(path, path+".1")
-	}
+func (l *Log) Close() error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return errors.Join(l.failure, l.file.Close())
+}
+
+// openLog opens the log for appending, after rotating one above limit.
+// ponytail: no lock between processes. One that is running keeps appending to
+// the file another rotated; lock each write if that ever matters.
+func openLog(path string, limit int64) (*os.File, error) {
+	file, err := openOwned(path, os.O_RDWR|os.O_APPEND|os.O_CREATE)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if err := checkIdentity(path+".1", previous); err != nil {
-		return errors.Join(err, previous.Close())
+	info, err := file.Stat()
+	if err != nil {
+		return nil, errors.Join(err, file.Close())
 	}
-	if err := previous.Close(); err != nil {
-		return err
+	if info.Size() <= max(limit, int64(len(logMarker))) {
+		return file, nil
 	}
-	return atomicfile.Replace(path, path+".1")
+	if err := file.Close(); err != nil {
+		return nil, err
+	}
+	previous, err := openOwned(path+".1", os.O_RDWR|os.O_APPEND)
+	if err == nil {
+		err = previous.Close()
+	}
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	if err := atomicfile.Replace(path, path+".1"); err != nil {
+		return nil, err
+	}
+	return openOwned(path, os.O_RDWR|os.O_APPEND|os.O_CREATE)
+}
+
+// openOwned refuses a file that does not start with the marker, unchanged. An
+// empty file, or one holding only the start of the marker, is a new one or an
+// interrupted creation: the rest is written.
+func openOwned(path string, flags int) (*os.File, error) {
+	file, err := os.OpenFile(path, flags, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	prefix := make([]byte, len(logMarker))
+	n, err := file.ReadAt(prefix, 0)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return nil, errors.Join(err, file.Close())
+	}
+	if string(prefix[:n]) != logMarker[:n] {
+		return nil, errors.Join(errUnowned, file.Close())
+	}
+	if n < len(logMarker) {
+		if _, err := file.WriteString(logMarker[n:]); err != nil {
+			return nil, errors.Join(err, file.Close())
+		}
+	}
+	return file, nil
 }

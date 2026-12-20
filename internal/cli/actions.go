@@ -43,20 +43,12 @@ func newActionCommand(action dgsapp.Action, part string, cfg commandConfig, work
 	sub.RunE = func(cmd *cobra.Command, args []string) error {
 		flags := options.given(cmd)
 		if action.RunWithConfig == nil {
-			if cfg.start != nil {
-				global, err := cfg.registry.LoadFor(*cfg.path, "")
-				if err != nil {
-					return err
-				}
-				cfg.startLogging(global)
-			}
 			return action.Run(cmd.InOrStdin(), cmd.OutOrStdout(), args, flags)
 		}
 		global, err := cfg.loadWithFlags(cmd, part, workspace)
 		if err != nil {
 			return err
 		}
-		cfg.startLogging(global)
 		return action.RunWithConfig(cmd.InOrStdin(), cmd.OutOrStdout(), cmd.ErrOrStderr(), args, flags, global)
 	}
 	addActionFlagCompletions(sub, action.Flags, cfg, part, workspace)

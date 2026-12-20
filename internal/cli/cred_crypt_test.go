@@ -42,7 +42,7 @@ func TestCredCryptCLI(t *testing.T) {
 	t.Setenv(config.EnvPath, filepath.Join(root, "conf"))
 	run := func(args ...string) (string, error) {
 		t.Helper()
-		cmd := NewRootCommand(apps.All(), func(dgsapp.Launch) error { t.Fatal("CLI launched TUI"); return nil }, nil)
+		cmd := NewRootCommand(apps.All(), func(dgsapp.Launch) error { t.Fatal("CLI launched TUI"); return nil })
 		var out bytes.Buffer
 		cmd.SetOut(&out)
 		cmd.SetErr(&out)

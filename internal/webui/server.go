@@ -46,7 +46,7 @@ func (s *Server) start(listen func() (net.Listener, error), pageURL func(*net.TC
 }
 
 func (s *Server) serve(listener net.Listener, handler http.Handler, logger *slog.Logger) {
-	server := http.Server{Handler: logResponses(handler, logger), ErrorLog: log.New(serverDiagnostics{logger: logger}, "", 0)}
+	server := http.Server{Handler: logResponses(handler, logger), ErrorLog: log.New(logging.StandardLogWriter(logger.Handler()), "", 0)}
 	if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		logger.Error("HTTP server failed", "error", logging.SafeError(err))
 		s.mu.Lock()

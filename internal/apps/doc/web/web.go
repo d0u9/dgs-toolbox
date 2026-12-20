@@ -199,8 +199,10 @@ func Handler(settings Settings) http.Handler {
 	// Each tree has its own API; a request names its tree by ?tree=, and
 	// one that names none is the first tree's.
 	apis := map[string]http.Handler{}
-	for _, t := range trees {
+	for i, t := range trees {
 		s := shared
+		// The tree's place in the configuration; its name and root are private.
+		s.logger = logger.With("tree", i+1)
 		s.root, s.name = t.Root, t.Name
 		s.documents, s.treeError = tree.Open(t.Root)
 		if s.documents != nil {

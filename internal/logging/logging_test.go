@@ -122,50 +122,6 @@ func TestLogRejectsUnownedRotation(t *testing.T) {
 	}
 }
 
-func TestLogRejectsHardLinkedFile(t *testing.T) {
-	settings := Defaults()
-	settings.File = filepath.Join(t.TempDir(), "log")
-	_, file, err := Open(settings)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := file.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Link(settings.File, settings.File+".link"); err != nil {
-		t.Skip(err)
-	}
-	if _, _, err := Open(settings); !errors.Is(err, errUnsafeFile) {
-		t.Fatalf("linked file = %v", err)
-	}
-}
-
-func TestActiveWriterTracksCurrentFileAfterRotation(t *testing.T) {
-	settings := Defaults()
-	settings.File = filepath.Join(t.TempDir(), "log")
-	settings.MaxBytes = 1
-	first, one, err := Open(settings)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer one.Close()
-	first.Info("before rotation")
-	second, two, err := Open(settings)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer two.Close()
-	first.Info("first after rotation")
-	second.Info("second after rotation")
-	current, err := os.ReadFile(settings.File)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Contains(current, []byte("first after rotation")) || !bytes.Contains(current, []byte("second after rotation")) || bytes.Contains(current, []byte("before rotation")) {
-		t.Fatalf("current = %s", current)
-	}
-}
-
 func TestConcurrentLogStarts(t *testing.T) {
 	settings := Defaults()
 	settings.File = filepath.Join(t.TempDir(), "log")
@@ -194,27 +150,6 @@ func TestConcurrentLogStarts(t *testing.T) {
 	}
 }
 
-func TestLogWriteFailureIsReportedAtClose(t *testing.T) {
-	settings := Defaults()
-	settings.File = filepath.Join(t.TempDir(), "log")
-	logger, session, err := Open(settings)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Remove(settings.File); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(settings.File, []byte("unrelated"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	logger.Warn("cannot append")
-	logger.Error("second failure")
-	err = session.Close()
-	if err == nil || strings.Count(err.Error(), "diagnostic log write failed") != 1 {
-		t.Fatalf("close=%v", err)
-	}
-}
-
 func TestSafeErrorKeepsOnlyDeclaredReason(t *testing.T) {
 	cause := errors.New("synthetic-secret")
 	err := fmt.Errorf("wrapper: %w", diagnostic.WithReason(cause, "Route request rejected"))
@@ -229,5 +164,52 @@ func TestSafeErrorKeepsOnlyDeclaredReason(t *testing.T) {
 	}
 	if SafeError(&json.SyntaxError{}) != "invalid JSON syntax" {
 		t.Fatal("JSON reason lost")
+	}
+}
+
+func TestSafeErrorAddsRecognizedCause(t *testing.T) {
+	err := diagnostic.WithReason(&os.PathError{Op: "open", Path: "private", Err: os.ErrPermission}, "Templates cannot be read")
+	if got := SafeError(err); got != "Templates cannot be read: permission denied" {
+		t.Fatalf("SafeError = %q", got)
+	}
+	if diagnostic.WithReason(nil, "unused") != nil {
+		t.Fatal("a nil error gained a reason")
+	}
+}
+
+func TestLogWriteFailureIsReportedAtClose(t *testing.T) {
+	settings := Defaults()
+	settings.File = filepath.Join(t.TempDir(), "log")
+	logger, session, err := Open(settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := session.file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	logger.Warn("cannot append")
+	if session.failure == nil || !errors.Is(session.Close(), session.failure) {
+		t.Fatal("write failure was lost")
+	}
+}
+
+func TestLogCompletesInterruptedCreation(t *testing.T) {
+	for _, held := range []string{"", logMarker[:5]} {
+		settings := Defaults()
+		settings.File = filepath.Join(t.TempDir(), "log")
+		if err := os.WriteFile(settings.File, []byte(held), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		_, session, err := Open(settings)
+		if err != nil {
+			t.Fatalf("holding %q: %v", held, err)
+		}
+		if err := session.Close(); err != nil {
+			t.Fatal(err)
+		}
+		data, err := os.ReadFile(settings.File)
+		if err != nil || string(data) != logMarker {
+			t.Fatalf("log = %q, %v", data, err)
+		}
 	}
 }

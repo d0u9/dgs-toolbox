@@ -129,13 +129,14 @@ A command with a discardable local cache has a `cache.dir` key. Empty is
 | `log.level` | `debug`, `info` (default), `warn`, or `error`. |
 | `log.max_bytes` | Positive rotation threshold in bytes, default `10485760`. |
 
-The shell appends JSON records to a private local file with mode `0600` on Unix
-and an owner-only ACL on Windows. The first JSON record identifies a dgs log.
-Existing files without that marker, files with additional hard links, and
-non-private files are refused without modification. At startup,
-a file above the threshold is rotated to `.1`, replacing a previous dgs
-rotation. The sibling `.lock` coordinates appends and rotation across dgs
-processes. These diagnostic files are discardable. If opening the log fails,
-the shell warns once before entering the TUI and continues without logging.
-A write failure during execution is reported once when the command exits,
-when its terminal workspace has closed.
+Terminal workspaces write this log; CLI actions and reports do not open it.
+The shell appends JSON records to a local file created with mode `0600`. The
+first record identifies a dgs log. An empty file, or one holding only the start
+of that record, is taken as an interrupted creation and completed. Any other
+file without it is refused without modification. At startup, a file above the
+threshold is rotated to `.1`, replacing a previous dgs rotation. A dgs already
+running keeps writing to the file it opened, even when another dgs rotates it
+or it is deleted. The log is discardable. If opening it fails, the shell warns
+once before entering the TUI and continues without logging. A write failure is
+reported once, as a warning, when the terminal workspace has closed; it does
+not change the exit status.

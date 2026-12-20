@@ -3,12 +3,13 @@
 package desktop
 
 import (
+	"dgs-toolbox/internal/diagnostic"
 	"dgs-toolbox/internal/processgate"
 )
 
 // Open opens a URL or file in its default application.
 func Open(target string) error {
-	return processgate.Desktop{}.Open(target)
+	return diagnostic.WithReason(processgate.Desktop{}.Open(target), "Desktop open failed")
 }
 
 // QuickLook previews a file in macOS Quick Look, or opens it in its default
@@ -20,5 +21,5 @@ func QuickLook(path string) error {
 // Reveal shows path in the file manager: selected inside its folder where the
 // file manager supports that (macOS, Windows), otherwise its folder opened.
 func Reveal(path string) error {
-	return processgate.Desktop{}.Reveal(path)
+	return diagnostic.WithReason(processgate.Desktop{}.Reveal(path), "File manager reveal failed")
 }

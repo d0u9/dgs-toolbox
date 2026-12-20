@@ -10,7 +10,7 @@ import (
 	"sort"
 	"strings"
 
-	"dgs-toolbox/internal/desktop"
+	"dgs-toolbox/internal/tui/workspace"
 	"dgs-toolbox/internal/webgraph"
 	"github.com/d0u9/rhumb/engine"
 	"github.com/d0u9/rhumb/inventory"
@@ -604,7 +604,7 @@ func (m InspectModel) openGraph() tea.Cmd {
 		if err != nil {
 			return graphOpenedMsg{err: err}
 		}
-		return graphOpenedMsg{err: desktop.Open(url)}
+		return graphOpenedMsg{err: workspace.OpenPage(url, m.logger)}
 	}
 }
 

@@ -29,7 +29,7 @@ func TestRepeatableActionFlagPreservesEachOccurrence(t *testing.T) {
 			return nil
 		},
 	}}}
-	command := NewRootCommand([]dgsapp.App{app}, func(dgsapp.Launch) error { return nil }, nil)
+	command := NewRootCommand([]dgsapp.App{app}, func(dgsapp.Launch) error { return nil })
 	command.SetArgs([]string{"example", "move", "--network", "from=network-4,to=network-8,address=10.0.1.8", "--network", "from=tailnet,address=10.0.2.8"})
 	if err := command.Execute(); err != nil {
 		t.Fatal(err)
@@ -59,7 +59,7 @@ func TestPhotoImportWithPathsRunsWithoutTUI(t *testing.T) {
 	command := NewRootCommand(apps.All(), func(dgsapp.Launch) error {
 		t.Fatal("CLI import launched TUI")
 		return nil
-	}, nil)
+	})
 	var output bytes.Buffer
 	command.SetOut(&output)
 	command.SetArgs([]string{"photo", "import", source, "--dest", targets[0], "--dest", targets[1], "--ext", "JPG"})
@@ -77,7 +77,7 @@ func TestPhotoImportFlagsWithoutSourceDoNotOpenTUI(t *testing.T) {
 	command := NewRootCommand(apps.All(), func(dgsapp.Launch) error {
 		t.Fatal("invalid CLI invocation launched TUI")
 		return nil
-	}, nil)
+	})
 	command.SetArgs([]string{"photo", "import", "--dest", "library"})
 	if err := command.Execute(); err == nil {
 		t.Fatal("missing source accepted")
@@ -111,7 +111,7 @@ func TestCommandRoutes(t *testing.T) {
 			command := NewRootCommand(apps.All(), func(launch dgsapp.Launch) error {
 				got = launch
 				return nil
-			}, nil)
+			})
 			command.SetArgs(test.args)
 			if err := command.Execute(); err != nil {
 				t.Fatalf("Execute() error = %v", err)
@@ -137,7 +137,7 @@ func TestVersionFlagDoesNotStartTUI(t *testing.T) {
 	command := NewRootCommand(apps.All(), func(dgsapp.Launch) error {
 		called = true
 		return nil
-	}, nil)
+	})
 	var output bytes.Buffer
 	command.SetOut(&output)
 	command.SetArgs([]string{"--version"})
@@ -159,7 +159,7 @@ func TestExportConfigFlagWritesDefaultsWithoutStartingTUI(t *testing.T) {
 	command := NewRootCommand(apps.All(), func(dgsapp.Launch) error {
 		called = true
 		return nil
-	}, nil)
+	})
 	var output bytes.Buffer
 	command.SetOut(&output)
 	command.SetArgs([]string{"--export-config", path})
@@ -184,7 +184,7 @@ func TestConfigFlagIsPassedToDirectCommandAndOverridesEnvironment(t *testing.T) 
 	command := NewRootCommand(apps.All(), func(launch dgsapp.Launch) error {
 		got = launch
 		return nil
-	}, nil)
+	})
 	command.SetArgs([]string{"photo", "import", "-c", "/tmp/explicit-config"})
 	if err := command.Execute(); err != nil {
 		t.Fatal(err)
@@ -202,7 +202,7 @@ func TestReportFlagWritesToStdoutWithoutStartingTUI(t *testing.T) {
 	command := NewRootCommand(apps.All(), func(dgsapp.Launch) error {
 		called = true
 		return nil
-	}, nil)
+	})
 	var output bytes.Buffer
 	command.SetOut(&output)
 	// The recipes are files, so an installation that has not been given them
@@ -230,7 +230,7 @@ func TestAppCommandStillLaunchesWhenNoReportIsRequested(t *testing.T) {
 	command := NewRootCommand(apps.All(), func(launch dgsapp.Launch) error {
 		got = launch
 		return nil
-	}, nil)
+	})
 	command.SetArgs([]string{"capture"})
 	if err := command.Execute(); err != nil {
 		t.Fatal(err)
@@ -261,7 +261,7 @@ func TestEveryRegisteredCommandHasUsageHelp(t *testing.T) {
 	for _, path := range paths {
 		t.Run(strings.Join(path, "/"), func(t *testing.T) {
 			var output bytes.Buffer
-			command := NewRootCommand(apps.All(), func(dgsapp.Launch) error { t.Fatal("help launched a workspace"); return nil }, nil)
+			command := NewRootCommand(apps.All(), func(dgsapp.Launch) error { t.Fatal("help launched a workspace"); return nil })
 			command.SetOut(&output)
 			command.SetErr(&output)
 			command.SetArgs(append(append([]string(nil), path...), "--help"))
@@ -289,7 +289,7 @@ func TestActionAndWorkspaceMayNotShareAFlagName(t *testing.T) {
 			t.Fatal("a shared flag name was accepted silently")
 		}
 	}()
-	NewRootCommand([]dgsapp.App{app}, func(dgsapp.Launch) error { return nil }, nil)
+	NewRootCommand([]dgsapp.App{app}, func(dgsapp.Launch) error { return nil })
 }
 
 func TestSameNameActionAndWorkspaceRouteByArgumentsAndFlags(t *testing.T) {
@@ -317,7 +317,7 @@ func TestSameNameActionAndWorkspaceRouteByArgumentsAndFlags(t *testing.T) {
 			command := NewRootCommand([]dgsapp.App{app}, func(launch dgsapp.Launch) error {
 				launched = launch
 				return nil
-			}, nil)
+			})
 			command.SetArgs(append([]string{"example", "run"}, test.args...))
 			if err := command.Execute(); err != nil {
 				t.Fatal(err)
@@ -346,15 +346,9 @@ func TestActionGroupUsesExplicitConfigurationAndWritesToStdout(t *testing.T) {
 				return err
 			}}},
 	}}}
-	started := 0
 	command := NewRootCommand([]dgsapp.App{app}, func(dgsapp.Launch) error {
 		t.Fatal("a grouped action launched a workspace")
 		return nil
-	}, func(global config.Config) {
-		if global.Dir() != dir {
-			t.Fatal("logger received wrong configuration")
-		}
-		started++
 	})
 	var output, diagnostics bytes.Buffer
 	command.SetOut(&output)
@@ -363,8 +357,8 @@ func TestActionGroupUsesExplicitConfigurationAndWritesToStdout(t *testing.T) {
 	if err := command.Execute(); err != nil {
 		t.Fatal(err)
 	}
-	if started != 1 || diagnostics.String() != "plan" {
-		t.Fatalf("logging start = %d, stderr = %q", started, diagnostics.String())
+	if diagnostics.String() != "plan" {
+		t.Fatalf("stderr = %q", diagnostics.String())
 	}
 	if output.String() != dir {
 		t.Fatalf("grouped action output = %q, want the explicit configuration dir", output.String())
@@ -405,7 +399,7 @@ func TestWorkspaceOverrideReachesReportsAndMergedActions(t *testing.T) {
 			command := NewRootCommand([]dgsapp.App{test.app}, func(dgsapp.Launch) error {
 				t.Fatal("report or action launched a workspace")
 				return nil
-			}, nil)
+			})
 			var output bytes.Buffer
 			command.SetOut(&output)
 			command.SetArgs(test.args)
@@ -433,7 +427,7 @@ func TestPhotoImportPreviewAndCleanupFlagsRunWithoutTUI(t *testing.T) {
 	}
 	run := func(extra ...string) string {
 		t.Helper()
-		command := NewRootCommand(apps.All(), func(dgsapp.Launch) error { t.Fatal("CLI launched TUI"); return nil }, nil)
+		command := NewRootCommand(apps.All(), func(dgsapp.Launch) error { t.Fatal("CLI launched TUI"); return nil })
 		var output bytes.Buffer
 		command.SetOut(&output)
 		command.SetArgs(append([]string{"photo", "import", source, "--dest", target}, extra...))
@@ -461,7 +455,7 @@ func TestBoxCommandIsRemoved(t *testing.T) {
 	command := NewRootCommand(apps.All(), func(dgsapp.Launch) error {
 		t.Fatal("removed Box command opened a TUI")
 		return nil
-	}, nil)
+	})
 	command.SetOut(&bytes.Buffer{})
 	command.SetErr(&bytes.Buffer{})
 	command.SetArgs([]string{"box"})
@@ -480,7 +474,7 @@ func TestActionReceivesWhichFlagsWereGiven(t *testing.T) {
 			return nil
 		},
 	}}}
-	command := NewRootCommand([]dgsapp.App{app}, func(dgsapp.Launch) error { return nil }, nil)
+	command := NewRootCommand([]dgsapp.App{app}, func(dgsapp.Launch) error { return nil })
 	command.SetArgs([]string{"example", "run", "--dest", "/a", "--workers", "1"})
 	if err := command.Execute(); err != nil {
 		t.Fatal(err)
@@ -510,7 +504,7 @@ func TestPhotoImportProfileRunsWithoutSourceArgument(t *testing.T) {
 	command := NewRootCommand(apps.All(), func(dgsapp.Launch) error {
 		t.Fatal("--profile launched TUI")
 		return nil
-	}, nil)
+	})
 	var output bytes.Buffer
 	command.SetOut(&output)
 	command.SetArgs([]string{"photo", "import", "--profile", "card"})
@@ -533,7 +527,7 @@ func TestPhotoImportProfileAloneListsProfiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	run := func(args ...string) (string, error) {
-		command := NewRootCommand(apps.All(), func(dgsapp.Launch) error { t.Fatal("launched TUI"); return nil }, nil)
+		command := NewRootCommand(apps.All(), func(dgsapp.Launch) error { t.Fatal("launched TUI"); return nil })
 		var output bytes.Buffer
 		command.SetOut(&output)
 		command.SetErr(&output)
@@ -569,7 +563,7 @@ func TestActionFlagCompletionAppliesWorkspaceFlags(t *testing.T) {
 			}}},
 			Run: func(io.Reader, io.Writer, []string, dgsapp.Flags) error { return nil }}},
 	}
-	command := NewRootCommand([]dgsapp.App{app}, func(dgsapp.Launch) error { return nil }, nil)
+	command := NewRootCommand([]dgsapp.App{app}, func(dgsapp.Launch) error { return nil })
 	var out bytes.Buffer
 	command.SetOut(&out)
 	command.SetArgs([]string{"__complete", "example", "run", "--root", "example-root", "--dest", ""})
@@ -586,7 +580,7 @@ func TestActionFlagCompletionAppliesWorkspaceFlags(t *testing.T) {
 func TestDirectAppWorkspaceFlagsReachActions(t *testing.T) {
 	t.Setenv(config.EnvPath, t.TempDir())
 	root, secrets := filepath.Join(t.TempDir(), "root"), filepath.Join(t.TempDir(), "secrets")
-	command := NewRootCommand(apps.All(), func(dgsapp.Launch) error { return nil }, nil)
+	command := NewRootCommand(apps.All(), func(dgsapp.Launch) error { return nil })
 	command.SetOut(io.Discard)
 	command.SetArgs([]string{"conf", "init", root, "--secrets", secrets})
 	if err := command.Execute(); err != nil {
@@ -601,7 +595,7 @@ func TestDirectAppWorkspaceFlagsReachActions(t *testing.T) {
 // sets the page's port, and doc's actions refuse it.
 func TestWorkspaceFlagWithoutActionsStaysOffActions(t *testing.T) {
 	t.Setenv(config.EnvPath, t.TempDir())
-	command := NewRootCommand(apps.All(), func(dgsapp.Launch) error { return nil }, nil)
+	command := NewRootCommand(apps.All(), func(dgsapp.Launch) error { return nil })
 	command.SetOut(io.Discard)
 	command.SetErr(io.Discard)
 	command.SetArgs([]string{"doc", "verify", "--port", "1"})

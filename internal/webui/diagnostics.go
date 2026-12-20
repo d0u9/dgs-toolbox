@@ -1,11 +1,13 @@
 package webui
 
 import (
-	"bytes"
 	"dgs-toolbox/internal/logging"
 	"fmt"
 	"log/slog"
 	"net/http"
+	"path"
+	"runtime"
+	"strings"
 )
 
 // responseLog tracks the final status and an error supplied by WriteError.
@@ -32,15 +34,6 @@ func (w *responseLog) Write(data []byte) (int, error) {
 	return w.ResponseWriter.Write(data)
 }
 
-// FlushError preserves the status committed by a response controller flush.
-func (w *responseLog) FlushError() error {
-	err := http.NewResponseController(w.ResponseWriter).Flush()
-	if err == nil && w.status == 0 {
-		w.status = http.StatusOK
-	}
-	return err
-}
-
 func (w *responseLog) recordError(err error) {
 	if w.status == 0 {
 		w.err = err
@@ -61,18 +54,18 @@ func (w *responseLog) finish(r *http.Request, logger *slog.Logger) {
 	failure := recover()
 	if failure == nil || failure == http.ErrAbortHandler {
 		if w.status >= 500 {
-			w.log(r, logger, "HTTP request failed", logging.SafeError(w.err))
+			w.log(r, logger, "HTTP request failed", logging.SafeError(w.err), nil)
 		}
 		if failure != nil {
 			panic(http.ErrAbortHandler)
 		}
 		return
 	}
-	w.log(r, logger, "HTTP handler panic", fmt.Sprintf("%T", failure))
+	w.log(r, logger, "HTTP handler panic", fmt.Sprintf("%T", failure), panicFrames())
 	panic(http.ErrAbortHandler)
 }
 
-func (w *responseLog) log(r *http.Request, logger *slog.Logger, message, detail string) {
+func (w *responseLog) log(r *http.Request, logger *slog.Logger, message, detail string, stack []string) {
 	fields := []any{"method", r.Method, "path", r.URL.Path}
 	if w.status != 0 {
 		fields = append(fields, "status", w.status)
@@ -80,19 +73,34 @@ func (w *responseLog) log(r *http.Request, logger *slog.Logger, message, detail 
 	if detail != "" {
 		fields = append(fields, "error", detail)
 	}
-	logger.Error(message, fields...)
+	if len(stack) > 0 {
+		fields = append(fields, "stack", stack)
+	}
+	level := slog.LevelError
+	if w.status == http.StatusNotImplemented {
+		level = slog.LevelWarn // unsupported here, not failed
+	}
+	logger.Log(r.Context(), level, message, fields...)
 }
 
-// serverDiagnostics receives net/http's unstructured diagnostics, which can
-// include arbitrary panic values, request data and stack arguments. Record
-// the event without copying that content to the diagnostic file.
-type serverDiagnostics struct{ logger *slog.Logger }
+// maxPanicFrames includes the few runtime frames of the panic itself.
+const maxPanicFrames = 24
 
-func (s serverDiagnostics) Write(data []byte) (int, error) {
-	if bytes.Contains(data, []byte("http: panic serving")) {
-		s.logger.Error("HTTP handler panic")
-	} else {
-		s.logger.Error("HTTP server diagnostic")
+// panicFrames names the functions and source lines that led to a panic. It
+// holds no argument values and no directories of the building machine.
+func panicFrames() []string {
+	counters := make([]uintptr, maxPanicFrames)
+	frames := runtime.CallersFrames(counters[:runtime.Callers(1, counters)])
+	var stack []string
+	panicking := false
+	for {
+		frame, more := frames.Next()
+		if panicking && !strings.HasPrefix(frame.Function, "runtime.") {
+			stack = append(stack, fmt.Sprintf("%s %s:%d", frame.Function, path.Base(frame.File), frame.Line))
+		}
+		panicking = panicking || frame.Function == "runtime.gopanic"
+		if !more {
+			return stack
+		}
 	}
-	return len(data), nil
 }

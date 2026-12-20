@@ -1,6 +1,7 @@
 package gpx
 
 import (
+	"dgs-toolbox/internal/diagnostic"
 	"dgs-toolbox/internal/geo/gpxedit"
 	"dgs-toolbox/internal/webui"
 	"encoding/json"
@@ -142,7 +143,7 @@ func (state *session) saveSidecar(path string, file sidecar.File) error {
 		return state.drafts.set(path, file)
 	}
 	if err := state.checkGPX(path); err != nil {
-		return err
+		return diagnostic.WithReason(err, "GPX file cannot be edited")
 	}
 	state.pending.set(path, file)
 	return nil
@@ -152,7 +153,8 @@ func (state *session) saveSidecar(path string, file sidecar.File) error {
 // GPX itself when dgs wrote it, and into the sidecar beside it otherwise.
 // Only saving calls this, and the file it writes for a GPX dgs did not write
 // is the sidecar, never the recording.
-func (state *session) writeSidecarNow(path string, file sidecar.File) error {
+func (state *session) writeSidecarNow(path string, file sidecar.File) (err error) {
+	defer func() { err = diagnostic.WithReason(err, "GPX edits cannot be written") }()
 	if isDraft(path) {
 		return state.drafts.set(path, file)
 	}

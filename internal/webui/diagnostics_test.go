@@ -2,6 +2,7 @@ package webui
 
 import (
 	"bytes"
+	"dgs-toolbox/internal/logging"
 	"encoding/json"
 	"errors"
 	"io"
@@ -63,7 +64,7 @@ func TestHTTPPanicEntersLog(t *testing.T) {
 		w.WriteHeader(http.StatusInternalServerError)
 		panic("private panic value")
 	}), logger))
-	server.Config.ErrorLog = log.New(serverDiagnostics{logger: logger}, "", 0)
+	server.Config.ErrorLog = log.New(logging.StandardLogWriter(logger.Handler()), "", 0)
 	server.Start()
 	defer server.Close()
 	response, err := server.Client().Get(server.URL)
@@ -74,7 +75,7 @@ func TestHTTPPanicEntersLog(t *testing.T) {
 		}
 	}
 	server.Close()
-	if !strings.Contains(records.String(), "HTTP handler panic") || strings.Contains(records.String(), "private panic value") || strings.Count(records.String(), "\n") != 1 {
+	if !strings.Contains(records.String(), "HTTP handler panic") || !strings.Contains(records.String(), "TestHTTPPanicEntersLog") || !strings.Contains(records.String(), "diagnostics_test.go:") || strings.Contains(records.String(), "private panic value") || strings.Count(records.String(), "\n") != 1 {
 		t.Fatalf("records = %s", records.String())
 	}
 }
@@ -97,19 +98,5 @@ func TestResponseLoggingPreservesRequestBodyLimit(t *testing.T) {
 	defer response.Body.Close()
 	if response.StatusCode != 413 || !response.Close {
 		t.Fatalf("status=%d close=%t", response.StatusCode, response.Close)
-	}
-}
-
-func TestFlushCommitsImplicitSuccess(t *testing.T) {
-	var records bytes.Buffer
-	logger := slog.New(slog.NewJSONHandler(&records, nil))
-	logResponses(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		if err := http.NewResponseController(w).Flush(); err != nil {
-			t.Fatal(err)
-		}
-		w.WriteHeader(500)
-	}), logger).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/test", nil))
-	if records.Len() != 0 {
-		t.Fatalf("false 500: %s", records.String())
 	}
 }

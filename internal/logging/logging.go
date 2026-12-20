@@ -63,37 +63,16 @@ func Open(s Settings) (*slog.Logger, *Log, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, nil, err
 	}
-	session, err := openSession(path, s.MaxBytes)
+	file, err := openLog(path, s.MaxBytes)
 	if err != nil {
 		return nil, nil, err
 	}
+	session := &Log{file: file}
 	var level slog.Level
 	if err := level.UnmarshalText([]byte(s.Level)); err != nil {
 		return nil, nil, errors.Join(err, session.Close())
 	}
 	return slog.New(slog.NewJSONHandler(session, &slog.HandlerOptions{Level: level})), session, nil
-}
-
-func openLog(path string, limit int64) (*os.File, error) {
-	file, created, err := openOwned(path, logMarker, true)
-	if err != nil {
-		return nil, err
-	}
-	info, err := file.Stat()
-	if err != nil {
-		return nil, errors.Join(err, file.Close())
-	}
-	if created || info.Size() <= limit {
-		return file, nil
-	}
-	if err := rotateOwned(path, file); err != nil {
-		return nil, errors.Join(err, file.Close())
-	}
-	if err := file.Close(); err != nil {
-		return nil, err
-	}
-	file, _, err = openOwned(path, logMarker, true)
-	return file, err
 }
 
 // OrDiscard supplies the silent logger for callers without an injection.
@@ -110,40 +89,50 @@ func SafeError(err error) string {
 	if err == nil {
 		return ""
 	}
-	if reason, ok := diagnostic.Reason(err); ok {
+	cause, known := safeCause(err)
+	reason, declared := diagnostic.Reason(err)
+	switch {
+	case declared && known:
+		return reason + ": " + cause
+	case declared:
 		return reason
+	case known:
+		return cause
 	}
+	return fmt.Sprintf("unclassified failure (%T)", err)
+}
+
+// safeCause names a recognized error, and says whether err is one.
+func safeCause(err error) (string, bool) {
 	var errno syscall.Errno
 	if errors.As(err, &errno) {
-		return errno.Error()
+		return errno.Error(), true
 	}
 	switch {
 	case errors.Is(err, errUnowned):
-		return errUnowned.Error()
-	case errors.Is(err, errUnsafeFile):
-		return errUnsafeFile.Error()
+		return errUnowned.Error(), true
 	case errors.Is(err, context.DeadlineExceeded):
-		return "operation timed out"
+		return "operation timed out", true
 	case errors.Is(err, context.Canceled):
-		return "operation canceled"
+		return "operation canceled", true
 	case errors.Is(err, io.ErrUnexpectedEOF):
-		return "unexpected end of input"
+		return "unexpected end of input", true
 	case errors.Is(err, io.EOF):
-		return "end of input"
+		return "end of input", true
 	case errors.Is(err, io.ErrClosedPipe):
-		return "closed pipe"
+		return "closed pipe", true
 	case errors.Is(err, fs.ErrPermission):
-		return "permission denied"
+		return "permission denied", true
 	case errors.Is(err, fs.ErrNotExist):
-		return "file does not exist"
+		return "file does not exist", true
 	case errors.Is(err, fs.ErrExist):
-		return "file already exists"
+		return "file already exists", true
 	default:
 		return safeErrorType(err)
 	}
 }
 
-func safeErrorType(err error) string {
+func safeErrorType(err error) (string, bool) {
 	var syntax *json.SyntaxError
 	var unsupported *json.UnsupportedTypeError
 	var mismatch *json.UnmarshalTypeError
@@ -152,18 +141,18 @@ func safeErrorType(err error) string {
 	var file *fs.PathError
 	switch {
 	case errors.As(err, &syntax):
-		return "invalid JSON syntax"
+		return "invalid JSON syntax", true
 	case errors.As(err, &unsupported):
-		return "unsupported JSON value type"
+		return "unsupported JSON value type", true
 	case errors.As(err, &mismatch):
-		return "JSON value has the wrong type"
+		return "JSON value has the wrong type", true
 	case errors.As(err, &dns):
-		return "DNS lookup failed"
+		return "DNS lookup failed", true
 	case errors.As(err, &network):
-		return "network operation failed"
+		return "network operation failed", true
 	case errors.As(err, &file):
-		return "filesystem operation failed"
+		return "filesystem operation failed", true
 	default:
-		return fmt.Sprintf("unclassified failure (%T)", err)
+		return "", false
 	}
 }
