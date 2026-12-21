@@ -27,7 +27,11 @@ func TestRhumbValuesPassesOnlyGivenFlags(t *testing.T) {
 // --bundle, so each is refused without it.
 func TestExportRefusesBundleFlagsWithoutBundle(t *testing.T) {
 	for _, name := range bundleOnly {
-		err := exportAction(nil, io.Discard, io.Discard, []string{"*"}, confFlags("export", map[string]any{name: "x"}), config.Config{})
+		var value any = "x"
+		if name == "asset" {
+			value = []string{"example.tar.gz=example.tar.gz"}
+		}
+		err := exportAction(nil, io.Discard, io.Discard, []string{"*"}, confFlags("export", map[string]any{name: value}), config.Config{})
 		if err == nil || !strings.Contains(err.Error(), "needs --bundle") {
 			t.Errorf("--%s without --bundle: %v", name, err)
 		}
@@ -63,4 +67,15 @@ func confFlags(action string, given map[string]any) dgsapp.Flags {
 
 func rhumbTestFlags(path []string, given map[string]any) dgsapp.Flags {
 	return dgsapp.NewFlags(rhumbFlags(path), given)
+}
+
+func TestAssetFlagsReachRhumb(t *testing.T) {
+	want := []string{"one.tar.gz=one.tar.gz", "two.tar.gz=two.tar.gz"}
+	for _, action := range []string{"export", "bundle"} {
+		flags := confFlags(action, map[string]any{"asset": want})
+		opt, err := bundleOptions(flags, config.Config{})
+		if err != nil || !slices.Equal(opt.Assets, want) {
+			t.Fatalf("%s: %v, %v", action, opt.Assets, err)
+		}
+	}
 }

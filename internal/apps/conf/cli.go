@@ -112,7 +112,7 @@ func writeTargetReport(out io.Writer, g config.Config) error {
 }
 
 // bundleOnly are the flags export offers from deploy build, for --bundle.
-var bundleOnly = []string{"download", "go-toolchain", "install-root", "label-prefix", "tool"}
+var bundleOnly = []string{"asset", "download", "go-toolchain", "install-root", "label-prefix", "tool"}
 
 // bundleFlags are bundleOnly as export offers them: each says it needs
 // --bundle.

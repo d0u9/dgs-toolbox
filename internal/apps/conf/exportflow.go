@@ -640,7 +640,7 @@ func bundleAssets(results []deploy.BuildResult) []string {
 	var out []string
 	for _, result := range results {
 		for _, asset := range result.Assets {
-			if name := asset.GitHub + "@" + asset.Tag; !slices.Contains(out, name) {
+			if name := asset.Reference(false); !slices.Contains(out, name) {
 				out = append(out, name)
 			}
 		}

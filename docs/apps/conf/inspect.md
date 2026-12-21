@@ -664,6 +664,7 @@ and the interactive file picker remain local.
 ```sh
 dgs conf export node:host-a --bundle --to host-a:/srv/out
 dgs conf bundle ./instance --to host-a:~/bundle
+dgs conf bundle ./instance --to ./bundle --asset example.tar.gz=./archive.tar.gz
 dgs conf export node:host-a --to host-a:~/files
 dgs conf export node:host-a --zip alice@host-a:~/out.zip
 dgs conf artifact export node:host-a tools --to host-a:~/out

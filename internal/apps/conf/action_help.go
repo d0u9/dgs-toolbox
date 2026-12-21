@@ -41,6 +41,7 @@ manifest, at <service>/<instance>/ for one node, whatever the number of
 bundles, or <node>/<service>/<instance>/ across nodes. --download build fetches
 releases into the bundle or builds a declared source with --go-toolchain.
 For releases, install leaves the download to ctl on the machine.
+--asset name=path replaces a declared release asset with a local archive; repeat for different names.
 --services (default conf.services) names the directory of deploy definitions.
 --install-root and --label-prefix (default conf.install_root, conf.label_prefix)
 set a Linux bundle's install root and the unit/launchd label prefix.
@@ -62,8 +63,9 @@ Reads only the export, not conf.root or conf.secrets.
 --download build fetches the release or builds a source into the bundle.
 --go-toolchain selects a Go SDK executable for a Go source.
 For releases, --download install leaves the download to ctl install.
+--asset name=path replaces a declared release asset with a local archive; repeat for different names.
 --services (default conf.services) names the directory of deploy definitions;
-a service without one there is refused. --install-root (default conf.install_root, else /srv/rhumb)
+a host service without one there is refused. --install-root (default conf.install_root, else /srv/rhumb)
 is where a Linux bundle with no deploy.dir installs, as <root>/<service>.
 --label-prefix (default conf.label_prefix, else rhumb) begins the unit and
 launchd label. A bundle of the same instance built under another prefix is
