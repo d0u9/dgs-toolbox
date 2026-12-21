@@ -144,9 +144,8 @@ type exportDoneMsg struct {
 	noun  string
 	where string
 	// assets are the release assets the bundles carry, as repo@tag.
-	assets   []string
-	warnings []string
-	err      error
+	assets []string
+	err    error
 }
 
 // markedItems draws the checkbox beside each row's name. rows says which instances each row stands for.
@@ -729,11 +728,7 @@ func (m InspectModel) runExport(flow exportFlow) tea.Cmd {
 		var err error
 		if flow.bundle {
 			results, err := flow.bundles.build(context.Background())
-			var warnings []string
-			for _, result := range results {
-				warnings = append(warnings, result.Warnings...)
-			}
-			return exportDoneMsg{warnings: warnings, files: len(flow.bundles.bundles), noun: "bundle", where: flow.where, assets: bundleAssets(results), err: err}
+			return exportDoneMsg{files: len(flow.bundles.bundles), noun: "bundle", where: flow.where, assets: bundleAssets(results), err: err}
 		}
 		if flow.zip {
 			err = rcli.ExportZip(r, flow.instances, flow.where, flow.overwrite)
@@ -763,9 +758,6 @@ func (m *InspectModel) finishExport(msg exportDoneMsg) {
 	m.notice = fmt.Sprintf("exported %s to %s", text.Plural(msg.files, noun), msg.where)
 	if noun == "bundle" {
 		m.notice = fmt.Sprintf("built %s in %s · copy each to its machine and run ./ctl install", text.Plural(msg.files, noun), msg.where)
-		if len(msg.warnings) > 0 {
-			m.notice = "WARNING: " + strings.Join(msg.warnings, " · ") + " · copying mnt/ may omit data · " + m.notice
-		}
 		if len(msg.assets) > 0 {
 			m.notice += " · assets " + strings.Join(msg.assets, ", ")
 		}

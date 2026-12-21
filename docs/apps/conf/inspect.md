@@ -599,6 +599,7 @@ bundle that cannot be built, such as a host instance whose service has no
 deploy definition, stops the form naming it, before anything is built or
 downloaded. When the build is done, the status bar says where the bundles are
 and that each is copied to its machine and installed with `./ctl install`.
+Migration reports list storage and dependencies outside the instance directory.
 
 The export the bundles are built from goes to a private temporary directory and
 is removed afterwards, whether the build succeeded or not: it is every
