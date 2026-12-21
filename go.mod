@@ -11,7 +11,7 @@ require (
 	github.com/charmbracelet/lipgloss v1.1.0
 	github.com/charmbracelet/x/ansi v0.11.6
 	github.com/charmbracelet/x/term v0.2.2
-	github.com/d0u9/rhumb v0.4.1-0.20261220022057-b1272c1e0732
+	github.com/d0u9/rhumb v0.4.1-0.20261221144422-0966e5ce5543
 	github.com/hajimehoshi/go-mp3 v0.3.4
 	github.com/muesli/termenv v0.16.0
 	github.com/pdfcpu/pdfcpu v0.15.0
