@@ -1,6 +1,13 @@
 package conf
 
 var actionHelp = map[string]string{
+	"defaults": `Print the service defaults as JSON from conf.root or --root.
+
+Examples:
+  dgs conf defaults example --root /path/to/generator
+
+Returns the values supplied by the defaults template function.
+Requires the service's defaults.yaml and reads independently of inventory and secrets.`,
 	"nodes": `List declared nodes in ID order from conf.root or --root.
 
 Examples:

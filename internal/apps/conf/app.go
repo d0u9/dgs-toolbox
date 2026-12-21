@@ -103,6 +103,14 @@ func New() dgsapp.App {
 				RunWithConfig: rhumbAction("migrate", "node"),
 			}},
 		}, {
+			ID:            "defaults",
+			Help:          actionHelp["defaults"],
+			Usage:         "<service>",
+			Description:   "Print service defaults as JSON.",
+			MinArgs:       1,
+			MaxArgs:       1,
+			RunWithConfig: rhumbAction("defaults"),
+		}, {
 			ID:            "nodes",
 			Help:          actionHelp["nodes"],
 			Description:   "List declared nodes as JSON, including nodes without targets.",

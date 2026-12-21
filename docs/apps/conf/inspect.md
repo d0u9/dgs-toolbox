@@ -436,6 +436,10 @@ The count is the error's own message rather than a line of the report: the
 report is stdout and the error is stderr, and printing it in both puts the
 same sentence in two places.
 
+`dgs conf defaults <service> --root <dir>` prints the service defaults as JSON,
+using the same values as the template function `defaults()`. It reads the
+service definition independently of inventory and secrets.
+
 `dgs conf nodes --json` lists all declared nodes in ID order, including those
 without targets. Use `--node host-a` to select one. Both return the same
 `nodes` array from rhumb using `conf.root` or `--root`.
