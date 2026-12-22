@@ -112,11 +112,11 @@ func (registry Registry) Load() (Config, error) {
 // not an error: every setting has a default. It bypasses DGS_TOOLBOX_CONFIG so
 // --config can override the environment.
 //
-// The error it returns is for what spoils every command: dir being a file, a
-// file of the layout this one replaced, or a broken shell part, which the
-// shell itself reads. A broken file of one command is kept for PartErr and
-// refuses only that command, because the commands are independent and one
-// mistake should not take the others down with it.
+// The error it returns is for what spoils every command: dir being a file, or
+// a broken shell part, which the shell itself reads. A broken file of one
+// command is kept for PartErr and refuses only that command, because the
+// commands are independent and one mistake should not take the others down
+// with it.
 func (registry Registry) LoadDir(dir string) (Config, error) {
 	config := Default()
 	config.dir = dir

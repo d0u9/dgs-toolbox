@@ -521,11 +521,10 @@ identity and modification time, and the tree may have changed since.
 
 Resume operates at whole-file granularity, not byte or chunk granularity. Interrupted transfers use a versioned, atomically updated import-state file. It records the batch plan and which individual files have completed successfully.
 
-New writes use version 2; versions 1 and 2 are supported on read. In incremental
+State is version 2; another version is refused. In incremental
 mode state only supplies candidate hints; deleting it does not lose detection
 of already-imported files. Current-run publications and existing-match outcomes
-are recorded separately. Older readers reject version 2 rather than interpreting
-its new outcomes as successful publications.
+are recorded separately.
 
 At minimum, record:
 

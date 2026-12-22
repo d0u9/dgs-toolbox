@@ -1102,9 +1102,8 @@ Beside `walk.gpx` the page writes `walk.gpx.dgs.json`:
 
 `tracks` holds each track's own filters, named by `first`, the index of its
 first point; it moves with the points as every other index does, and goes
-when that track does. A track without an entry uses the filters in `clean` —
-how version 1, which had no `tracks`, cleaned every track — so a version 1
-sidecar reads as it did. The edits in `clean` are the whole file's.
+when that track does. A track without an entry uses the filters in `clean`.
+The edits in `clean` are the whole file's.
 
 Units are the SI ones the filters use: metres, seconds, m/s, m/s². An edit's
 `points` (a lasso's), `first` and `last` (a range's or stop's, both removed),

@@ -97,18 +97,16 @@ was confirmed — `--overwrite`, or Replace on the inspect page — and a macOS
 bundle never is: it is installed where it is, so `ctl uninstall` it first.
 
 Bundle ownership defaults to `dgs`, independently of the label prefix and
-install root. There is no compatibility with old `rhumb-bundle` shim markers
-or `RhumbBundle` plist keys. On each machine, in this order:
+install root. To change `tool`, on each machine, in this order:
 
 1. Run `ctl unlink` with the **old** ctl, or delete its old shims by hand.
    The new `ctl link` refuses to replace a shim with another tool's marker.
 2. Replace the bundle with one rebuilt under the new tool name.
-3. Run the new `ctl link` once. It writes new shims and, on macOS, renames
-   the bundle key in existing plists; nothing else in them changes, and the
-   running service is left alone.
+3. Run the new `ctl link` once. It writes new shims. On macOS, a plist keeps
+   the old key until `ctl enable`, `ctl reload` or a `ctl start` of a stopped
+   service writes it again.
 
-New unlink and bundle-gc recognize only the configured tool. Do the same when
-changing `tool` later.
+Unlink and bundle-gc recognize only the configured tool.
 
 A host service with a Go source uses `--bundle --download build` and a Go SDK
 executable selected by `--go-toolchain`; `dgs` does not read

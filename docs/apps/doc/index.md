@@ -502,8 +502,9 @@ string. The PDF digest identifies only the attachment. Notes, tags, filenames
 and timestamps do not affect the snapshot ID. Metadata edits do not create
 revisions. One PDF may be shared by several snapshots with different fields.
 
-Old sidecars remain readable. Before a write changes shared Item fields, old
-revisions' effective values are frozen; their existing references stay valid.
+Each snapshot holds its own type and field values, so a later edit changes no
+earlier one and references to it stay valid. A sidecar is refused when a
+revision lacks its id, type or paper, or when it has revisions and no head.
 Case snapshots keep referencing the exact old version, including its lack of
 an attachment. They do not silently follow a later scan. Displayed revision
 numbers remain the positions in the revision list; the hash is the identity.

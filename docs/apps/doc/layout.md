@@ -78,10 +78,10 @@ the data, so it is computed rather than stored.
 
 ## The marker
 
-The marker can name a layout. A marker without one is a by-Item tree, so every
-existing tree reads as it does now. At step 1b, `Open` refuses any supplied
-layout (including an empty one); `Init` writes no layout. The examples below
-are the deferred step 2 design, not a layout supported by this build.
+The marker can name a layout. A marker without one is a by-Item tree, and
+`in-place` is the only name supported: `Open` refuses any other layout, an
+empty one included, and a marker of another version. The examples below are
+the deferred step 2 design, not a layout supported by this build.
 
 ```yaml
 version: 1

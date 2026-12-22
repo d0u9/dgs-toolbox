@@ -223,7 +223,7 @@ The v1 Capture metadata contract is defined by
 
 - `schema`, `source`, `id`, and `createdAt` are required. `source` requires
   `app`, `workflow`, and `device`; `workflow` names the producing workflow, for
-  example `note` or `photo_note`, and replaces the earlier top-level `type`.
+  example `note` or `photo_note`.
 - Location is split in two and both halves are optional. `coordinates` carries
   `altitude`, `longitude`, and `latitude` and nothing else; `place` carries the
   descriptive fields `locality`, `city`, `region`, and `country`, each optional

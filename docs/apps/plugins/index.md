@@ -176,7 +176,6 @@ archive left behind. A picture is moved by name, without rewriting any link,
 and one that cannot move is said in a notice: its entry is already written and
 still shows it. A photo in an entry is drawn as a thumbnail, at most 200px
 wide, in reading view and live preview alike: it is a cue to the memory, not the
-entry. It used to
-be a CSS snippet each vault kept; as part of the plugin it is on whenever the
-plugin is, and updated with it. Notes with `cssclasses: captures`
+entry. The style is part of the plugin: it is on whenever the plugin is, and
+updated with it. Notes with `cssclasses: captures`
 (the ideas inbox) get only its quieter timestamps.
