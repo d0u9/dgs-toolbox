@@ -140,9 +140,11 @@ Invalid references produce diagnostics and no partial effective address set.
 
 ## Independent consumers
 
-- DHCP rows require explicit reservation opt-in, a valid MAC and IPv4. One
+- DHCP rows require explicit reservation opt-in, a valid MAC and IPv4. A
+  container with an address of its own on the network is always a row, as
+  `node/instance`: its runtime assigns the address without asking. One
   MAC/network reserves at most one IPv4; other static IPs remain valid. Rows
-  always identify `host/interface/address`, are address-ordered and retain typed
+  of interfaces identify `host/interface/address`; all are address-ordered and retain typed
   source identities. Invalid inventory emits no reservation rows.
 - Names are computed, never written: see [DNS layers](#dns-layers). A host
   identifier is not a DNS name by itself. Service `ports.published` remains with services and preserves

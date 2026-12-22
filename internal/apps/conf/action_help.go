@@ -138,8 +138,9 @@ Example:
 
 The required argument is a network name in the configured inventory.
 Prints that network's address reservations in address order and returns.
-Device interfaces can each reserve an address. Every reservation uses a
-host/interface/address identifier.
+Device interfaces can each reserve an address, identified as
+host/interface/address. A container with an address of its own on the network
+is always listed, as node/instance.
 Invalid inventory is refused before any reservation rows are printed.
 It does not configure or contact a router.`,
 }
