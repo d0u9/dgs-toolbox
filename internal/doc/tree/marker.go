@@ -49,7 +49,7 @@ func markerPath(meta, root string) string {
 	return filepath.Join(root, MarkerName)
 }
 
-// MarkerVersion is the tree format this build creates.
+// MarkerVersion is the one tree format this build reads and creates.
 const MarkerVersion = 1
 
 // TemplatesDir and ItemsDir are the two folders a tree keeps.
@@ -102,8 +102,8 @@ func readMarker(root string) (Marker, error) {
 			*marker.Layout = raw.Layout.Value
 		}
 	}
-	if marker.Version > MarkerVersion {
-		return Marker{}, fmt.Errorf("%s: tree version %d is newer than this build reads", path, marker.Version)
+	if marker.Version != MarkerVersion {
+		return Marker{}, fmt.Errorf("%s: version %d, not %d", path, marker.Version, MarkerVersion)
 	}
 	return marker, nil
 }

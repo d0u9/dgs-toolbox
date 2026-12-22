@@ -7,15 +7,17 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"gopkg.in/yaml.v3"
 )
 
-func TestOpenLegacyMarkerAndInitBytes(t *testing.T) {
+func TestInitMarkerBytesAndOpen(t *testing.T) {
 	root := t.TempDir()
 	now := time.Date(2026, 10, 7, 12, 0, 0, 0, time.UTC)
 	if err := Init(root, now); err != nil {
 		t.Fatal(err)
 	}
-	// This is the exact marker serialization before the optional layout field.
+	// This is the exact marker of a by-Item tree: no layout field.
 	want := []byte("version: 1\ncreated_at: \"2026-10-07T12:00:00Z\"\n")
 	before, err := os.ReadFile(filepath.Join(root, MarkerName))
 	if err != nil {
@@ -100,5 +102,57 @@ func TestInPlaceKeepsMetadataUnderMetaDir(t *testing.T) {
 	}
 	if _, err := Open(root); err == nil {
 		t.Fatal("both markers accepted")
+	}
+}
+
+func TestOpenRefusesAnotherMarkerVersion(t *testing.T) {
+	for _, version := range []string{"", "version: 0\n", "version: 2\n"} {
+		root := t.TempDir()
+		data := []byte(version + "created_at: '2026-10-07T12:00:00Z'\n")
+		if err := os.WriteFile(filepath.Join(root, MarkerName), data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Open(root); err == nil {
+			t.Errorf("opened a marker with %q", version)
+		}
+	}
+}
+
+func TestSidecarLackingWhatARevisionNeedsIsRefused(t *testing.T) {
+	whole := settled(Item{ID: "A", Type: "card", Kind: KindDocument, Revisions: []Revision{{Digest: "x"}}})
+	for name, spoil := range map[string]func(*Item){
+		"id":    func(i *Item) { i.Revisions[0].ID = "" },
+		"type":  func(i *Item) { i.Revisions[0].Type = "" },
+		"paper": func(i *Item) { i.Revisions[0].Paper = "" },
+		"head":  func(i *Item) { i.Head = "" },
+	} {
+		root := newTree(t)
+		st := testStoreAt(root)
+		if err := st.WriteItem(whole); err != nil {
+			t.Fatal(err)
+		}
+		good, err := os.ReadFile(st.Sidecar("A"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		item := whole
+		item.Revisions = append([]Revision(nil), whole.Revisions...)
+		spoil(&item)
+		if err := st.WriteItem(item); err == nil {
+			t.Errorf("wrote an Item without %s", name)
+		}
+		if after, _ := os.ReadFile(st.Sidecar("A")); string(after) != string(good) {
+			t.Errorf("a refused write without %s changed the sidecar", name)
+		}
+		data, err := yaml.Marshal(item)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(st.Sidecar("A"), data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := st.LoadItems(); err == nil {
+			t.Errorf("read an Item without %s", name)
+		}
 	}
 }
