@@ -8,7 +8,6 @@ package conf
 import (
 	"context"
 	confsettings "dgs-toolbox/internal/apps/conf/settings"
-	"dgs-toolbox/internal/cliprompt"
 	"dgs-toolbox/internal/text"
 	"fmt"
 	"io"
@@ -99,7 +98,11 @@ func exportBundles(in io.Reader, out io.Writer, args []string, flags dgsapp.Flag
 
 	// As for any export, --yes answers the question but does not decide
 	// that replacing a bundle already on disk is what was meant.
-	if !confirmBundles(in, out, flags, plan) {
+	ok, err := confirmBundles(in, out, flags, plan)
+	if err != nil {
+		return err
+	}
+	if !ok {
 		if flags.Bool("yes") {
 			return fmt.Errorf("%s; pass --overwrite to rebuild %s", plan.existingNote(), them(len(plan.Existing)))
 		}
@@ -118,10 +121,15 @@ func exportBundles(in io.Reader, out io.Writer, args []string, flags dgsapp.Flag
 	return nil
 }
 
-func confirmBundles(in io.Reader, out io.Writer, flags dgsapp.Flags, plan bundlePlan) bool {
-	if plan.replaces() && !flags.Bool("overwrite") {
-		return !flags.Bool("yes") && cliprompt.Confirm(in, out, fmt.Sprintf("%s. Rebuild %s and build the rest? [y/N] ",
-			plan.existingNote(), them(len(plan.Existing))))
+func confirmBundles(in io.Reader, out io.Writer, flags dgsapp.Flags, plan bundlePlan) (bool, error) {
+	replaces := plan.replaces() && !flags.Bool("overwrite")
+	if flags.Bool("yes") {
+		return !replaces, nil
 	}
-	return flags.Bool("yes") || cliprompt.Confirm(in, out, "Build them? [y/N] ")
+	prompt, approve := "Build them? [y/N] ", "--yes"
+	if replaces {
+		prompt = fmt.Sprintf("%s. Rebuild %s and build the rest? [y/N] ", plan.existingNote(), them(len(plan.Existing)))
+		approve = "--overwrite --yes"
+	}
+	return rcli.Confirm(in, out, prompt, approve)
 }

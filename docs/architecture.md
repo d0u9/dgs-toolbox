@@ -88,7 +88,7 @@ from the standard library; never `strings.HasPrefix(rel, "..")`.
 
 | To | Use | Not |
 | --- | --- | --- |
-| ask y/N on the command line | `internal/cliprompt` `Confirm` | reading stdin by hand |
+| ask y/N on the command line, or fail without a terminal | `../rhumb/cli` `Confirm` | reading stdin by hand |
 | list a page's keys | `internal/tui/shortcuts` `View`, from `Status.Right` | a help page in a workspace |
 | navigate a TUI tree by keyboard or mouse | `internal/tui/tree` `Navigator` | app-specific navigation key switches |
 | edit one line of text in the TUI | `internal/tui/textedit` `New` | `textinput.New` |

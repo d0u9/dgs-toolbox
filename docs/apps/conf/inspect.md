@@ -593,7 +593,8 @@ makes of its export: `ctl`, `compose.yaml`, `mnt/` and the manifest. Bundles use
 across nodes, regardless of the number of instances, as on the command line.
 Copying one to its
 machine and running `./ctl install` there deploys it; no `rhumb` is needed
-beside `dgs`.
+beside `dgs`. A script runs `./ctl install --yes`, which approves what `ctl`
+would ask about, except what can lose data.
 
 The confirmation lists each bundle with what will run it — docker compose,
 systemd or launchd, and the platform — and where its program comes from. A
@@ -696,9 +697,10 @@ are rejected. A failed inspection stops the export.
 
 Folder and artifact exports verify and publish each file independently.
 A ZIP is one file. Earlier files or bundles can remain after a later failure.
-Export asks about existing targets. With `--yes`, replacement also requires
-`--overwrite`. Standalone `conf bundle` keeps its local rebuild and
-`--relabel` rules.
+Export waits for an answer on a terminal; without one it fails at once unless
+`--yes` is given. It asks about existing targets. With `--yes`, replacement
+also requires `--overwrite`. Standalone `conf bundle` keeps its local rebuild
+and `--relabel` rules.
 
 Each bundle is built privately and verified in full before publication.
 A new directory is renamed into place. Rebuilding rechecks the existing

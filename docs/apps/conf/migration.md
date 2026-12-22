@@ -256,7 +256,8 @@ Stop services, then move each instance's whole directory: `mnt/`, and `ctl`
 with its records beside it.
 
 Apply asks for confirmation and defaults to No. CLI `--yes` confirms
-non-interactively. Apply never transfers runtime files or volumes.
+non-interactively; without it and without a terminal, apply fails at once.
+Apply never transfers runtime files or volumes.
 
 ## Execution and rollback
 

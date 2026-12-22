@@ -1,7 +1,6 @@
 package photo
 
 import (
-	"dgs-toolbox/internal/cliprompt"
 	"fmt"
 	"io"
 	"os"
@@ -11,6 +10,8 @@ import (
 	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/apps/photo/postprocess"
 	"dgs-toolbox/internal/homepath"
+
+	rcli "github.com/d0u9/rhumb/cli"
 )
 
 // organizeFolder moves the photos inside a folder into capture-date folders.
@@ -62,7 +63,11 @@ func organizeFolder(in io.Reader, out io.Writer, args []string, flags dgsapp.Fla
 		return nil
 	}
 	if len(existing) > 0 && !flags.Bool("yes") {
-		if !cliprompt.Confirm(in, out, "Continue and move photos into them? [y/N] ") {
+		ok, err := rcli.Confirm(in, out, "Continue and move photos into them? [y/N] ", "--yes")
+		if err != nil {
+			return err
+		}
+		if !ok {
 			fmt.Fprintln(out, "Cancelled. No files were moved.")
 			return nil
 		}

@@ -70,7 +70,8 @@ is where a Linux bundle with no deploy.dir installs, as <root>/<service>.
 --label-prefix (default conf.label_prefix, else rhumb) begins the unit and
 launchd label. A bundle of the same instance built under another prefix is
 refused unless --relabel; a macOS one always is: uninstall it first.
-Copy the bundle to its machine and run ./ctl install.`,
+Copy the bundle to its machine and run ./ctl install. A script passes --yes
+to ctl, which approves what it would ask about except what can lose data.`,
 	"bundle-gc": `List what installed bundles left behind when deleted without ctl uninstall.
 
 Examples:
