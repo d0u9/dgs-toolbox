@@ -1573,3 +1573,23 @@ test('the rename dialog asks a track for its type and answers it; a part without
   assert.equal(field('Type'),undefined);
   assert.equal('type' in shown.read(),false);
 });
+
+test('a remembered hidden file hides parts added since; a shown one restores what was hidden',async()=>{
+ const app=source('app');
+ const parts=[{key:'t0'},{key:'t1'}];
+ for(const [options,hidden] of [
+  [{visible:false,hiddenParts:['t0'],restoring:true},['t0','t1']],
+  [{visible:false,restoring:true},['t0','t1']],
+  [{visible:true,hiddenParts:['t0'],restoring:true},['t0']],
+ ]){
+  const drawn=[],state={tracks:new Map(),nextId:0,focus:null};
+  const context=vm.createContext({state,mapReady:Promise.resolve(),loadTrack:async()=>({parts}),nextColor:()=>'red',drawable:()=>true,
+   layers:{add(){},setVisible(){},setFocus(){},setHiddenParts:(id,keys)=>drawn.push([...keys])},
+   setFocus(){},setVisible(){},fit(){},renderTracks(){},save(){},showMessage(){},
+  });
+  vm.runInContext(app.slice(app.indexOf('async function addTrack('),app.indexOf('// redraw shows')),context);
+  assert.equal(await context.addTrack('synthetic.gpx',options),true);
+  assert.deepEqual([...state.tracks.get('synthetic.gpx').hiddenParts],hidden);
+  assert.deepEqual(drawn,[hidden]);
+ }
+});

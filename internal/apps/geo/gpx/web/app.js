@@ -209,7 +209,7 @@ async function addTrack(path, { color, visible = true, restoring = false, hidden
     return false;
   }
   if (state.tracks.has(path)) return true;
-  // A hidden file hides every part of it, whatever an older page remembered.
+  // A hidden file hides every part of it, those added since it was remembered included.
   const entry = { id: state.nextId++, track, color: color || nextColor(), visible, hiddenParts: new Set(visible ? hiddenParts : track.parts.map((part) => part.key)), expanded };
   state.tracks.set(path, entry);
   if (drawable(entry)) {
