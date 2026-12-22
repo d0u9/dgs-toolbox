@@ -206,9 +206,9 @@ unnecessary second change. The plan still shows that path clearly.
    alone are not proof that a rendered file is identical.
 
 The report groups changed outputs by destination node and service/instance.
-It distinguishes server runtime configuration, container deployment files,
+It distinguishes server runtime configuration, container manifests,
 and client or link exports. It also lists unchanged targets, but only when a
-render comparison proves them unchanged. A service with no deployment template
+render comparison proves them unchanged. A service with no `docker.yaml`
 still appears when its runtime configuration changes; the operator must know
 where and how that service is installed.
 

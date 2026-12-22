@@ -186,8 +186,8 @@ service is looked at for.
   [Secrets](https://github.com/d0u9/rhumb/blob/master/docs/inventory.md#secrets): which instance, which port, which
   principal, and the account name it renders as. Its state against the
   store, and its rotation leftover when it has one. The value is not read;
-  `Enter` reveals it in place, with the same warning
-  [preview](https://github.com/d0u9/rhumb/blob/master/docs/export.md#previewing) uses: plaintext, stays in this terminal's
+  `Enter` reveals it in place, with the same warning a
+  preview uses: plaintext, stays in this terminal's
   scrollback. `e` opens it for editing — see
   [Editing a secret](#editing-a-secret).
 
@@ -478,8 +478,8 @@ The Nodes and Users tabs are also where the TUI exports from:
 - `a` marks the whole tab, or clears every mark.
 - `x` exports what is marked, or the row under the cursor when nothing is.
 
-Marks are one set shared by both tabs. The rules, the form and what is
-written are in [`export.md`](https://github.com/d0u9/rhumb/blob/master/docs/export.md#the-page). Services and Secrets carry
+Marks are one set shared by both tabs. What is written is in
+[`export.md`](https://github.com/d0u9/rhumb/blob/master/docs/export.md#what-is-written). Services and Secrets carry
 no checkboxes.
 
 ## What is not here

@@ -74,7 +74,7 @@ type InspectModel struct {
 
 	// nodeRowInstances and userRowInstances run beside nodeItems and
 	// userItems: the instances each row stands for, which is what marking
-	// that row marks. See rhumb docs/export.md#the-page.
+	// that row marks. See docs/apps/conf/inspect.md#marking-and-exporting.
 	nodeRowInstances [][]string
 	userRowInstances [][]string
 	// marked is the instances marked for export, by name. It is one set for
