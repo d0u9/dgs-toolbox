@@ -117,27 +117,24 @@ typed references they rewrite, route edges, rendered output per destination
 machine, secret paths), **Needs attention** (numbered items the operator must
 decide), and **Procedure**, the scenario's steps in six phases:
 
-1. Take services offline on the old host. Each instance's container mounts
-   are recorded with `docker inspect` before its generated `uninstall.sh`
-   runs; jobs stop before the services they read. A compose service under a
-   `profiles` entry runs only on demand and has no container, so it is not
-   inspected; a mount only it declares is named for backup by hand.
-2. Back up data. Every mount is archived under its path inside the
-   container, which is stable across hosts. A size check comes first, since a
-   bind mount may be large shared storage the operator chooses not to carry.
+1. Take services offline on the old host. The containers' mounts are recorded
+   with `docker inspect` before each instance's `ctl` stops it; jobs stop
+   before the services they read.
+2. Back up data. Each instance's whole directory is archived. A named volume
+   or a bind mount outside it is compared with the recorded mounts and backed
+   up by hand. A size check comes first, since a bind mount may be large
+   shared storage the operator chooses not to carry.
 3. Manual work: the numbered attention items, network configuration, apply
    in the TUI, `dgs conf --check`, and exporting the new bundle.
-4. Import data. Replace only: `install.sh` creates the new container, which
-   is stopped at once, and each archive is unpacked into the mount with the
-   same container path. Relocate imports nothing.
+4. Import data. Replace only: each archive is unpacked into the directory the
+   new inventory gives the instance. Relocate imports nothing.
 5. Start services, listening services before jobs; then redeploy changed
    targets on other machines.
 6. Verify containers, logs, each address a route dials, and DNS answers.
 
 A rollback section closes the procedure. Commands are printed for the
-operator to run; the TUI runs none of them. A compose service without
-`container_name` is found by its `com.docker.compose.service` label.
-Instances without a generated lifecycle script are listed for manual
+operator to run; the TUI runs none of them. Without a secrets root no manifest
+is rendered, so an instance's directory is unknown and it is listed for manual
 handling.
 
 An instance's key is `<node>/<id>`, so a node rename rewrites every route hop
@@ -335,7 +332,7 @@ An abridged relocation report:
 #### `network-8`
 | Instance | File | Change |
 |---|---|---|
-| `microbin/bin-home` | `compose.yaml` | bundle path moves; **content changed** |
+| `microbin/bin-home` | `manifest.yaml` | bundle path moves; **content changed** |
 
 ## 2. Needs attention
 ### 2.1 DNS records to inspect
