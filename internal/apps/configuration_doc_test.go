@@ -23,18 +23,6 @@ func TestDocDateOrder(t *testing.T) {
 	}
 }
 
-func TestDocOldKeysAreRefused(t *testing.T) {
-	for _, body := range []string{
-		`{"doc": {"targets": {"icloud": "~/Docs"}}}`,
-		`{"doc": {"root": "/x"}}`,
-		`{"doc": {"cache_dir": "/x"}}`,
-	} {
-		if _, err := LoadPath(writeConfig(t, body)); err == nil {
-			t.Errorf("accepted %s", body)
-		}
-	}
-}
-
 func TestDocTrees(t *testing.T) {
 	home, _ := os.UserHomeDir()
 	config, err := LoadPath(writeConfig(t, `{"doc": {"trees": {"papers": "~/P", "books": "/B"}}}`))

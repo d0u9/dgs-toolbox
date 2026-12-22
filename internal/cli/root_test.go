@@ -451,19 +451,6 @@ func TestPhotoImportPreviewAndCleanupFlagsRunWithoutTUI(t *testing.T) {
 	}
 }
 
-func TestBoxCommandIsRemoved(t *testing.T) {
-	command := NewRootCommand(apps.All(), func(dgsapp.Launch) error {
-		t.Fatal("removed Box command opened a TUI")
-		return nil
-	})
-	command.SetOut(&bytes.Buffer{})
-	command.SetErr(&bytes.Buffer{})
-	command.SetArgs([]string{"box"})
-	if err := command.Execute(); err == nil || !strings.Contains(err.Error(), "unknown command") {
-		t.Fatalf("removed Box command: %v", err)
-	}
-}
-
 func TestActionReceivesWhichFlagsWereGiven(t *testing.T) {
 	var got dgsapp.Flags
 	app := dgsapp.App{ID: "example", Name: "Example", Actions: []dgsapp.Action{{

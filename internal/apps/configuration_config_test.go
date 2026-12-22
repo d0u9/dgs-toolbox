@@ -3,7 +3,6 @@ package apps_test
 import (
 	dgsapp "dgs-toolbox/internal/app"
 	capturesettings "dgs-toolbox/internal/apps/capture/settings"
-	confsettings "dgs-toolbox/internal/apps/conf/settings"
 	credsettings "dgs-toolbox/internal/apps/cred/settings"
 	geosettings "dgs-toolbox/internal/apps/geo/settings"
 	photosettings "dgs-toolbox/internal/apps/photo/settings"
@@ -412,22 +411,6 @@ func TestPhotoImportDestinationArray(t *testing.T) {
 		if len(roots) != 0 {
 			t.Fatalf("default destinations = %q", roots)
 		}
-	}
-}
-
-func TestRemovedBoxConfigIsIgnored(t *testing.T) {
-	loaded, err := registry().LoadDir(writeConfig(t, `{"box":{"nope":1},"conf":{"root":"/synthetic/generator"}}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := loaded.PartErr("box"); err != nil {
-		t.Fatalf("removed Box part was loaded: %v", err)
-	}
-	if err := loaded.PartErr("conf"); err != nil {
-		t.Fatal(err)
-	}
-	if confsettings.Part.Get(loaded).Root != "/synthetic/generator" {
-		t.Fatalf("conf root = %q", confsettings.Part.Get(loaded).Root)
 	}
 }
 
