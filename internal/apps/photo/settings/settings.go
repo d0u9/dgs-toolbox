@@ -3,7 +3,6 @@ package settings
 import (
 	"dgs-toolbox/internal/config"
 	"dgs-toolbox/internal/photoencode"
-	"errors"
 	"fmt"
 	"path/filepath"
 	"regexp"
@@ -20,8 +19,6 @@ type PhotoImport struct {
 	StateFile string   `json:"state_file"`
 	Source    string   `json:"source"`
 	Dest      []string `json:"dest"`
-	// Destination is the legacy single-target configuration. Prefer Dest.
-	Destination string `json:"destination,omitempty"`
 	// Profiles name sources and destinations used often, with their settings.
 	Profiles map[string]PhotoImportProfile `json:"profiles,omitempty"`
 }
@@ -59,19 +56,12 @@ func (c View) PhotoImportStateFile() string {
 }
 
 func (c View) PhotoImportPaths() (source string, destinations []string) {
-	destinations = append([]string(nil), c.Photo.Import.Dest...)
-	if c.Photo.Import.Dest == nil && c.Photo.Import.Destination != "" {
-		destinations = []string{c.Photo.Import.Destination}
-	}
-	return c.Photo.Import.Source, destinations
+	return c.Photo.Import.Source, append([]string(nil), c.Photo.Import.Dest...)
 }
 
 var profileName = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
 func checkPhoto(c *Photo) error {
-	if c.Import.Dest != nil && c.Import.Destination != "" {
-		return errors.New("import.dest and legacy import.destination cannot both be configured")
-	}
 	for i, root := range c.Import.Dest {
 		if strings.TrimSpace(root) == "" {
 			return fmt.Errorf("import.dest[%d] must not be empty", i)

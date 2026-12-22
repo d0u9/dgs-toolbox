@@ -22,9 +22,9 @@ func TestPhotoAppInjectsConfiguredImportStateFilename(t *testing.T) {
 	app := New()
 	var global config.Config
 	photosettings.Part.Set(&global, photosettings.Photo{Import: photosettings.PhotoImport{
-		StateFile:   ".custom-photo-state",
-		Source:      "~/Pictures/camera",
-		Destination: "/Volumes/Photos/import",
+		StateFile: ".custom-photo-state",
+		Source:    "~/Pictures/camera",
+		Dest:      []string{"/Volumes/Photos/import"},
 	}})
 	model := app.Commands[0].NewWithConfig(global, nil).(importModel)
 	if model.stateFilename != ".custom-photo-state" {

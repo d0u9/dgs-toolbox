@@ -104,10 +104,10 @@ func ValidateRoots(source, destination string) error {
 // IsImportArtifact identifies engine-owned bookkeeping and unpublished files.
 // It does not exclude arbitrary dotfiles or folders.
 func IsImportArtifact(name, stateName string) bool {
-	// The default name, and ".dgs-state" from before it, are always state.
-	return name == stateName || name == "_dgs-state" || name == ".dgs-state" || name == verifiedcopy.LockName ||
+	// The default name is always state.
+	return name == stateName || name == "_dgs-state" || name == verifiedcopy.LockName ||
 		(strings.HasPrefix(name, ".") && strings.HasSuffix(name, verifiedcopy.PartSuffix)) ||
-		((strings.HasPrefix(name, "."+stateName+".") || strings.HasPrefix(name, "..dgs-state.")) && strings.HasSuffix(name, ".tmp"))
+		(strings.HasPrefix(name, "."+stateName+".") && strings.HasSuffix(name, ".tmp"))
 }
 
 type candidate struct {

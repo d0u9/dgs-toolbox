@@ -105,9 +105,7 @@ and look up. `--config` moves the whole configuration at once.
 The templates an entry is written with are not in the configuration directory
 but in the vault, in the folder `obsidian.templates` names. The Obsidian
 plugin renders its entries from the same files, through the same engine, so an
-entry reads the same whether `dgs capture` or the plugin wrote it. A
-`capture/templates/` folder left in the configuration directory is no longer
-read.
+entry reads the same whether `dgs capture` or the plugin wrote it.
 
 | Key | Meaning | Default |
 | --- | --- | --- |

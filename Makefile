@@ -38,7 +38,6 @@ install: plugins
 		go build -ldflags "-linkmode=external -extldflags '$$extld'" -o "$(BINDIR)/$(BIN)" ./cmd/dgs && \
 		codesign --force --sign - --identifier dev.dgs-toolbox.dgs "$(BINDIR)/$(BIN)"; \
 	else go build -o "$(BINDIR)/$(BIN)" ./cmd/dgs; fi
-	@rm -f "$(BINDIR)/dgs-reminders" # the helper reminders needed before they moved into dgs
 	@echo "installed $(BINDIR)/$(BIN)"
 	@completion="$(COMPLETION)"; \
 	if [ -z "$$completion" ]; then completion="$${SHELL##*/}"; fi; \

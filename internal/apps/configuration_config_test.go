@@ -118,7 +118,7 @@ func TestCaptureIndexFileRejectsPaths(t *testing.T) {
 
 func TestLoadDirOverridesEnvironmentConfig(t *testing.T) {
 	t.Setenv(config.EnvPath, writeConfig(t, `{"photo":{"import":{"source":"/environment/source"}}}`))
-	loaded, err := LoadPath(writeConfig(t, `{"photo":{"import":{"source":"/explicit/source","destination":"/explicit/destination"}}}`))
+	loaded, err := LoadPath(writeConfig(t, `{"photo":{"import":{"source":"/explicit/source","dest":["/explicit/destination"]}}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,20 +161,6 @@ func TestCredentialsPartIsReadWhenTheAppRequestsIt(t *testing.T) {
 	}
 	if _, found, err := credsettings.LoadCredentials(credsettings.Part.Path(loaded)); !found || err == nil {
 		t.Fatalf("cred load found = %t, error = %v; want invalid file error", found, err)
-	}
-}
-
-// The single-file layout this one replaced is refused by name rather than
-// silently ignored: settings someone wrote must not quietly stop applying.
-func TestTheOldSingleFileIsRefused(t *testing.T) {
-	for _, name := range []string{"dgs-config.json", "credentials.json"} {
-		dir := t.TempDir()
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(`{}`), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := registry().LoadDir(dir); err == nil || !strings.Contains(err.Error(), name) {
-			t.Errorf("%s: err = %v, want it refused by name", name, err)
-		}
 	}
 }
 
@@ -412,7 +398,7 @@ func TestPhotoImportDestinationArray(t *testing.T) {
 	if photosettings.Part.Get(c).Import.Dest[0] != "/library-a" {
 		t.Fatal("accessor mutated configured destinations")
 	}
-	for _, input := range []string{`{"dest":"/library"}`, `{"dest":[""]}`, `{"dest":["  "]}`, `{"dest":["/library"],"destination":"/legacy"}`} {
+	for _, input := range []string{`{"dest":"/library"}`, `{"dest":[""]}`, `{"dest":["  "]}`, `{"destination":"/library"}`} {
 		if _, err := LoadPath(writeConfig(t, `{"photo":{"import":`+input+`}}`)); err == nil {
 			t.Fatalf("invalid destinations accepted: %s", input)
 		}

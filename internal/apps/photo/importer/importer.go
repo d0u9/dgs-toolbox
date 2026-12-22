@@ -639,7 +639,7 @@ func LoadState(path string) (State, error) {
 	if err := json.Unmarshal(data, &state); err != nil {
 		return State{}, err
 	}
-	if state.Version != 1 && state.Version != StateVersion {
+	if state.Version != StateVersion {
 		return State{}, fmt.Errorf("unsupported state version %d", state.Version)
 	}
 	if state.HashAlgorithm != "SHA-256" {
@@ -1057,8 +1057,7 @@ func finishTransfer(ctx context.Context, plan Plan, step prepared, copied verifi
 	}
 	result.verified = info
 	// The two passes agreed, or Copy would not have returned: that is what the
-	// one digest means, and both fields carry it so a state file written before
-	// this change still reads the same way.
+	// one digest means, so both fields carry it.
 	result.SourceHash, result.DestinationHash = copied.Digest, copied.Digest
 	result.Size, result.SourceModTime = copied.Size, copied.Source.ModTime().UnixNano()
 	base.SourceHash, base.DestinationHash = copied.Digest, copied.Digest

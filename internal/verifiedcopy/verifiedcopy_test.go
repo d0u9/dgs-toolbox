@@ -100,7 +100,7 @@ func TestStalePartIsDiscardedNotResumed(t *testing.T) {
 	data := []byte("the real contents")
 	source := write(t, filepath.Join(dir, "in", "scan.pdf"), data)
 	destination := filepath.Join(dir, "box", "scan.pdf")
-	stale := filepath.Join(dir, "box", "."+filepath.Base(destination)+verifiedcopy.PartSuffix)
+	stale := filepath.Join(dir, "box", "."+filepath.Base(destination)+".1"+verifiedcopy.PartSuffix)
 	write(t, stale, []byte("half of some older attempt"))
 
 	if _, err := verifiedcopy.Copy(context.Background(), verifiedcopy.Request{Source: source, Destination: destination}); err != nil {

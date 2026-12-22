@@ -43,6 +43,7 @@ go.work.sum
 *[Hh][Aa][Nn][Dd][Oo][Ff][Ff]*.txt
 *[Hh][Aa][Nn][Dd][Oo][Vv][Ee][Rr]*.md
 *[Hh][Aa][Nn][Dd]-[Oo][Ff][Ff]*.md
+_dgs-state
 .dgs-state
 # Built by make plugins, embedded into dgs.
 /internal/plugins/bundled/*/*/generated/

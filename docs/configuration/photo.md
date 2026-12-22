@@ -14,7 +14,7 @@
 
 | Key | Meaning | Default |
 | --- | --- | --- |
-| `import.state_file` | The name of the file Photo Import keeps its state in, inside the destination. It must be a filename starting with `.` or `_`, not a path or a photo name; the default and the earlier `.dgs-state` are always recognized as state. Unrecognized existing contents are preserved and reported as a state error. | `_dgs-state` |
+| `import.state_file` | The name of the file Photo Import keeps its state in, inside the destination. It must be a filename starting with `.` or `_`, not a path or a photo name; the default is always recognized as state. Unrecognized existing contents are preserved and reported as a state error. | `_dgs-state` |
 | `import.source` | Where Import reads from. Empty shows the repository's mock path instead. | empty |
 | `import.dest` | Initial destination directories, in display order. Each receives a complete copy. An omitted or empty array shows the repository's mock destination instead. | `[]` |
 
@@ -58,16 +58,13 @@ digits, `-` and `_`. `dgs photo import --profile` lists the profiles and
 as well replaces the profile's value, and `--dest` replaces its whole list. In
 the workspace, Setup lists the profiles first.
 
-The legacy `import.destination` string remains readable as one destination. Do not
-combine it with `import.dest`; new configurations use the array.
-
 What Import does with these is in [`apps/photo/import.md`](../apps/photo/import.md).
 
 The Import workspace's **Incremental** checkbox defaults to enabled for each
 fresh session. It confirms identical size and SHA-256 anywhere under Destination,
 including date subdirectories, before skipping a copy. This is a session control,
 not an `import` JSON key; changing it does not persist. State uses version 2 and
-can be deleted without losing incremental detection; version 1 is still readable.
+can be deleted without losing incremental detection; another version is refused.
 
 ## Encode defaults
 

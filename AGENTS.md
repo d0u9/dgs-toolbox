@@ -201,7 +201,7 @@ real installation, and its backups, belong in the user's private configuration.
   when the user starts Processing. Use bounded whole-file workers,
   same-directory `.dgs-part` files, source SHA-256 during copy, independent
   destination readback, verified atomic publication, whole-file retry and
-  versioned `.dgs-state`. **Never publish the final name before readback matches
+  versioned `_dgs-state`. **Never publish the final name before readback matches
   the source digest.** Keep processing outside the TUI and test with filesystems.
   Reuse `internal/verifiedcopy`.
 - GPX: [design](docs/apps/geo/gpx.md). Never write to a GPX that `dgs` did not

@@ -123,12 +123,6 @@ func (registry Registry) LoadDir(dir string) (Config, error) {
 	if info, err := os.Stat(dir); err == nil && !info.IsDir() {
 		return Config{}, fmt.Errorf("config %s is a file: --config and %s name the configuration directory, one folder per command", dir, EnvPath)
 	}
-	for _, legacy := range []string{"dgs-config.json", "credentials.json"} {
-		path := filepath.Join(dir, legacy)
-		if _, err := os.Stat(path); err == nil {
-			return Config{}, fmt.Errorf("%s is the old single-file configuration and is no longer read: move each part into %s, as docs/configuration/index.md lays out, and remove it", path, filepath.Join(dir, "<command>", PartFile))
-		}
-	}
 	for _, p := range registry {
 		if p.load == nil {
 			continue

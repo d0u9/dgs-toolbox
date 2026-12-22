@@ -340,7 +340,7 @@ func TestIncrementalIgnoresStateAndPartArtifacts(t *testing.T) {
 	plan := incrementalPlan(t, "a.JPG")
 	writeFile(t, plan.Jobs[0].Source, "photo")
 	plan.StatePath = filepath.Join(plan.DestinationRoot, ".custom-state")
-	for _, name := range []string{".custom-state", "..custom-state.1.tmp", ".a.JPG.1.dgs-part", ".dgs-state"} {
+	for _, name := range []string{".custom-state", "..custom-state.1.tmp", ".a.JPG.1.dgs-part", "_dgs-state"} {
 		writeFile(t, filepath.Join(plan.DestinationRoot, name), "photo")
 	}
 	if result := Run(context.Background(), plan, nil).Files[0]; result.Phase != PhaseComplete {
@@ -382,17 +382,17 @@ func TestIncrementalReportsRecordedDestinationDigestMismatch(t *testing.T) {
 	}
 }
 
-func TestLoadVersionOneStateRemainsSupported(t *testing.T) {
+func TestLoadRefusesAnotherStateVersion(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
-	data, err := json.Marshal(State{Version: 1, HashAlgorithm: "SHA-256"})
+	data, err := json.Marshal(State{Version: StateVersion - 1, HashAlgorithm: "SHA-256"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(path, data, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := LoadState(path); err != nil {
-		t.Fatal(err)
+	if _, err := LoadState(path); err == nil {
+		t.Fatal("another state version loaded")
 	}
 }
 
@@ -423,8 +423,8 @@ func TestIncrementalPausedRunCancelsWithoutPublishing(t *testing.T) {
 	}
 }
 
-func TestDefaultAndLegacyStateNamesAreAlwaysArtifacts(t *testing.T) {
-	for _, name := range []string{"_dgs-state", ".dgs-state", "_custom"} {
+func TestDefaultStateNameIsAlwaysAnArtifact(t *testing.T) {
+	for _, name := range []string{"_dgs-state", "_custom"} {
 		if !IsImportArtifact(name, "_custom") {
 			t.Errorf("%s not treated as state", name)
 		}

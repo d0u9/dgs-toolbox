@@ -113,7 +113,7 @@ func TestRunNeverWritesThroughTemporarySymlink(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(destination), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	partial := filepath.Join(filepath.Dir(destination), ".photo.jpg.dgs-part")
+	partial := filepath.Join(filepath.Dir(destination), ".photo.jpg.1.dgs-part")
 	if err := os.Symlink(victim, partial); err != nil {
 		t.Fatal(err)
 	}

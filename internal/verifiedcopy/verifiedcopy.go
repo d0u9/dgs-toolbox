@@ -194,8 +194,8 @@ func readBack(ctx context.Context, wait func(context.Context) error, progress fu
 }
 
 // clearStale removes leftover temporary files of this final name from abandoned
-// runs: the legacy fixed name and any .<name>.<digits>.dgs-part. A partial copy
-// is never resumed: there is no way to tell how much of it is right.
+// runs: any .<name>.<digits>.dgs-part. A partial copy is never resumed: there
+// is no way to tell how much of it is right.
 //
 // A live copy by another process matches too. Removing it makes that copy fail
 // its identity check before publication, never publish something else, so the
@@ -208,15 +208,13 @@ func clearStale(directory, name string) error {
 	prefix := "." + name + "."
 	for _, entry := range entries {
 		candidate := entry.Name()
-		if candidate != "."+name+PartSuffix {
-			middle, ok := strings.CutPrefix(candidate, prefix)
-			if !ok {
-				continue
-			}
-			middle, ok = strings.CutSuffix(middle, PartSuffix)
-			if !ok || middle == "" || strings.Trim(middle, "0123456789") != "" {
-				continue
-			}
+		middle, ok := strings.CutPrefix(candidate, prefix)
+		if !ok {
+			continue
+		}
+		middle, ok = strings.CutSuffix(middle, PartSuffix)
+		if !ok || middle == "" || strings.Trim(middle, "0123456789") != "" {
+			continue
 		}
 		temporary := filepath.Join(directory, candidate)
 		info, err := os.Lstat(temporary)
