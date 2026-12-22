@@ -22,8 +22,7 @@ import (
 // Suffix is appended to the source's file name: walk.gpx has walk.gpx.dgs.json.
 const Suffix = ".dgs.json"
 
-// Version is the format this package writes. Version 2 added Tracks; a
-// version 1 file reads the same, its Clean filters serving every track.
+// Version is the one format this package reads and writes.
 const Version = 2
 
 // File is a sidecar's content.
@@ -31,7 +30,7 @@ type File struct {
 	unknown extensions
 	Version int `json:"version"`
 	// Clean holds the removals made by hand, and the filters of every track
-	// without its own entry in Tracks — all of them in a version 1 file.
+	// without its own entry in Tracks.
 	Clean clean.Params `json:"clean"`
 	// Tracks are each track's own filters, named by the track's first point.
 	Tracks   []clean.TrackFilters `json:"tracks,omitempty"`
@@ -200,7 +199,6 @@ func (f *File) Reorder(runs [][2]int) {
 // gone goes too. split parts a range whose points no longer follow one
 // another; without it a range spans from its first point to its last.
 func (f *File) remap(move func(int) (int, bool), split bool) {
-	f.Clean = f.Clean.Normalize()
 	edits := f.Clean.Edits[:0]
 	for _, edit := range f.Clean.Edits {
 		if edit.Kind == clean.EditLasso {
@@ -293,8 +291,7 @@ func (f *File) remap(move func(int) (int, bool), split bool) {
 func PathFor(source string) string { return source + Suffix }
 
 // Load reads the sidecar of source. Without one it returns the defaults and
-// false. Settings missing from the file keep their defaults, so a sidecar
-// written before a setting existed still loads.
+// false. Settings missing from the file have their defaults.
 func Load(source string) (File, bool, error) {
 	file := File{Version: Version, Clean: clean.Defaults()}
 	data, err := os.ReadFile(PathFor(source))
@@ -304,17 +301,17 @@ func Load(source string) (File, bool, error) {
 	if err != nil {
 		return file, false, err
 	}
+	file.Version = 0 // a file that names none is refused
 	if err := json.Unmarshal(data, &file); err != nil {
 		return File{Version: Version, Clean: clean.Defaults()}, false, fmt.Errorf("%s: %w", PathFor(source), err)
 	}
-	if file.Version > Version {
-		return File{Version: Version, Clean: clean.Defaults()}, false, fmt.Errorf("%s: version %d is newer than this build reads", PathFor(source), file.Version)
+	if file.Version != Version {
+		return File{Version: Version, Clean: clean.Defaults()}, false, fmt.Errorf("%s: version %d, not %d", PathFor(source), file.Version, Version)
 	}
 	file.unknown, err = readExtensions(data, file)
 	if err != nil {
 		return File{Version: Version, Clean: clean.Defaults()}, false, fmt.Errorf("%s: %w", PathFor(source), err)
 	}
-	file.Clean = file.Clean.Normalize()
 	return file, true, nil
 }
 

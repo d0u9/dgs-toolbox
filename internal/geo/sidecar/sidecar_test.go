@@ -61,7 +61,7 @@ func TestSaveReplacesSidecarWithPrivatePermissions(t *testing.T) {
 
 func TestPartialSidecarKeepsDefaults(t *testing.T) {
 	source := filepath.Join(t.TempDir(), "walk.gpx")
-	if err := os.WriteFile(PathFor(source), []byte(`{"version":1,"clean":{"spikes":{"enabled":true}}}`), 0o644); err != nil {
+	if err := os.WriteFile(PathFor(source), []byte(`{"version":2,"clean":{"spikes":{"enabled":true}}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	file, found, err := Load(source)
@@ -108,12 +108,15 @@ func TestSegmentsAloneKeepTheSidecar(t *testing.T) {
 	}
 }
 
-func TestOldRemovalsLoadAsEdits(t *testing.T) {
+func TestAnotherVersionIsRefused(t *testing.T) {
 	source := filepath.Join(t.TempDir(), "walk.gpx")
-	_ = os.WriteFile(PathFor(source), []byte(`{"version":1,"clean":{"removed":[5,6],"ranges":[{"first":10,"last":20,"join":false}]}}`), 0o644)
-	file, _, err := Load(source)
-	if err != nil || len(file.Clean.Edits) != 2 || file.Clean.Removed != nil || file.Clean.Edits[1].Last != 20 {
-		t.Fatalf("loaded %+v, %v", file.Clean.Edits, err)
+	for _, contents := range []string{`{"clean":{}}`, `{"version":1,"clean":{}}`, `{"version":3,"clean":{}}`} {
+		if err := os.WriteFile(PathFor(source), []byte(contents), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, found, err := Load(source); err == nil || found {
+			t.Fatalf("%s loaded: found %v, %v", contents, found, err)
+		}
 	}
 }
 
@@ -186,11 +189,11 @@ func TestReorderMovesEditsWithTheirPoints(t *testing.T) {
 	}
 }
 
-// A version 1 sidecar's filters serve every track; a track given its own
+// The shared filters serve every track; a track given its own
 // keeps them through a save, follows its points and goes with them.
 func TestTrackFilters(t *testing.T) {
 	source := filepath.Join(t.TempDir(), "walk.gpx")
-	if err := os.WriteFile(PathFor(source), []byte(`{"version":1,"clean":{"stops":{"enabled":true,"distance":40,"duration":300}}}`), 0o644); err != nil {
+	if err := os.WriteFile(PathFor(source), []byte(`{"version":2,"clean":{"stops":{"enabled":true,"distance":40,"duration":300}}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	file, _, err := Load(source)
@@ -198,7 +201,7 @@ func TestTrackFilters(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !file.TrackFilters(0).Stops.Enabled || !file.TrackFilters(100).Stops.Enabled {
-		t.Fatal("version 1 filters do not serve every track")
+		t.Fatal("shared filters do not serve every track")
 	}
 	off := clean.Defaults().Filters
 	file.SetTrack(100, off)
@@ -243,7 +246,7 @@ func TestTrackFiltersOffKeepTheSidecar(t *testing.T) {
 
 func TestSidecarPreservesUnknownFieldsWhenEditing(t *testing.T) {
 	source := filepath.Join(t.TempDir(), "trip.gpx")
-	contents := []byte(`{"version":1,"future":{"value":12345678901234567890},"clean":{"spikes":{"enabled":true,"future_filter":null}},"segments":{"names":[{"start":1,"name":"Old","future_name":["keep"]}]}}`)
+	contents := []byte(`{"version":2,"future":{"value":12345678901234567890},"clean":{"spikes":{"enabled":true,"future_filter":null}},"segments":{"names":[{"start":1,"name":"Old","future_name":["keep"]}]}}`)
 	if err := os.WriteFile(PathFor(source), contents, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -278,7 +281,7 @@ func TestSidecarPreservesUnknownFieldsWhenEditing(t *testing.T) {
 
 func TestSidecarRefusesAmbiguousEditsWithoutLosingUnknownFields(t *testing.T) {
 	source := filepath.Join(t.TempDir(), "trip.gpx")
-	contents := []byte(`{"version":1,"segments":{"names":[{"start":1,"name":"First","future_name":true},{"start":2,"name":"Second"}]}}`)
+	contents := []byte(`{"version":2,"segments":{"names":[{"start":1,"name":"First","future_name":true},{"start":2,"name":"Second"}]}}`)
 	if err := os.WriteFile(PathFor(source), contents, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -297,7 +300,7 @@ func TestSidecarRefusesAmbiguousEditsWithoutLosingUnknownFields(t *testing.T) {
 
 func TestLoadRejectsTrailingJSON(t *testing.T) {
 	source := filepath.Join(t.TempDir(), "trip.gpx")
-	if err := os.WriteFile(PathFor(source), []byte(`{"version":1} {"other":true}`), 0o600); err != nil {
+	if err := os.WriteFile(PathFor(source), []byte(`{"version":2} {"other":true}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := Load(source); err == nil {
@@ -307,7 +310,7 @@ func TestLoadRejectsTrailingJSON(t *testing.T) {
 
 func TestSaveKeepsSidecarWithOnlyUnrecognizedFields(t *testing.T) {
 	source := filepath.Join(t.TempDir(), "trip.gpx")
-	if err := os.WriteFile(PathFor(source), []byte(`{"version":1,"future":true}`), 0o600); err != nil {
+	if err := os.WriteFile(PathFor(source), []byte(`{"version":2,"future":true}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	file, _, err := Load(source)

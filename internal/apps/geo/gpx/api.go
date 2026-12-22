@@ -697,7 +697,6 @@ func (a api) saveClean(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	params = params.Normalize()
 	if err := validClean(params); err != nil {
 		webui.WriteError(w, http.StatusBadRequest, err)
 		return

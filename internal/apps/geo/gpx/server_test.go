@@ -396,7 +396,7 @@ func TestCleanIsSavedAndApplied(t *testing.T) {
 		t.Fatalf("removed points or stops wrong: speed %v distance %v stops %+v", after.Speed[0], after.Distance[1], after.Stops)
 	}
 
-	rangeBody := `{"path":` + string(quoted) + `,"clean":{"ranges":[{"first":20,"last":29},{"first":40,"last":49,"join":true}]}}`
+	rangeBody := `{"path":` + string(quoted) + `,"clean":{"edits":[{"kind":"range","first":20,"last":29},{"kind":"range","first":40,"last":49,"join":true}]}}`
 	if code := put(rangeBody); code != http.StatusOK {
 		t.Fatalf("PUT ranges = %d", code)
 	}
@@ -408,7 +408,7 @@ func TestCleanIsSavedAndApplied(t *testing.T) {
 	if ranged.Distance[30] != ranged.Distance[19] {
 		t.Fatalf("a broken range added distance: %v → %v", ranged.Distance[19], ranged.Distance[30])
 	}
-	if code := put(`{"path":` + string(quoted) + `,"clean":{"ranges":[{"first":5,"last":2}]}}`); code != http.StatusBadRequest {
+	if code := put(`{"path":` + string(quoted) + `,"clean":{"edits":[{"kind":"range","first":5,"last":2}]}}`); code != http.StatusBadRequest {
 		t.Fatalf("backwards range = %d", code)
 	}
 	if code := put(`{"path":` + string(quoted) + `,"clean":{"spikes":{"maxSpeed":-1}}}`); code != http.StatusBadRequest {

@@ -54,17 +54,6 @@ type Params struct {
 	// Edits are the removals made by hand, oldest first: the history undo
 	// walks back, and each can be restored on its own.
 	Edits []Edit `json:"edits"`
-	// Removed and Ranges are how sidecars before edits recorded removals by
-	// hand. They are still read; Normalize turns them into edits.
-	Removed []int   `json:"removed,omitempty"`
-	Ranges  []Range `json:"ranges,omitempty"`
-}
-
-// Range is a run of samples removed by hand, as sidecars before edits kept it.
-type Range struct {
-	First int  `json:"first"`
-	Last  int  `json:"last"`
-	Join  bool `json:"join"`
 }
 
 // EditKind says how a removal by hand was made.
@@ -88,20 +77,6 @@ type Edit struct {
 	Points []int    `json:"points,omitempty"`
 	Join   bool     `json:"join"`
 	At     int64    `json:"at,omitempty"`
-}
-
-// Normalize moves removals recorded the old way into edits, so everything
-// after reads only Edits: the single points as one lasso edit, each range as a
-// range edit.
-func (p Params) Normalize() Params {
-	if len(p.Removed) > 0 {
-		p.Edits = append([]Edit{{Kind: EditLasso, Points: p.Removed, Join: true}}, p.Edits...)
-	}
-	for _, r := range p.Ranges {
-		p.Edits = append(p.Edits, Edit{Kind: EditRange, First: r.First, Last: r.Last, Join: r.Join})
-	}
-	p.Removed, p.Ranges = nil, nil
-	return p
 }
 
 // indices are the samples an edit removes, within a line of n.
@@ -164,7 +139,7 @@ func Defaults() Params {
 
 // Active reports whether the params change anything.
 func (p Params) Active() bool {
-	return p.Filters.Active() || len(p.Edits) > 0 || len(p.Removed) > 0 || len(p.Ranges) > 0
+	return p.Filters.Active() || len(p.Edits) > 0
 }
 
 // Result is the cleaning laid over a line: one entry per source sample.
@@ -276,7 +251,6 @@ func RunComposed(line track.Line, p Params, c Composed) Result {
 		}
 	}
 
-	p = p.Normalize()
 	for i, replaced := range c.Replaced {
 		if replaced {
 			result.Removed[i] = Fill
@@ -334,7 +308,6 @@ func RunTracks(line track.Line, p Params, tracks []TrackFilters, c Composed) Res
 	for _, t := range tracks {
 		own[t.First] = t.Filters
 	}
-	p = p.Normalize()
 	for first := 0; first < n; {
 		last := first
 		for last+1 < n && line[last+1].Track == line[first].Track {

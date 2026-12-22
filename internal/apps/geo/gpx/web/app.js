@@ -3270,12 +3270,6 @@ async function start() {
     },
   });
   if (saved.maps) stack.restore(saved.maps);
-  else {
-    // Before the stack, one base map was chosen by name and contours switched on alone.
-    const item = stack.items.find((entry) => entry.name === saved.basemap);
-    if (item) stack.items.forEach((entry) => (entry.visible = entry === item));
-    if (saved.contours === true) stack.items.find((entry) => !entry.tile).visible = true;
-  }
   if (["auto", "on", "off"].includes(saved.gcj)) state.gcj = saved.gcj;
   $("coordinates").value = state.gcj;
   state.coordinates = wantedCoordinates();
@@ -3660,8 +3654,7 @@ async function start() {
   // The profile appearing or disappearing changes the map's height.
   new ResizeObserver(() => map.resize()).observe($("map"));
 
-  // Earlier versions saved only the shown tracks, as "shown".
-  for (const { path, color, visible, hiddenParts, expanded } of saved.tracks || saved.shown || []) {
+  for (const { path, color, visible, hiddenParts, expanded } of saved.tracks || []) {
     await addTrack(path, {
       color, visible: visible !== false, restoring: true,
       hiddenParts: Array.isArray(hiddenParts) ? hiddenParts : [], expanded: expanded === true,

@@ -123,10 +123,9 @@ func (state *session) loadSidecar(path string) (sidecar.File, bool, error) {
 			if err := json.Unmarshal(data, &file); err != nil {
 				return sidecar.File{}, false, err
 			}
-			if file.Version > sidecar.Version {
-				return sidecar.File{}, false, fmt.Errorf("embedded state version %d is newer than this build reads", file.Version)
+			if file.Version != sidecar.Version {
+				return sidecar.File{}, false, fmt.Errorf("embedded state version %d, not %d", file.Version, sidecar.Version)
 			}
-			file.Clean = file.Clean.Normalize()
 			return file, true, nil
 		}
 		return sidecar.File{Version: sidecar.Version, Clean: clean.Defaults()}, false, nil

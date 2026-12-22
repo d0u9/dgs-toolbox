@@ -121,18 +121,6 @@ func TestRangesRemoveAndBreakOrJoin(t *testing.T) {
 	}
 }
 
-func TestNormalizeReadsOldRemovals(t *testing.T) {
-	old := Params{Removed: []int{3, 4}, Ranges: []Range{{First: 10, Last: 12}}}
-	p := old.Normalize()
-	if len(p.Edits) != 2 || p.Edits[0].Kind != EditLasso || len(p.Edits[0].Points) != 2 || p.Edits[1].Kind != EditRange || p.Edits[1].Join || p.Removed != nil || p.Ranges != nil {
-		t.Fatalf("normalized %+v", p)
-	}
-	line := walkStayWalk()
-	if got := Run(line, old).Counts().Manual; got != 5 {
-		t.Fatalf("old removals remove %d", got)
-	}
-}
-
 func TestCollapsedStopMarkerUsesTheRetainedTimeMidpoint(t *testing.T) {
 	point := func(east, north float64, seconds int) track.Sample {
 		return track.Sample{LatLon: geo.LatLon{Lat: north / metresPerDegree, Lon: east / metresPerDegree}, Time: start.Add(time.Duration(seconds) * time.Second)}

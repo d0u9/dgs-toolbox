@@ -1123,12 +1123,10 @@ moves every index with its point, and saving writes the tracks in that order,
 where the indices still find them. Unlike the
 rest of the sidecar, fills and added tracks hold track data, since neither can
 be found again from the source. A cut
-on a point cleaning later removes moves to the next kept point. Sidecars from
-before edits kept `removed` and `ranges` lists instead; they load as edits and
-are written back as edits. Settings
-missing from a sidecar keep their defaults, so an older one still loads; one
+on a point cleaning later removes moves to the next kept point. Settings
+missing from a sidecar have their defaults; one
 that cannot be read is reported in the panel and the track is shown uncleaned.
-A sidecar from a newer version is not read. For supported versions, saving
+A sidecar of another version is refused and left as it is. Saving
 preserves fields this build does not recognize. If an edit would remove the
 record holding one of those fields or make its new location ambiguous, saving
 fails and leaves the sidecar on disk. A successful save replaces the sidecar
