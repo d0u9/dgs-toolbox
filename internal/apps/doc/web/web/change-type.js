@@ -1,4 +1,4 @@
-import { $, api, el, loadState, post, fieldInputs, fieldsOf, fieldsAt, frame, say } from "/common.js";
+import { $, api, el, loadState, post, fieldInputs, fieldsOf, fieldsAt, revisionNumber, frame, say } from "/common.js";
 
 const id = new URLSearchParams(location.search).get("item");
 let state, item;
@@ -9,7 +9,7 @@ function original() {
     ...Object.entries(values || {}).map(([key, value]) => el("p", { className: "change-type-value" },
       el("span", { className: "muted" }, key), el("strong", {}, value))));
   $("original").replaceChildren(section("Type", { type: item.type, kind: item.kind }), section("Item fields", item.fields),
-    ...item.revisions.map((r, index) => section("Revision " + (item.revisions.indexOf(r) + 1) + " · " + r.id.slice(0, 8), fieldsAt(item, r.id))));
+    ...item.revisions.map((r) => section("Revision " + revisionNumber(item, r.id) + " · " + r.id.slice(0, 8), fieldsAt(item, r.id))));
 }
 
 function draw() {
@@ -21,8 +21,8 @@ function draw() {
   $("dropped").textContent = dropped.length ? "Fields kept in earlier snapshots, omitted from the new one: " + dropped.join(", ") : "All existing field names occur in the new Template.";
   $("target-fields").replaceChildren(el("h3", {}, "Item fields"),
     ...fieldInputs(t.fields.filter((f) => !f.per_revision), item.fields, t.defaults, state, item.id, t.type));
-  $("target-revisions").replaceChildren(...item.revisions.filter((r) => r.id === item.head).map((r, index) => {
-    const box = el("section", { className: "change-type-revision" }, el("h3", {}, "Revision " + (item.revisions.indexOf(r) + 1) + " · " + r.id.slice(0, 8)));
+  $("target-revisions").replaceChildren(...item.revisions.filter((r) => r.id === item.head).map((r) => {
+    const box = el("section", { className: "change-type-revision" }, el("h3", {}, "Revision " + revisionNumber(item, r.id) + " · " + r.id.slice(0, 8)));
     box.dataset.digest = r.id;
     box.append(...fieldInputs(t.fields.filter((f) => f.per_revision), fieldsAt(item, r.id), t.defaults, state, item.id, t.type));
     return box;

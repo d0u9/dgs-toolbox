@@ -2,7 +2,7 @@ import { getJSON } from "/ui/api.js";
 // Cases: a matter being dealt with and the Items it has needed so far. The
 // server keeps each Case as a file and decides every change; the page shows
 // the Case and asks for one change at a time.
-import { $, address, api, el, loadState, post, label, planNodes, frame, say, nameTree } from "/common.js";
+import { $, address, api, el, loadState, post, label, revisionNumber, planNodes, frame, say, nameTree } from "/common.js";
 import { openFile } from "/ui/filedialog.js";
 import { guardByName } from "/ui/confirm.js";
 import { suggest } from "/ui/combo.js";
@@ -143,7 +143,7 @@ function drawEntries() {
   const rows = current.entries.map((e) => {
     const item = items[e.item];
     const gone = current.missing.includes(e.item);
-    const revision = item && e.digest ? item.revisions.findIndex((r) => r.id === e.digest) + 1 : 0;
+    const revision = item && e.digest ? revisionNumber(item, e.digest) : "";
     const sub = [e.note, "added " + day(e.added)];
     if (archived && e.digest) sub.push(revision ? "handed over: revision " + revision + (item.head && item.head !== e.digest ? " (HEAD has moved on)" : "") : "revision " + e.digest.slice(0, 8));
     return el("li", {},

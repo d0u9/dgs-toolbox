@@ -1,7 +1,7 @@
 // Merge: bring a sub-tree, or an export read back, into this tree. The
 // server plans; the page shows the plan, takes a choice for each conflict,
 // and asks the server to merge, which plans again before writing.
-import { $, keep, api, el, loadState, post, label, frame, say } from "/common.js";
+import { $, keep, api, el, loadState, post, label, revisionNumber, frame, say } from "/common.js";
 import { openFile } from "/ui/filedialog.js";
 
 let state = { templates: [], items: [] };
@@ -17,8 +17,8 @@ const named = (id) => {
 };
 const revision = (id, digest) => {
   const item = state.items.find((i) => i.id === id);
-  const n = item ? item.revisions.findIndex((r) => r.id === digest) : -1;
-  return (n >= 0 ? "revision " + (n + 1) : "a revision new here") + " (" + short(digest) + ")";
+  const n = item ? revisionNumber(item, digest) : "";
+  return (n ? "revision " + n : "a revision new here") + " (" + short(digest) + ")";
 };
 
 function section(title, rows) {

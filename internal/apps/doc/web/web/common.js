@@ -723,6 +723,14 @@ export function papersOf(item) {
   return [...out.values()];
 }
 
+// revisionNumber is the number of the revision snapshot ref is in, as Browse
+// counts them, "2" or "1 · correction"; "" when the Item has no such snapshot.
+export function revisionNumber(item, ref) {
+  const papers = papersOf(item);
+  const n = papers.findIndex((p) => p.some((r) => r.id === ref));
+  return n < 0 ? "" : (n + 1) + (papers[n][0].id === ref ? "" : " · correction");
+}
+
 // revisionName is a revision as a picker lists it: when it was added, its
 // ID's start, and HEAD when it is.
 export const revisionName = (r, head) => (r.added || "").slice(0, 10) + " · " + r.id.slice(0, 8) + (head ? " · HEAD" : "");

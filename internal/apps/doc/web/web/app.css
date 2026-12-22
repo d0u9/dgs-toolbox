@@ -565,7 +565,8 @@ body.reading #detail-frame, body.reading #page-prev, body.reading #page-next, bo
 .log-work { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .log-list { flex: 1; min-height: 0; overflow: auto; }
 .log-list li { display: grid; grid-template-columns: 11em 1fr; gap: 2px 12px; }
-.log-list .log-when { grid-row: span 3; font-size: var(--font-size-xs); color: var(--graphite); font-variant-numeric: tabular-nums; }
+.log-list li > * { grid-column: 2; }
+.log-list li > .log-when { grid-area: 1 / 1; font-size: var(--font-size-xs); color: var(--graphite); font-variant-numeric: tabular-nums; }
 .log-list .log-item { font-weight: 600; }
 .log-list .log-item .sub-inline { font-family: var(--font-mono); }
 

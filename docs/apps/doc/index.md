@@ -506,8 +506,9 @@ Each snapshot holds its own type and field values, so a later edit changes no
 earlier one and references to it stay valid. A sidecar is refused when a
 revision lacks its id, type or paper, or when it has revisions and no head.
 Case snapshots keep referencing the exact old version, including its lack of
-an attachment. They do not silently follow a later scan. Displayed revision
-numbers remain the positions in the revision list; the hash is the identity.
+an attachment. They do not silently follow a later scan. Revisions are
+numbered in the order they began, a correction under the one it corrects; the
+hash is the identity.
 
 ### Details before a scan
 

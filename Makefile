@@ -82,9 +82,9 @@ test-timeline: plugins
 	GOOS=js GOARCH=wasm go test -exec="$(GOWASM_EXEC)" ./internal/timeline
 	node --test internal/plugins/bundled/engine.test.mjs internal/plugins/bundled/pictures.test.mjs internal/plugins/bundled/entries.test.mjs internal/plugins/bundled/quicknote.test.mjs internal/plugins/bundled/backfill.test.mjs internal/plugins/bundled/weather.test.mjs
 
-# GPX interaction rules and filesystem-backed segment addition contracts.
+# Doc page rules, GPX interaction rules and filesystem-backed segment addition contracts.
 test-gpx-web:
-	node --test internal/webui/*_test.mjs internal/webui/dialog.test.cjs internal/apps/geo/gpx/web*_test.mjs
+	node --test internal/webui/*_test.mjs internal/webui/dialog.test.cjs internal/apps/geo/gpx/web*_test.mjs internal/apps/doc/web/*_test.mjs
 
 test-gpx: test-gpx-web
 	go test ./internal/apps/geo/gpx ./internal/geo/segment

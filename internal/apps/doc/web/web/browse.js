@@ -6,7 +6,7 @@ import { openMenu } from "/ui/menu.js";
 import { suggest } from "/ui/combo.js";
 import { tooltip } from "/ui/tooltip.js";
 import { listTable } from "/ui/listtable.js";
-import { $, address, keep, scrollBack, tagPills, papersOf, api, el, loadState, post, templateOf, label, itemNames, nameKeys, fieldInputs, fieldsOf, fieldsAt, currentFields, tagUses, tagsAt, revisionName, frame, say, showText, showPreview, clearPreview, eventLines, reveal, originalsList } from "/common.js";
+import { $, address, keep, scrollBack, tagPills, papersOf, api, el, loadState, post, templateOf, label, itemNames, nameKeys, fieldInputs, fieldsOf, fieldsAt, currentFields, tagUses, tagsAt, revisionName, revisionNumber, frame, say, showText, showPreview, clearPreview, eventLines, reveal, originalsList } from "/common.js";
 import { icon, iconSvg } from "/ui/icons.js";
 
 let state = { templates: [], items: [] };
@@ -777,8 +777,7 @@ function detail(item) {
   if (rev && revisionTagsOf !== item.id + rev.id + JSON.stringify(rev.tags || [])) {
     revisionTagsOf = item.id + rev.id + JSON.stringify(rev.tags || []);
     revisionTags.set(rev.tags || []);
-    const n = item.revisions.indexOf(rev) + 1;
-    $("revision-tags-label").textContent = "Revision " + n + "'s own" + (rev.id === item.head ? " (HEAD)" : "");
+    $("revision-tags-label").textContent = "Only revision " + revisionNumber(item, rev.id) + (rev.id === item.head ? " (HEAD)" : "");
     say($("revision-tags-message"), "");
   }
   // Newest revision first, each its corrections above the snapshot that
@@ -939,9 +938,8 @@ async function changePaper(how, id, digest) {
 async function deleteRevision(id, digest) {
   const item = state.items.find((i) => i.id === id);
   if (!item || item.revisions.length < 2) return;
-  const n = item.revisions.findIndex((r) => r.id === digest) + 1;
   const consequence = "Its data is kept in the tree's trash. A PDF still used by another snapshot stays in place.";
-  if (!confirm(`Delete revision ${n} of ${label(state, item)}?\n\n${consequence}`)) return;
+  if (!confirm(`Delete revision ${revisionNumber(item, digest)} (${digest.slice(0, 8)}) of ${label(state, item)}?\n\n${consequence}`)) return;
   say($("head-message"), "");
   try {
     await post("/api/revisions/delete", { item: id, digest });
