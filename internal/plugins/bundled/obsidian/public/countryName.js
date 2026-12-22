@@ -1,6 +1,6 @@
 /**
- * 国家名称的显示规则：中国用中文，其他国家用英文。
- * countryCode 无法识别时回退到调用方给出的名称。
+ * How a country's name is shown: China in Chinese, every other country in English.
+ * Falls back to the caller's name when countryCode is not recognised.
  */
 module.exports = function countryName(countryCode, fallback = "") {
     const code = String(countryCode ?? "").toUpperCase();

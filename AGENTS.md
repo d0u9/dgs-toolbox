@@ -321,7 +321,8 @@ this file names that does not exist, and on a guard in
   put them elsewhere.
 - Doc still reads superseded formats: Outlines with inline rules, revisions
   without a snapshot ID, and version 1 export manifests.
-- Several scripts under `internal/plugins/bundled/obsidian` have Chinese comments.
+- Scripts and templates under `internal/plugins/bundled/obsidian` hold their Chinese
+  prompts and notices in code, not in locale catalogs.
 - Served pages keep their text in HTML and JavaScript, not in locale catalogs.
 
 ## Shared baseline

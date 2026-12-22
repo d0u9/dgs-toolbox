@@ -28,7 +28,7 @@ module.exports = async function getHistoricalWeather(tp, requestJson, location, 
 
     if (!Number.isFinite(code) || !Number.isFinite(temperature)) return null;
 
-    // 和 getWeather 同一个形状：状态一段文字，气温一个数字。
+    // Same shape as getWeather: the condition as text, the temperature as a number.
     return {
         condition: weatherDescription(code),
         temperature: Number(temperature.toFixed(1))

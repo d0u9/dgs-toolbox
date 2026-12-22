@@ -1,20 +1,20 @@
 /**
- * QuickAdd：把坐标放进剪贴板，顺序由设置决定。
+ * QuickAdd: put coordinates on the clipboard, in the order the settings choose.
  *
- * 库里统一用「纬度, 经度」—— frontmatter 的 coordinates、正文里显示的、
- * Apple 地图要的，都是这个顺序，所以默认原样复制、不做翻转。
- * 「经度, 纬度」那份留给外面的工具（有些地图 API 和 GeoJSON 是经度在前）。
+ * The vault uses "latitude, longitude" everywhere: the coordinates property, body text and
+ * what Apple Maps expects all have that order, so the default copies as is, without swapping.
+ * "longitude, latitude" is for outside tools (some map APIs and GeoJSON put longitude first).
  *
- * 三种用法：
- *   点链接   `[(纬度, 经度)](obsidian://quickadd?choice=Copy%20Coordinates&value-coordinates=...)`
- *   选中     选中一段带两个数的文字，跑这条命令
- *   光标     什么都不选，取光标所在行；行里没有就取本篇 frontmatter 的 coordinates
+ * Three ways to use it:
+ *   Link       `[(latitude, longitude)](obsidian://quickadd?choice=Copy%20Coordinates&value-coordinates=...)`
+ *   Selection  select text holding two numbers and run this command
+ *   Cursor     select nothing: takes the cursor's line, or else this note's coordinates property
  */
 
 const OUTPUT_ORDER = "Clipboard order";
 const FRONTMATTER_KEY = "Frontmatter property";
 
-// 纬度只到 ±90，有一个数超过 90 就能定下顺序。两个都在 ±90 以内时问一次。
+// Latitude ends at ±90, so a number beyond 90 settles the order. With both within ±90, ask once.
 const MAX_LATITUDE = 90;
 const NUMBER = /-?\d+(?:\.\d+)?/g;
 
@@ -64,7 +64,7 @@ async function start(params, settings) {
 }
 
 /**
- * 链接传进来的最优先，它自带顺序（我们生成的链接一律「纬度, 经度」）。
+ * What a link passes comes first and has a known order (links we make are always "latitude, longitude").
  */
 function resolveSource(params, key) {
 	const fromUri = params.variables?.coordinates;
@@ -90,7 +90,7 @@ function resolveSource(params, key) {
 		: null;
 	const property = frontmatter?.[key];
 
-	// frontmatter 里的写法是固定的（「纬度, 经度」），不用猜。
+	// Frontmatter always has one form ("latitude, longitude"), so there is nothing to guess.
 	if (typeof property === "string" && hasTwoNumbers(property)) {
 		return { text: property, order: "lat-first" };
 	}
@@ -115,7 +115,7 @@ async function parseCoordinates(params, source) {
 		return { latitude: second, longitude: first };
 	}
 
-	// 超过 ±90 的那个只能是经度。
+	// The one beyond ±90 can only be the longitude.
 	if (Math.abs(first) > MAX_LATITUDE) return { latitude: second, longitude: first };
 	if (Math.abs(second) > MAX_LATITUDE) return { latitude: first, longitude: second };
 
@@ -136,7 +136,7 @@ async function copy(value) {
 		await navigator.clipboard.writeText(value);
 	} catch (error) {
 		console.warn("navigator.clipboard failed, falling back to Electron:", error);
-		// 移动端没有 electron，桌面端偶尔会因为窗口没聚焦被拒。
+		// Mobile has no electron, and desktop sometimes refuses because the window lacks focus.
 		const electron = typeof require === "function" ? require("electron") : null;
 		const clipboard = electron?.clipboard ?? electron?.remote?.clipboard;
 		if (!clipboard) throw error;

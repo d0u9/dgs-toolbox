@@ -81,9 +81,9 @@ const uapiSource = (location, language) => ({
 });
 
 /**
- * 返回 `{ condition, temperature }`：状态是一段文字，气温是数字（摄氏度）。
- * 两者分开写进 frontmatter，Bases 才能按状态分组、按气温比大小。
- * 查不到返回 null。
+ * Returns `{ condition, temperature }`: the condition as text, the temperature as a number (Celsius).
+ * They go into frontmatter apart, so Bases can group by condition and compare temperatures.
+ * Returns null when nothing is found.
  */
 module.exports = async function getWeather(tp, location, requestJson) {
     if (!location?.city) return null;
@@ -110,7 +110,7 @@ module.exports = async function getWeather(tp, location, requestJson) {
 
             return {
                 condition: result.condition,
-                // 一位小数就够，气象源给的精度再高也没有意义。
+                // One decimal is enough; more precision from the source means nothing.
                 temperature: Number(temperature.toFixed(1))
             };
         } catch (error) {

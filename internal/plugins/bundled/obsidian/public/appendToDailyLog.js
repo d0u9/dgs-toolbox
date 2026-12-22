@@ -1,37 +1,37 @@
 /**
- * 往当天日志的某个标题下追加一条。
+ * Append one entry under a heading of the day's log.
  *
- * 日志不存在时先请 Templater 用日志模板建一篇 —— 它是「先建文件、再异步把
- * 模板渲染进去」，所以建完要等标题出现再追加，否则我们写的内容会被整份
- * 渲染盖掉。
+ * When the log does not exist, Templater first builds one from the log template.
+ * It creates the file, then renders the template into it asynchronously, so wait
+ * for the heading before appending, or the render overwrites what was written.
  *
- * 调用方给 `makeBlock(index)`，返回一条完整的条目（可以是多行）；index 是
- * 这条在该段落里的序号，段落原本是「1. 无」这种占位时从 1 开始。
+ * The caller gives `makeBlock(index)`, which returns one whole entry, possibly of
+ * several lines; index is its number in the section, from 1 over a "1. 无" placeholder.
  *
- * options：
- *   date          moment 对象，决定写进哪一天
- *   logFolder     日志所在目录
- *   logFormat     文件名格式，跟 Periodic Notes 保持一致（带斜杠就是分子目录）
- *   heading       写在哪个标题下，不含 # 号；建日志用的模板不在这里配，
- *                 那是 Templater 的文件夹模板管的事
+ * options:
+ *   date          a moment, which decides the day to write to
+ *   logFolder     the folder the logs are in
+ *   logFormat     file name format, as in Periodic Notes (a slash makes subfolders)
+ *   heading       the heading to write under, without #; the template that builds
+ *                 the log is not set here: Templater's folder templates own that
  *   createIfMissing
- *   quiet         可选，true 时找不到日志不弹提示，由调用方自己说
- *   insert        可选，(content) => 新内容：由调用方决定条目放在段落的哪里。
- *                 DGS Toolbox 传的是 timeline 引擎的 section，和 dgs capture
- *                 用同一份代码；不传就用这里自己的 appendToSection。
+ *   quiet         optional; true shows no notice for a missing log, the caller does
+ *   insert        optional, (content) => new content: the caller places the entry.
+ *                 DGS Toolbox passes the timeline engine's section, the same code
+ *                 dgs capture uses; without it, appendToSection here is used.
  */
 
-// 日志模板里要查天气、要定位，慢的时候好几秒；等不到就不等了，先把内容写下来。
+// The log template looks up weather and location, which can take seconds; past this, write anyway.
 const TEMPLATE_RENDER_TIMEOUT_MS = 10000;
 const TEMPLATE_RENDER_POLL_MS = 200;
-// 追加之后按这几个时刻回头确认，覆盖「慢渲染晚到」的各种时机。
+// Check again at these moments after appending, to cover a slow render landing late.
 const VERIFY_DELAYS_MS = [1500, 4000, 8000];
-// 补写的次数上限。一直被覆盖说明有别的东西在写这个文件，不该无限打架。
+// Limit on rewrites. Being overwritten every time means something else writes this file; do not fight it forever.
 const MAX_REWRITES = 2;
 
-// 顶层的列表项才算「一条」，缩进的细节行不参与编号。
+// Only top-level list items count as entries; indented detail lines are not numbered.
 const LIST_ITEM = /^(?:\d+[.)]|[-*+])\s+/;
-// 模板建出来的空段落是「1. 无」，第一条真内容应该顶掉它，而不是排在它后面。
+// An empty section from the template is "1. 无"; the first real entry replaces it instead of following it.
 const PLACEHOLDER = /^\s*(?:\d+[.)]|[-*+])?\s*(?:无|None|N\/A|-|—)\s*$/;
 
 module.exports = async function appendToDailyLog(params, options, makeBlock) {
@@ -47,19 +47,19 @@ module.exports = async function appendToDailyLog(params, options, makeBlock) {
 
 	await params.app.vault.process(file, (content) => insertInto(content, options, makeBlock));
 
-	// 保险：万一还有一次渲染在路上，把刚写的内容盖掉了，就再写一次。
+	// In case one more render was on its way and overwrote what was just written, write it again.
 	await verifyAppend(params, file, options, makeBlock);
 
 	return true;
 }
 
 /**
- * 追加完之后盯一会儿。
+ * Watch the file for a while after appending.
  *
- * 模板渲染是「整份写回」，晚到的那一次会把我们刚追加的内容抹掉。等待稳定
- * 已经能拦住绝大多数情况，但它有超时；超时之后写下去的内容仍可能被覆盖，
- * 而用户是看不见的 —— 所以这里按几个时刻回头查，没了就补写，并且**明确
- * 告诉用户**发生过什么。
+ * A template render writes the whole file back, so a late one erases what was just
+ * appended. Waiting for the file to settle stops nearly all of these, but that wait
+ * has a timeout, and what is written after it can still be overwritten without the
+ * user seeing it. So look again at a few moments, rewrite what is gone, and **tell the user** what happened.
  */
 async function verifyAppend(params, file, options, makeBlock) {
 	const { Notice } = params.obsidian;
@@ -98,15 +98,15 @@ async function resolveDailyLog(params, logPath, options) {
 }
 
 /**
- * 建当天的日志。
+ * Create the day's log.
  *
- * 只是创建一个空文件，剩下的交给 Templater 的文件夹模板 —— 它对
- * `00 Daily Log` 配了 folder template，且 trigger_on_file_creation_mode
- * 是 "folder"，任何文件在这个目录里被创建都会触发一次渲染。
+ * This only creates an empty file and leaves the rest to Templater's folder
+ * templates: `00 Daily Log` has a folder template and trigger_on_file_creation_mode
+ * is "folder", so any file created in that folder is rendered once.
  *
- * 千万别再自己调 create_new_note_from_template：那样会渲染两次，我们追加的
- * 内容会被慢的那次整份写回时抹掉。这个 bug 出现过 —— 速记写进去了，几秒后
- * 连同位置一起被另一次渲染覆盖。
+ * Never call create_new_note_from_template here as well: that renders twice, and the
+ * slower render writes the whole file back over what was appended. This bug has
+ * happened: a quick note was written, then lost with its location seconds later.
  */
 async function createDailyLog(params, logPath, options) {
 	const { TFile } = params.obsidian;
@@ -127,7 +127,7 @@ async function createDailyLog(params, logPath, options) {
 		);
 	}
 
-	// 文件夹模板没跑（比如设置改过），至少给个标题，别让内容无处可去。
+	// The folder template did not run (its settings may have changed); add the heading so the content has a place.
 	if (!(await params.app.vault.cachedRead(file)).trim()) {
 		await params.app.vault.modify(file, `# ${options.heading}\n\n`);
 	}
@@ -136,11 +136,11 @@ async function createDailyLog(params, logPath, options) {
 }
 
 /**
- * 等模板渲染完：内容里出现了目标标题，而且连续两次读到的内容一样。
- * 稳定了返回 true，超时返回 false —— 超时不是小事，上层要告诉用户。
+ * Wait for the template to render: the target heading is there, and two reads in a row match.
+ * Returns true once settled, false on timeout. A timeout matters; the caller must tell the user.
  *
- * 只看标题不够 —— 模板是一次性写整份的，但渲染前后可能有多次写入（属性、
- * 正文分开写，或者别的插件插一脚）。等它稳定下来再追加，才不会被覆盖。
+ * The heading alone is not enough: the template writes the whole file at once, but there
+ * may be several writes around it (properties and body apart, or another plugin's). Append only once it settles.
  */
 async function waitForStableContent(app, file, heading) {
 	const rendered = new RegExp(`^#{1,6}\\s+${escapeRegExp(heading)}\\s*$`, "m");

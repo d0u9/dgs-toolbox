@@ -1,27 +1,27 @@
 /**
- * 事后回填位置和天气。
+ * Fill in location and weather afterwards.
  *
- * 位置和天气都要走网络，等它们会把新建笔记拖成几秒；而模板是「渲染完整份
- * 写回」，那几秒里往正文追加的内容（速记、去过哪里）会被抹掉。
+ * Both need the network, and waiting for them would make a new note take seconds. A
+ * template writes the whole file back when rendered, erasing what was appended meanwhile.
  *
- * 所以创建时只写空属性、秒建，查到之后由这里回填。它用
- * `processFrontMatter` —— **只改属性，不碰正文**，所以无论回填多晚落地，
- * 都不可能覆盖掉正文里的东西。
+ * So creation writes only empty properties, at once, and this fills them in later. It uses
+ * `processFrontMatter`, which **changes only properties, never the body**, so however late
+ * it lands, it cannot overwrite anything in the body.
  *
- * **只填空的**：已经有值的属性一律不动。dgs capture 建的日志带着 capture 记下的
- * 坐标和地名，这里只补它补不了的天气、气温和国旗标签；已经有坐标就按这个坐标
- * 查，不会换成这台设备此刻的位置。只有坐标也空着，才用设备的定位 —— 而且只在
- * 调用方说可以的时候（locateDevice，默认可以）：补一篇过去的日志时，设备此刻在
- * 哪儿跟那一天无关，宁可留空。
+ * **Only empty properties are filled**: one with a value is never touched. A log made by
+ * dgs capture carries the capture's coordinates and place names; this adds only the weather,
+ * temperature and flag tag it cannot. Coordinates already there are used for the lookup, not
+ * this device's position now. The device is asked only when they are empty too, and only when
+ * the caller allows it (locateDevice, allowed by default): for a past day's log, where the device is now means nothing, so leave them empty.
  *
- * 调用方不要 await：让它在后台跑，笔记先出现。
+ * Callers must not await this: let it run in the background so the note appears first.
  */
 
-// 文件是模板渲染完才落盘的，回填要等它出现。
+// The file reaches the disk only after the template renders; wait for it to appear.
 const FILE_WAIT_TIMEOUT_MS = 15000;
 const FILE_WAIT_POLL_MS = 200;
 
-// 由 formatCountryTag 生成的标签，开头是两个区域指示符组成的国旗。
+// A tag made by formatCountryTag starts with a flag of two regional indicators.
 const COUNTRY_TAG = /^[\u{1F1E6}-\u{1F1FF}]{2}/u;
 
 const waitForFile = async (app, path) => {
@@ -47,8 +47,8 @@ const toTags = (tags) => {
 const hasCountryTag = (tags) => toTags(tags).some((tag) => COUNTRY_TAG.test(tag));
 
 /**
- * 属性里的坐标，按「纬度, 经度」读。读不出来就当没有 —— 不像手动的模板那样
- * 问人，这里在后台跑。
+ * The coordinates in the properties, read as "latitude, longitude". Unreadable means none:
+ * unlike the manual templates this does not ask, since it runs in the background.
  */
 const coordinatesOf = (value) => {
     const parts = String(value ?? "").split(/[,，\s]+/).filter(Boolean).map(Number);
@@ -58,7 +58,7 @@ const coordinatesOf = (value) => {
     return { latitude, longitude };
 };
 
-/** 文件现在的属性。刚建好的文件可能还没进 metadataCache，所以直接读。 */
+/** The file's properties now. A new file may not be in metadataCache yet, so read it directly. */
 const readFrontmatter = async (tp, file) => {
     const text = await app.vault.read(file);
     const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
@@ -71,8 +71,8 @@ const readFrontmatter = async (tp, file) => {
 };
 
 /**
- * 笔记在哪儿：已有坐标就用它，地名或国家代码缺了再按坐标反查；没有坐标才问设备。
- * 返回的地名只是「查到的」，写不写由调用方按空不空决定。
+ * Where the note is: its own coordinates if any, reverse geocoded when the place names or country code are missing; otherwise ask the device.
+ * The names returned are only what was found; the caller decides what to write by what is empty.
  */
 const locate = async (tp, existing, wantCountryCode, locateDevice) => {
     const known = coordinatesOf(existing.coordinates);
@@ -105,8 +105,8 @@ module.exports = async function backfillLocationWeather(tp, path, options = {}) 
         return;
     }
 
-    // 日志记的是一整天的最高最低气温，别的笔记记此刻的那一个数。
-    // date 是带时区的 moment（也收日期串），「那一天」按它自己的时区算。
+    // A log records the whole day's high and low; other notes record the one number of the moment.
+    // date is a moment with its offset (a date string is accepted too); "that day" is by its own time zone.
     const { dailyTemperature = false, countryTag = false, date = moment(), locateDevice = true } = options;
 
     const existing = await readFrontmatter(tp, file);
@@ -115,7 +115,7 @@ module.exports = async function backfillLocationWeather(tp, path, options = {}) 
     const wantsPlace = ["coordinates", "country", "region", "city", "locality"].some((key) => blank(existing[key]));
 
     if (!wantsWeather && !wantsTag && !wantsPlace) return;
-    // 没坐标、又不让问设备：查不了任何东西，安静地留空。
+    // No coordinates, and the device may not be asked: nothing can be looked up, so leave it empty quietly.
     if (!locateDevice && !coordinatesOf(existing.coordinates)) return;
 
     let location = null;
@@ -127,7 +127,7 @@ module.exports = async function backfillLocationWeather(tp, path, options = {}) 
 
         if (wantsWeather && location) {
             if (dailyTemperature) {
-                // 日志一次请求取全天出现过的状态和最低最高温。
+                // For a log, one request gets every condition seen in the day and the low and high.
                 dayTemperature = await tp.user.getDailyTemperature(
                     tp,
                     tp.user.requestJson,
@@ -148,7 +148,7 @@ module.exports = async function backfillLocationWeather(tp, path, options = {}) 
     );
 
     if (!hasLocation && !weather && !dayTemperature) {
-        // 属性留空，比填一个错的值好；51 / 52 两个模板可以随时手动补。
+        // An empty property is better than a wrong one; templates 51 and 52 can fill it by hand at any time.
         new Notice("位置和天气都没查到，属性先留空 —— 可以用 51 / 52 手动补", 8000);
         return;
     }
@@ -166,9 +166,9 @@ module.exports = async function backfillLocationWeather(tp, path, options = {}) 
             fill("locality", location.locality);
 
             if (countryTag && !hasCountryTag(properties.tags)) {
-                // 国名取笔记里的（刚填上的或原本就有的），查不到国家代码时用得上。
+                // Take the country name from the note (just filled in or already there), for when no country code is found.
                 const tag = tp.user.formatCountryTag(location.countryCode, properties.country || location.country);
-                // 没有国家代码时标签是国名，不是国旗：加过就不再加。
+                // Without a country code the tag is a country name, not a flag: do not add it twice.
                 const tags = toTags(properties.tags);
                 if (tag && !tags.includes(tag)) properties.tags = [...tags, tag];
             }
@@ -179,7 +179,7 @@ module.exports = async function backfillLocationWeather(tp, path, options = {}) 
             if (!dailyTemperature) fill("temperature", weather.temperature);
         }
 
-        // 日志的 temperature 是「最低, 最高」一个字符串，不是此刻那个数。
+        // A log's temperature is one "low, high" string, not the number of the moment.
         if (dayTemperature) fill("temperature", dayTemperature.range);
 
         tp.user.orderFrontmatter(properties);

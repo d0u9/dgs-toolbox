@@ -1,43 +1,43 @@
 /**
- * 设备定位。每个平台用它自己真正能用的方式：
+ * Device location. Each platform uses what really works there:
  *
  *   iOS / Android    navigator.geolocation
  *   macOS            CoreLocationCLI --json
- *   Windows / Linux  没有可用方式，直接返回 null
+ *   Windows / Linux  nothing available; returns null
  *
- * 桌面端 Electron 的 navigator.geolocation 走 Google 定位服务、没有 API key，
- * 必然失败，所以桌面端一次都不试它。
+ * On desktop, Electron's navigator.geolocation uses Google's location service without an API key
+ * and always fails, so desktop never tries it.
  *
- * 拿不到坐标一律返回 null（不抛错），由 getLocation.js 回退到 IP 查询。
- * 拿到了坐标但反查不到地名时，仍然把坐标交出去，地名留空 —— 坐标是准的，
- * 不该跟着地名一起被扔掉。
+ * Without coordinates this always returns null (never throws), and getLocation.js falls back to IP.
+ * With coordinates but no place name, the coordinates are still returned and the names left empty:
+ * the coordinates are right and should not be thrown away with the names.
  */
 
-// 定位本身的超时。宁可早点失败去走 IP，也不要让新建笔记卡在这里。
-// 本机 CoreLocationCLI 正常时 0.3 秒返回，6 秒是给唤醒和权限判定留的余量。
+// Timeout of the location itself. Better to fail early and use IP than to hold up a new note here.
+// CoreLocationCLI normally answers in 0.3 seconds; 6 leaves room for waking up and checking permission.
 const TIMEOUT_MS = 6000;
 
-// 浏览器自己的 timeout 只在开始定位之后才计时，权限弹窗卡住时不会触发，
-// 所以外面再套一层硬超时，避免 promise 永远挂着。
+// The browser's own timeout starts only once locating begins, so a stuck permission prompt never triggers it.
+// A hard timeout around it keeps the promise from hanging forever.
 const HARD_TIMEOUT_PADDING_MS = 3000;
 
-// 系统手上有这么新的定位点就直接拿来用，不唤醒 GPS 芯片。
-// 用户脚本每次执行都会被重新加载，留不住内存缓存，这里靠的是系统那份。
+// A fix this recent that the system already holds is used as is, without waking the GPS chip.
+// User scripts are reloaded on every run and keep no memory cache; this relies on the system's.
 const MAX_AGE_MS = 15 * 60 * 1000;
 
-// 写日记只要城市级精度，关掉高精度走 wifi/基站，通常一秒内出结果。
+// A diary needs only city accuracy; with high accuracy off it uses wifi and cell towers, usually within a second.
 const HIGH_ACCURACY = false;
 
-// Obsidian 是 GUI 程序，PATH 里通常没有 /opt/homebrew/bin 和 /usr/local/bin，
-// 不能指望 execFile 靠 PATH 找得到，得自己按常见位置逐个试。
+// Obsidian is a GUI program whose PATH usually lacks /opt/homebrew/bin and /usr/local/bin.
+// execFile cannot be relied on to find it through PATH, so try the usual locations one by one.
 const CORE_LOCATION_CANDIDATES = [
     "/opt/homebrew/bin/CoreLocationCLI",
     "/usr/local/bin/CoreLocationCLI",
     "/Applications/CoreLocationCLI.app/Contents/MacOS/CoreLocationCLI"
 ];
 
-// Templater 给用户脚本注入的 require 在移动端会返回 undefined 而不是抛错，
-// 但第三方环境不保证，所以还是包一层。
+// The require Templater gives user scripts returns undefined on mobile instead of throwing,
+// but other environments promise nothing, so wrap it anyway.
 const nodeModule = (name) => {
     try {
         return typeof require === "function" ? require(name) : null;
@@ -107,7 +107,7 @@ const getBrowserPosition = () => new Promise((resolve, reject) => {
     );
 });
 
-// CoreLocationCLI 的数值字段全是字符串，得自己转。
+// CoreLocationCLI's numeric fields are all strings; convert them here.
 const parseCoreLocation = (stdout) => {
     const line = String(stdout ?? "")
         .split("\n")
@@ -129,17 +129,17 @@ const parseCoreLocation = (stdout) => {
     return {
         latitude,
         longitude,
-        // h_accuracy 为 -1 表示这个值无效。
+        // An h_accuracy of -1 means the value is invalid.
         accuracyMeters: Number.isFinite(accuracy) && accuracy >= 0 ? accuracy : null
     };
 };
 
 /**
- * CoreLocationCLI --json 打印一行 JSON 后自己退出，不需要 --watch。
+ * CoreLocationCLI --json prints one line of JSON and exits; --watch is not needed.
  *
- * 它自己也会反查地名，但给的是 locality="Epping"、administrativeArea="NSW"，
- * 和移动端那条链的 "Sydney" / "New South Wales" 对不上。两台设备要写进同一份
- * frontmatter，所以这里只取坐标，地名统一交给 reverseGeocode。
+ * It reverse geocodes too, but gives locality="Epping" and administrativeArea="NSW", which do
+ * not match the "Sydney" / "New South Wales" of the mobile path. Both devices write the same
+ * frontmatter, so take only the coordinates here and leave all names to reverseGeocode.
  */
 const getCoreLocation = (bin) => new Promise((resolve, reject) => {
     const childProcess = nodeModule("child_process");
@@ -154,7 +154,7 @@ const getCoreLocation = (bin) => new Promise((resolve, reject) => {
         ["--json"],
         { timeout: TIMEOUT_MS, killSignal: "SIGKILL" },
         (error, stdout, stderr) => {
-            // 系统设置里没给定位权限时它会失败，这时回退 IP 是对的。
+            // It fails when System Settings grants no location permission; falling back to IP is right then.
             if (error) {
                 reject(new Error(String(stderr ?? "").trim() || error.message));
                 return;
@@ -186,7 +186,7 @@ module.exports = async function getDeviceLocation(tp, requestJson) {
         return null;
     }
 
-    // Windows / Linux 走到这里，本来就没有可用的定位方式。
+    // Windows and Linux end up here: they have no way to locate the device.
     if (!coordinates) return null;
 
     const place = await tp.user.reverseGeocode(
@@ -196,7 +196,7 @@ module.exports = async function getDeviceLocation(tp, requestJson) {
         coordinates.longitude
     );
 
-    // place 为 null 时地名全部留空，坐标照给。
+    // When place is null, every name stays empty and the coordinates are still returned.
     return {
         city: "",
         locality: "",

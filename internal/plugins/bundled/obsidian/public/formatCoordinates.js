@@ -9,7 +9,7 @@ const formatCoordinate = (value) => {
 };
 
 /**
- * 统一坐标格式：保留 8 位小数，字符串按「纬度, 经度」排列。
+ * One coordinate format: 8 decimal places, the string in "latitude, longitude" order.
  */
 module.exports = function formatCoordinates(latitude, longitude) {
     const formattedLatitude = formatCoordinate(latitude);

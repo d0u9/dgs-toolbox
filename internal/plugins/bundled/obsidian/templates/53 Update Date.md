@@ -1,28 +1,28 @@
 <%*
 /**
- * 更新当前笔记 frontmatter 里的 `date`。
+ * Update `date` in this note's frontmatter.
  *
- * 写成哪种格式：
- *   原本是 ISO      -> 写 ISO
- *   原本只到日      -> 写 YYYY-MM-DD，日志的日期本来就只是个日历日
- *   输入带了时刻    -> 写 ISO，给了时刻就是想要它，不能默默丢掉
- *   本来就没有      -> 问一次
+ * Which format is written:
+ *   It was ISO            -> write ISO
+ *   It was a day only     -> write YYYY-MM-DD; a log's date is only a calendar day
+ *   The input has a time  -> write ISO; a time given is wanted and must not be dropped silently
+ *   There was none        -> ask once
  *
- * 「现在」带此刻的时分秒，「今天」是当天零点。只有这两个，和你手动敲的
- * 不含时刻的日期，才会出现 `T00:00:00`——那是输入本身没有精度，不是我们
- * 把它抹掉了。
+ * "Now" carries the current time to the second, "today" is midnight. Only that choice, and a date
+ * typed without a time, give `T00:00:00`: the input itself had no such precision, nothing here
+ * erased it.
  *
- * 只动 `date`，不碰 `createdAt`——创建时间是既成事实，不该被事后改写。
- * 只写 frontmatter，不动正文，也不碰标签。
+ * Only `date` changes, never `createdAt`: when a note was created is a fact, not to be rewritten later.
+ * Writes only frontmatter, never the body or tags.
  */
 
-// Templater 会用模板输出替换当前选区；更新属性不该动正文，所以原样输出选区。
+// Templater replaces the selection with the template's output; updating properties must not touch the body, so output the selection as is.
 tR = tp.file.selection();
 
 const ISO = "YYYY-MM-DDTHH:mm:ssZ";
 const DATE_ONLY = "YYYY-MM-DD";
 const TIME_ONLY = "HH:mm";
-// 没有 Modal forms 时手动输入用的格式：短、好改，parseDateInput 也认。
+// The format for typing by hand without Modal forms: short, easy to edit, and parseDateInput accepts it.
 const EDIT = "YYYY-MM-DD HH:mm";
 const dateOnlyPattern = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -33,9 +33,9 @@ if (!file) {
 }
 
 /**
- * 直接读原文而不走 metadataCache：`date` 在 types.json 里注册成了 datetime，
- * 缓存里可能已经是 Date 对象，既分不出原本是哪种写法，也说不准它是按本地
- * 时间还是 UTC 解析的。原文是确定的。
+ * Read the source text rather than metadataCache: `date` is registered as datetime in types.json,
+ * so the cache may already hold a Date object, which tells neither how it was written nor whether
+ * it was parsed as local time or UTC. The source text is certain.
  */
 const content = await app.vault.read(file);
 const frontmatterText = content.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "";
@@ -44,8 +44,8 @@ const existingText = (frontmatterText.match(/^date:\s*(.*)$/m)?.[1] ?? "")
     .replace(/^['"]|['"]$/g, "");
 
 /**
- * parseDateInput 不认完整的 ISO 串，所以先自己试一次。
- * parseZone 保留原来的时区偏移，不偷偷换算成本地时间。
+ * parseDateInput does not accept a full ISO string, so try that here first.
+ * parseZone keeps the original offset instead of silently converting to local time.
  */
 const parseValue = (text) => {
     const value = String(text ?? "").trim();
@@ -60,8 +60,8 @@ const parseValue = (text) => {
 const existing = parseValue(existingText);
 
 /**
- * Modal forms 提供日期和时间的原生选择器，比让人去改一串 ISO 好用得多。
- * 时间留空就表示只到日，正好对上我们「有没有时刻」这个区分。
+ * Modal forms has native date and time pickers, much better than editing an ISO string.
+ * An empty time means a day only, which matches the distinction made here between having a time and not.
  */
 const askWithForm = async (api) => {
     const values = {
@@ -98,7 +98,7 @@ const askWithForm = async (api) => {
 
     if (!date) return null;
 
-    // 一个字段都没改就沿用原值，连时区偏移一起保留。
+    // When no field was changed, keep the original value, offset included.
     if (existing && date === values.date && time === values.time) return existing;
 
     return time
@@ -106,7 +106,7 @@ const askWithForm = async (api) => {
         : { date: moment(date, DATE_ONLY), hasTime: false };
 };
 
-// Modal forms 没启用时的退路：填一个短格式让人手改。
+// The fallback without Modal forms: prefill a short format to edit by hand.
 const askWithPrompt = async () => {
     const prefill = existing
         ? existing.date.format(existing.hasTime ? EDIT : DATE_ONLY)
@@ -126,7 +126,7 @@ const askWithPrompt = async () => {
     return parsed;
 };
 
-// 常用的两种不用打字，只有「指定」才需要真的去编辑一个日期。
+// The two common choices need no typing; only a specified date has to be edited.
 const source = await tp.system.suggester(
     ["现在", "今天", "指定日期或时间"],
     ["now", "today", "custom"],
@@ -149,7 +149,7 @@ if (source === "now") {
 
 if (!parsed) return;
 
-// 能推断出来就别问：有原值跟着原值，输入里带了时刻就必须是 ISO。
+// Do not ask what can be inferred: an existing value keeps its form, and an input with a time must be ISO.
 let useIso;
 
 if (existingText) {

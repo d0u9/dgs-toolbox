@@ -1,12 +1,12 @@
 /**
- * 把 QuickAdd 的 params 包成 Templater 的 `tp`，让这个目录里的脚本不必知道
- * 自己被谁调用 —— 它们只依赖 `tp.obsidian`、`tp.user`、`tp.system`。
+ * Wrap QuickAdd's params as Templater's `tp`, so the scripts in this folder need not know
+ * who calls them: they depend only on `tp.obsidian`, `tp.user` and `tp.system`.
  *
- * 这个文件住在 00 Public，是因为它服务的是「实现层怎么被别人用」；QuickAdd 那边
- * 只需要读它、eval 它，剩下的加载工作在这里做一次。
+ * This file lives in 00 Public because it serves how others use the implementation. QuickAdd's
+ * side only reads and evals it; the rest of the loading is done here, once.
  *
- * 必须一次把整个目录都加载好：getLocation 内部是同步调用 tp.user.countryName
- * 和 tp.user.formatCoordinates 的，惰性加载会让它们变成 Promise。
+ * The whole folder must be loaded up front: getLocation calls tp.user.countryName and
+ * tp.user.formatCoordinates synchronously, and lazy loading would turn them into Promises.
  */
 module.exports = async function quickAddShim(params, libFolder) {
 	const user = await loadLib(params.app, libFolder);
@@ -15,8 +15,8 @@ module.exports = async function quickAddShim(params, libFolder) {
 		obsidian: params.obsidian,
 		user,
 		system: {
-			// Templater 的 prompt 取消时返回 null，QuickAdd 返回 undefined，
-			// 统一成 null，脚本里的 `=== null` 判断才成立。
+			// A cancelled prompt returns null in Templater and undefined in QuickAdd.
+			// Make it null, so the scripts' `=== null` checks hold.
 			prompt: async (header, defaultValue) => {
 				const value = await params.quickAddApi.inputPrompt(
 					header,
@@ -37,9 +37,9 @@ module.exports = async function quickAddShim(params, libFolder) {
 };
 
 async function loadLib(app, folder) {
-	// .js 不是 Obsidian 认识的笔记格式，用 adapter 直接读文件系统最省事。
-	// 子目录也要进来：vendor/ 里的库和顶层脚本一样按文件名注册，和 Templater
-	// 递归扫描的结果保持一致。
+	// .js is not a note format Obsidian knows; reading the file system through the adapter is simplest.
+	// Subfolders too: libraries in vendor/ are registered by file name like top-level scripts,
+	// matching what Templater's recursive scan gives.
 	const user = {};
 
 	const walk = async (path) => {
@@ -72,8 +72,8 @@ function evaluateScript(code, path) {
 		`${code}\n//# sourceURL=${path}`,
 	);
 
-	// getDeviceLocation 在桌面端要 require("child_process")，移动端没有
-	// require，它自己会走 typeof 判断退回 null。
+	// getDeviceLocation needs require("child_process") on desktop; mobile has no
+	// require, and its own typeof check falls back to null.
 	load(
 		module,
 		module.exports,

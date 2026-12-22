@@ -1,15 +1,15 @@
 /**
- * 解析手工输入的坐标，并自动判断是「经度, 纬度」还是「纬度, 经度」。
+ * Parse coordinates typed by hand, and tell "longitude, latitude" from "latitude, longitude".
  *
- * 分隔符不挑，逗号、中文逗号或者空格都行。
+ * Any separator will do: a comma, a Chinese comma or a space.
  *
- * 纬度只到 ±90，经度到 ±180：只要有一个数超过 90，它必然是经度，顺序就定了。
- * 两个数都在 ±90 以内时两种读法都成立（地图复制出来的多是「纬度, 经度」，
- * 笔记里存的也是「纬度, 经度」），猜错就是记到别的地方去，所以弹选单让人挑，
- * 选项里直接写出两种读法各自对应的经纬度。
+ * Latitude ends at ±90 and longitude at ±180: a number beyond 90 must be the longitude, which settles
+ * the order. With both within ±90 either reading holds (maps mostly copy "latitude, longitude", and
+ * notes store that too), and a wrong guess records another place, so show a picker whose
+ * options spell out the latitude and longitude of each reading.
  *
- * 解析不出来返回 null，选单里取消返回 undefined——取消是用户自己的选择，
- * 不该再弹一次「格式不对」。
+ * Returns null when it cannot be parsed and undefined when the picker is cancelled: cancelling is
+ * the user's own choice and should not bring up another "wrong format" notice.
  */
 const inRange = (longitude, latitude) =>
     Math.abs(longitude) <= 180 && Math.abs(latitude) <= 90;

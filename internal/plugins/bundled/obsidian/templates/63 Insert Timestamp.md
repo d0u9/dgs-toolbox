@@ -1,7 +1,7 @@
 <%*
 /**
- * 在光标处插入 ISO 8601 时间戳，和 frontmatter 里 `createdAt` 同一种格式。
- * 只插入文本，不动 frontmatter，也不添加任何标签。
+ * Insert an ISO 8601 timestamp at the cursor, in the same format as `createdAt` in frontmatter.
+ * Inserts text only; changes no frontmatter and adds no tag.
  */
 
 tR = "";
@@ -37,7 +37,7 @@ if (mode === "now") {
         return;
     }
 
-    // 输入里没有时间就别凭空补一个 00:00:00，按原本的精度输出。
+    // Without a time in the input, do not invent 00:00:00; output it at the precision it had.
     value = parsed.hasTime
         ? parsed.date.format(ISO)
         : parsed.date.format(DATE_ONLY);

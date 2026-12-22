@@ -1,6 +1,6 @@
 /**
- * 按库里的统一顺序整理 frontmatter。不存在的属性忽略；不在清单里的属性放在
- * 后面，并保持它们原有的相对顺序。
+ * Put frontmatter in the vault's one order. Properties that are absent are ignored; those not
+ * in the list go last, in the order they had.
  */
 module.exports = function orderFrontmatter(properties) {
     const orderedKeys = [

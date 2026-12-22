@@ -15,7 +15,7 @@ const countries = [
     }
 ];
 
-// 查不到地名时退回纯手工输入，此时没有坐标，天气只能靠城市名去查。
+// With no place name found, fall back to typing it all; there are no coordinates then, so weather goes by city name.
 const manualLocation = async (tp) => {
     const selectedCountry = await tp.system.suggester(
         countries.map(({ label }) => label),
@@ -40,8 +40,8 @@ const manualLocation = async (tp) => {
 };
 
 /**
- * 自动定位失败时手动指定位置。
- * 先按地名搜索，拿到的结果带坐标，天气才能查得到。
+ * Give a location by hand when automatic location fails.
+ * Search by place name first: those results carry coordinates, which weather needs.
  */
 module.exports = async function promptLocation(tp) {
     const cityInput = await tp.system.prompt("地名，城市或区县（留空则手动输入）", "");

@@ -1,23 +1,23 @@
 /**
- * QuickAdd：把一个想法直接记进 Writing 的想法清单。
+ * QuickAdd: record an idea straight into the idea list under Writing.
  *
- * 想法不进日志 —— 散在几十篇日志里就没法一眼看完，而清单这一份是按日期
- * 倒序的连续列表，翻起来就是一条线。
+ * Ideas do not go in the log: spread over dozens of logs they cannot be read at once, while
+ * this list is one continuous run, newest day first.
  *
- * 今天已经有 `# YYYY-MM-DD` 这一节就接在它末尾（当天的想法按先后排），
- * 没有就在文件最顶上开一节新的。
+ * When today's `# YYYY-MM-DD` section exists, add the idea at the top of its list;
+ * otherwise start a new section at the top of the file.
  */
 
 const TARGET_PATH = "Idea note path";
 const LIB_FOLDER = "Lib folder";
 const DEFAULT_LIB = "{{dgs:public}}";
 const DATE_ONLY = "YYYY-MM-DD";
-// 跟着设备走，偏移量写成 +10 这种小时数（见 00 Public/formatOffset.js）。
+// Follows the device; the offset is written in hours, like +10 (see 00 Public/formatOffset.js).
 const TIME = "HH:mm:ss";
 
-// 顶层的编号项才算「一条」，缩进的子项不参与编号。
+// Only top-level numbered items count as entries; indented children are not numbered.
 const NUMBERED = /^\d+[.)]\s+/;
-// 元信息缩进一层，和速记那边的三行细节一个形状。
+// Details are indented one level, the same shape as the three detail lines of a quick note.
 const INDENT = "    ";
 
 module.exports = {
@@ -60,7 +60,7 @@ async function start(params, settings) {
 		return;
 	}
 
-	// 有时候是触景生情，所以把时间和地点也记下来。查不到就只留时间。
+	// A place can prompt an idea, so record time and place too. Without a place, keep only the time.
 	const libFolder = String(settings?.[LIB_FOLDER] ?? "").trim() || DEFAULT_LIB;
 	const tp = await loadTp(params, libFolder);
 	const now = moment();
@@ -68,8 +68,8 @@ async function start(params, settings) {
 	const time = `\`${now.format(TIME)} ${tp.user.formatOffset(now)}\``;
 	const meta = [time, place].filter(Boolean).join(" · ");
 
-	// 想法本身单独一行，时间和地点缩进到下面 —— 挤在一行里，最该看的
-	// 那句话反而被前缀盖住了。
+	// The idea has a line of its own, with time and place indented below: on one line,
+	// the prefix would bury the words that matter most.
 	await params.app.vault.process(file, (content) =>
 		addIdea(content, heading, `${idea}\n${INDENT}- ${meta}`),
 	);
@@ -78,7 +78,7 @@ async function start(params, settings) {
 }
 
 async function resolveText(params) {
-	// 走 Macro 时上一步可能已经把内容放进 value 了，那就不再问一遍。
+	// In a Macro the previous step may already have put the content in value; do not ask again.
 	const preset = params.variables?.value;
 	if (typeof preset === "string" && preset.trim()) return preset.trim();
 
@@ -87,7 +87,7 @@ async function resolveText(params) {
 }
 
 /**
- * 地点只取最细的一两级 —— 「触景生情」要的是「在哪儿」，四级全写太占地方。
+ * Take only the finest one or two levels of the place: what matters is where it was, and all four take too much room.
  */
 async function resolvePlace(tp) {
 	try {
@@ -107,7 +107,7 @@ async function resolvePlace(tp) {
 }
 
 /**
- * 只手工加载 quickAddShim 这一个文件，其余的由它去装。
+ * Load only quickAddShim by hand; it loads the rest.
  */
 async function loadTp(params, libFolder) {
 	const path = `${libFolder}/quickAddShim.js`;
@@ -124,13 +124,13 @@ async function loadTp(params, libFolder) {
 }
 
 function addIdea(content, heading, idea) {
-	// 文件顶上的 frontmatter 和说明 callout 不是内容，新的一节要插在它们下面。
+	// The frontmatter and introductory callout at the top are not content; a new section goes below them.
 	const { preamble, body } = splitPreamble(content);
 	const lines = body.split("\n");
 	const first = lines.findIndex((line) => line.trim());
 	const join = (value) => (preamble ? `${preamble}\n\n${value}` : value);
 
-	// 今天还没有这一节：在正文最顶上开一节。
+	// Today has no section yet: start one at the top of the body.
 	if (first === -1 || lines[first].trim() !== heading) {
 		const rest = body.replace(/^\s*/, "");
 		return join(
@@ -138,7 +138,7 @@ function addIdea(content, heading, idea) {
 		);
 	}
 
-	// 这一节到下一个 # 标题为止
+	// The section runs to the next # heading
 	let end = lines.length;
 	for (let i = first + 1; i < lines.length; i += 1) {
 		if (/^#{1,6}\s+/.test(lines[i])) {
@@ -149,11 +149,11 @@ function addIdea(content, heading, idea) {
 
 	const section = lines.slice(first + 1, end);
 
-	// 段首的空行留在标题下面，新条目插在它之后、已有条目之前。
+	// Blank lines at the start stay under the heading; the new entry goes after them, before existing ones.
 	let start = 0;
 	while (start < section.length && !section[start].trim()) start += 1;
 
-	// 新的在最上面，所以插完要把顶层编号重排一遍（子项不动）。
+	// The newest is on top, so renumber the top level after inserting (children stay as they are).
 	const merged = renumber([`1. ${idea}`, ...section.slice(start)]);
 
 	return join([
@@ -165,7 +165,7 @@ function addIdea(content, heading, idea) {
 }
 
 /**
- * 顶层编号重排成 1、2、3……缩进的子项和空行原样保留。
+ * Renumber the top level 1, 2, 3...; indented children and blank lines are kept as they are.
  */
 function renumber(lines) {
 	let index = 0;
@@ -178,7 +178,7 @@ function renumber(lines) {
 }
 
 /**
- * 开头的 frontmatter 和紧随其后的引用块（`>` 开头）都算说明，不是内容。
+ * The leading frontmatter and the quote block right after it (lines starting with `>`) are introduction, not content.
  */
 function splitPreamble(content) {
 	const lines = content.split("\n");
@@ -197,7 +197,7 @@ function splitPreamble(content) {
 
 	return {
 		preamble: lines.slice(0, end).join("\n"),
-		// 说明和正文之间的空行由拼接时统一补，别让它跟着正文走。
+		// The blank line between introduction and body is added when joining; do not let it travel with the body.
 		body: lines.slice(end).join("\n").replace(/^\n+/, ""),
 	};
 }

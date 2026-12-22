@@ -1,6 +1,6 @@
 /**
- * options 会原样并进 requestUrl 的参数，用来带自定义请求头
- * （Nominatim 要求调用方在 User-Agent 里标明身份）。
+ * options are merged as they are into requestUrl's parameters, to carry custom request
+ * headers (Nominatim requires callers to identify themselves in User-Agent).
  */
 module.exports = async function requestJson(tp, url, timeoutMs = 3000, options = {}) {
     let timeoutId;

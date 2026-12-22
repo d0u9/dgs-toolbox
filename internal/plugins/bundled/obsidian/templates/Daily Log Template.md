@@ -1,18 +1,18 @@
 <%*
 /**
- * 位置和天气都要走网络，等它们会把创建拖成几秒；而模板是「渲染完整份写回」，
- * 那几秒里往正文追加的内容（速记、去过哪里）会被抹掉。
+ * Location and weather need the network, and waiting would make creation take seconds. A template writes
+ * the whole file back when rendered, so anything appended to the body meanwhile (quick notes, places) is erased.
  *
- * 所以这里只写空属性，笔记秒建；查到之后由 backfillLocationWeather 回填，
- * 它用 processFrontMatter，只改属性、不碰正文。故意不 await。
+ * So only empty properties are written here and the note appears at once; backfillLocationWeather fills them in
+ * later with processFrontMatter, which changes only properties, never the body. Deliberately not awaited.
  *
- * 日志长什么样不在这里写：DGS Toolbox 用 Entry templates 文件夹里的
- * daily-note.md（没有就用它自带的）经 timeline 引擎渲染，dgs capture 新建日志
- * 也用同一份，所以不管谁建的日志，属性的顺序和写法都一样。
+ * What a log looks like is not written here: DGS Toolbox renders daily-note.md from the Entry templates
+ * folder (or its own when absent) through the timeline engine, and dgs capture creates logs from the
+ * same one, so whoever creates a log, its properties have the same order and form.
  */
 
-// 日志文件名就是日期。文件名不是日期时（例如从 Untitled 建的），
-// 严格解析会失败，这时问一次，否则 frontmatter 会写进 Invalid date。
+// A log's file name is its date. When it is not (created from Untitled, for example),
+// strict parsing fails; ask once then, or frontmatter would get Invalid date.
 let date = moment(tp.file.title, "YYYY-MM-DD", true);
 
 if (!date.isValid()) {
@@ -39,14 +39,14 @@ if (!api?.dailyNote) {
 }
 tR += await api.dailyNote(date);
 
-// 不 await：让笔记先出现，位置和天气在后台补。
-// 日志是一整天，气温回填的是当天的最高和最低，不是创建那一刻的温度。
+// Not awaited: let the note appear first and fill in location and weather in the background.
+// A log is about a whole day, so the temperature filled in is its high and low, not that of the moment it was created.
 const folder = tp.file.folder(true);
 tp.user.backfillLocationWeather(tp, `${folder}/${tp.file.title}.md`, {
     dailyTemperature: true,
-    // 国旗国家标签是日志的结构性标签，普通笔记不加。
+    // The flag country tag is part of a log's structure; ordinary notes do not get one.
     countryTag: true,
-    // 传 moment 本身，带着时区 —— 查的是那个地方的那一天。
+    // Pass the moment itself, with its offset: what is looked up is that day in that place.
     date
 });
 -%>

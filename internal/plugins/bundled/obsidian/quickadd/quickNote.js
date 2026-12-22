@@ -1,12 +1,12 @@
 /**
- * QuickAdd：往当天日志的「速记」段落追加一句话。
+ * QuickAdd: add one line to the quick-note section of the day's log.
  *
- * 和 DGS Toolbox 的 Insert timeline entry 的区别就是不查位置 —— 只要一段文字加一个时间。
- * 条目由 DGS Toolbox 写：它用条目模板（默认 quick-note.md）经 timeline 引擎渲染，
- * 再由引擎决定放在段落的哪里，和 dgs capture 是同一份代码。
- * 日志在哪个文件夹、叫什么名字，看 DGS Toolbox 的 Daily log 设置。
+ * Unlike DGS Toolbox's Insert timeline entry, this looks up no location: only text and a time.
+ * DGS Toolbox writes the entry: it renders the entry template (quick-note.md by default) through the
+ * timeline engine, which also decides where in the section it goes, the same code as dgs capture.
+ * The log's folder and name come from DGS Toolbox's Daily log settings.
  *
- * 没有 DGS Toolbox（没装或没开）就不写，并提示一声：一种格式只有一份实现。
+ * Without DGS Toolbox (not installed or not enabled) nothing is written and a notice says so: one format has one implementation.
  */
 
 const LOG_HEADING = "Daily log heading";
@@ -68,7 +68,7 @@ async function start(params, settings) {
 }
 
 async function resolveNoteText(params) {
-	// 走 Macro 时上一步可能已经把内容放进 value 了，那就不再问一遍。
+	// In a Macro the previous step may already have put the content in value; do not ask again.
 	const preset = params.variables?.value;
 	if (typeof preset === "string" && preset.trim()) return preset.trim();
 

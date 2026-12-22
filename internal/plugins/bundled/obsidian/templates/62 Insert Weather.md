@@ -1,18 +1,18 @@
 <%*
 /**
- * 在光标处插入天气。
+ * Insert the weather at the cursor.
  *
- * 三问：哪天（可以带时刻）、哪里、气温记一整天还是此刻。
+ * Three questions: which day (a time is allowed), where, and the whole day or the moment.
  *
- * 「此刻」问的是一个钟点：今天不写时刻就是现在的实况，写了时刻（或者是别的
- * 日子）就按小时去查那一个点。
+ * "The moment" asks about an hour: today without a time is live weather now; with a time, or on
+ * another day, that hour is looked up.
  *
- * 时间默认就是现在 —— 在正文里插一句天气，说的多半是此时此刻，要写别的日子
- * 改输入框就是。位置和 `51` / `61` 一样三选一：当前定位、按地名搜索、输入
- * 坐标；选坐标时默认填笔记 frontmatter 里的那一组（有的话）。
+ * The time defaults to now: weather put into body text is mostly about this moment, and another day
+ * only needs the input edited. The location has the three choices of `51` / `61`: current location, place
+ * name, coordinates; the last is prefilled from the note's frontmatter when it has them.
  *
- * 只插入文本，不动 frontmatter，也不添加任何标签 —— 想改属性是
- * `52 Update Weather` 的事。
+ * Inserts text only; changes no frontmatter and adds no tag. To change properties, use
+ * `52 Update Weather`.
  */
 
 tR = "";
@@ -23,9 +23,9 @@ const frontmatter = file
     ? app.metadataCache.getFileCache(file)?.frontmatter ?? {}
     : {};
 
-// ---- 哪天 ----
+// ---- Which day ----
 
-// hasTime 要一路带着：「此刻的天气」问的是某个钟点，只有日历日答不了。
+// hasTime is carried all the way: the weather of the moment asks about an hour, which a calendar day cannot answer.
 const parseDateValue = (value) => {
     if (value instanceof Date) {
         const date = moment(value);
@@ -49,8 +49,8 @@ const parseDateValue = (value) => {
     return dayOnly.isValid() ? { date: dayOnly, hasTime: false } : null;
 };
 
-// 默认就是现在，连时刻带偏移量 —— 查哪一天、哪个钟点都按那个地方的时区算，
-// 时区看得见才改得动。要写别的日子，改这个输入框。
+// Defaults to now, with time and offset: which day and hour to look up go by that place's time zone,
+// and an offset must be visible to be changed. For another day, edit this input.
 const dateInput = await tp.system.prompt(
     "日期 / 时刻 / 时区（留空则用现在）",
     moment().format("YYYY-MM-DD HH:mm Z")
@@ -68,7 +68,7 @@ if (!selected) {
 
 const date = selected.date;
 
-// ---- 哪里 ----
+// ---- Where ----
 
 const source = await tp.system.suggester(
     ["当前定位", "按地名搜索", "输入坐标"],
@@ -84,7 +84,7 @@ let location = null;
 if (source === "device") {
     location = await tp.user.getLocation(tp, requestJson);
 } else if (source === "coordinates") {
-    // 默认填笔记里的那一组：在一篇笔记里插天气，说的多半就是它记的地方。
+    // Prefill the note's own coordinates: weather inserted in a note is mostly about the place it records.
     const input = await tp.system.prompt(
         "坐标（纬经顺序自动判断）",
         String(frontmatter.coordinates ?? "").trim()
@@ -99,7 +99,7 @@ if (source === "device") {
 
     let place = null;
     try {
-        // 天气按坐标查，但中国的备用源要城市名，所以还是反查一次地名。
+        // Weather goes by coordinates, but the backup source for China needs a city name, so look the place name up too.
         place = await tp.user.reverseGeocode(
             tp,
             requestJson,
@@ -122,7 +122,7 @@ if (source === "device") {
     if (!query?.trim()) return;
 
     try {
-        // 同名的地方很多，findPlace 会把候选列表弹出来让人挑。
+        // Many places share a name; findPlace shows the candidates to pick from.
         location = await tp.user.findPlace(tp, requestJson, query.trim(), {
             prompt: "选一个地方"
         });
@@ -138,13 +138,13 @@ if (!location?.city && !location?.coordinates) {
     return;
 }
 
-// ---- 一整天还是此刻 ----
+// ---- Whole day or the moment ----
 
 const wholeDayOption = "一整天的最低和最高";
 const momentOption = "此刻的气温";
-// 过去的日子没有「此刻」可言，只有一整天。「今天」按这个日期自己的时区算
-// —— 笔记的 date 带着它当时的偏移量，人在悉尼半夜时北京还是当天下午，拿设备
-// 的今天去比会把人家的今天当成过去。
+// A past day has no "now", only a whole day. "Today" is in this date's own time zone:
+// a note's date carries the offset it had then, and at midnight in Sydney it is still the same evening in
+// Beijing, so comparing with the device's today would take their today for the past.
 const isToday = date.isSame(moment().utcOffset(date.utcOffset()), "day");
 const scopeChoices = isToday
     ? [momentOption, wholeDayOption]
@@ -160,11 +160,11 @@ if (!scope) return;
 
 const isWholeDay = scope === wholeDayOption;
 
-// ---- 查 ----
+// ---- Look up ----
 
-// 「此刻」要的是一个钟点，不是一天。选的就是当下（默认值原样不动，或者
-// 输入框留空）时用实况，别的时刻按小时去查那个整点 —— 半小时内都算当下，
-// 整点数据本来也就是一小时一个。
+// "The moment" asks for an hour, not a day. When it is now (the default left as is, or the input
+// left empty), use live weather; any other time is looked up at its nearest hour. Within half an hour
+// counts as now, since hourly data has only one value an hour anyway.
 const isNow = Math.abs(date.diff(moment())) < 30 * 60 * 1000;
 const needsHour = !isWholeDay && !isNow;
 
@@ -178,8 +178,8 @@ let dayTemperature = null;
 
 try {
     if (isWholeDay) {
-        // 一次请求同时取逐小时状态和当天最低最高；过去统计全天，今天只统计
-        // 截至当前时刻已经出现过的状态。
+        // One request gets hourly conditions and the day's low and high; a past day counts in full, today
+        // counts only conditions seen up to now.
         dayTemperature = await tp.user.getDailyTemperature(
             tp,
             requestJson,
@@ -197,7 +197,7 @@ try {
 }
 
 if (!weather) {
-    // 历史数据有几天延迟，太近的日期查不到。
+    // Historical data lags a few days; dates too recent are not found.
     new tp.obsidian.Notice(
         isNow
             ? "Weather unavailable."
@@ -211,7 +211,7 @@ if (isWholeDay && !dayTemperature) {
     return;
 }
 
-// 正文里读的是一句话，所以在这里才把状态和气温拼起来。属性里不要这种字符串。
+// Body text reads as a sentence, so condition and temperature are joined only here. Properties must not hold such a string.
 const temperatureText = isWholeDay
     ? `${dayTemperature.min}~${dayTemperature.max}°C`
     : Number.isFinite(weather.temperature)

@@ -1,4 +1,4 @@
-// 由 formatCountryTag 生成的标签，开头是两个区域指示符组成的国旗。
+// A tag made by formatCountryTag starts with a flag of two regional indicators.
 const COUNTRY_TAG = /^[\u{1F1E6}-\u{1F1FF}]{2}/u;
 
 const toArray = (tags) => {
@@ -8,8 +8,8 @@ const toArray = (tags) => {
 };
 
 /**
- * 更新标签列表里已有的国家标签，原地替换，不新增。
- * 笔记本来就没有国家标签时不要替它加一个，返回 null 表示无需改动。
+ * Update the country tag already in the tag list, in place, never adding one.
+ * A note without a country tag is not given one; null means nothing needs to change.
  */
 module.exports = function updateCountryTag(tags, countryTag) {
     if (!countryTag) return null;
@@ -28,7 +28,7 @@ module.exports = function updateCountryTag(tags, countryTag) {
         })
         .map((tag) => COUNTRY_TAG.test(tag) ? countryTag : tag);
 
-    // 标签没有实际变化时也不写回，避免产生无谓的改动。
+    // Do not write back when the tag is the same either, to avoid needless changes.
     const unchanged = Array.isArray(tags)
         && updated.length === current.length
         && updated.every((tag, index) => tag === current[index]);

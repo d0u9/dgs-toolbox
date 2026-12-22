@@ -1,19 +1,19 @@
 /**
- * 某一个**时刻**的天气，返回 `{ condition, temperature }`，形状和
- * `getWeather` 一样。
+ * The weather at one **moment**, as `{ condition, temperature }`, the same shape as
+ * `getWeather`.
  *
- * `getWeather` 只会给「现在」，`getHistoricalWeather` 给的是一整天，所以
- * 「昨天下午三点多云 18 度」这种事只有它能答：按小时取，取离目标最近的整点。
+ * `getWeather` only knows now and `getHistoricalWeather` gives a whole day, so only this
+ * answers "cloudy, 18 degrees at three yesterday": it reads by the hour and takes the hour nearest the target.
  *
- * 日期一定要带时区（parseZone 出来的 moment）。整点是按气象源那边的当地时间
- * 排的，两边时区不同就会差好几个小时 —— 所以这里不比字符串，一律换算成
- * UTC 时刻再找最近的那个点。响应里的 `utc_offset_seconds` 就是为此要的。
+ * The date must carry its offset (a moment from parseZone). The hours are in the weather
+ * source's local time, and different time zones would be hours apart, so never compare the
+ * strings: convert to UTC instants and find the nearest. `utc_offset_seconds` is requested for this.
  *
- * 过去先查档案、今天和以后先查预报，先查的不应答或没有数就换另一个，和
- * `getDailyTemperature` 一条规矩。两个都查不到返回 null。
+ * The past asks the archive first, today and later the forecast first; when that has no answer or
+ * no numbers, try the other, the same rule as `getDailyTemperature`. Returns null when neither has one.
  */
 
-// 和 getHistoricalWeather 同一套映射：档案那条链上的状态一律英文。
+// The same mapping as getHistoricalWeather: conditions on the archive path are always English.
 const weatherDescription = (code) => {
     if (code === 0) return "Clear";
     if ([1, 2, 3].includes(code)) return "Cloudy";
@@ -36,7 +36,7 @@ module.exports = async function getHourlyWeather(tp, requestJson, location, date
         ? ["https://archive-api.open-meteo.com/v1/archive", "https://api.open-meteo.com/v1/forecast"]
         : ["https://api.open-meteo.com/v1/forecast", "https://archive-api.open-meteo.com/v1/archive"];
 
-    // 那个时刻在气象源当地可能落在前一天或后一天，所以前后各多要一天。
+    // That moment may fall on the day before or after where the weather source is, so ask for a day more on each side.
     const urlFor = (endpoint) => [
         endpoint,
         `?latitude=${location.latitude}`,
@@ -75,8 +75,8 @@ module.exports = async function getHourlyWeather(tp, requestJson, location, date
                 }
             });
 
-            // 差出一个多小时说明这个时刻不在返回的范围里（预报只到十几天后），
-            // 与其给一个隔天的数字，不如说没有。
+            // More than an hour away means the moment is outside the range returned (forecasts reach some two weeks);
+            // saying there is none beats giving another day's number.
             if (index === -1 || closest > 90 * 60 * 1000) return null;
 
             const temperature = Number(data.hourly.temperature_2m?.[index]);

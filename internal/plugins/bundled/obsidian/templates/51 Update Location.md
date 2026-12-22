@@ -1,16 +1,16 @@
 <%*
 /**
- * 更新当前笔记 frontmatter 里的四级地址和坐标。
+ * Update the four address levels and the coordinates in this note's frontmatter.
  *
- * 位置有三个来源：
- *   当前定位   设备定位 -> IP，一次性覆盖四级地址和坐标
- *   按地名搜索  地名没变时只补坐标，变了才从候选里挑一个并改写四级地址
- *   输入坐标   直接给纬经度（顺序自动判断），四级地址由坐标反查
+ * The location has three sources:
+ *   Current location  device location -> IP; overwrites the four levels and coordinates at once
+ *   Place name        same name: only fills in coordinates; new name: pick a candidate and rewrite the levels
+ *   Coordinates       latitude and longitude (order detected); the levels are looked up from them
  *
- * 只写 frontmatter，不动正文。国家标签只更新笔记里已有的，不新增。
+ * Writes only frontmatter, never the body. A country tag is updated only if the note has one, never added.
  */
 
-// Templater 会用模板输出替换当前选区；更新属性不该动正文，所以原样输出选区。
+// Templater replaces the selection with the template's output; updating properties must not touch the body, so output the selection as is.
 tR = tp.file.selection();
 
 const requestJson = tp.user.requestJson;
@@ -32,7 +32,7 @@ const source = await tp.system.suggester(
 if (!source) return;
 
 let location = null;
-// 按城市名搜索且城市没变时，只是来补坐标的，不该动已有的地名。
+// Searching by city with the city unchanged is only for coordinates; leave the existing names alone.
 let updateNames = true;
 
 if (source === "device") {
@@ -66,7 +66,7 @@ if (source === "device") {
         console.error("Reverse geocoding failed:", error);
     }
 
-    // 坐标是用户自己给的，反查不到地名也照样写坐标，地名留给已有的值。
+    // The user gave these coordinates, so write them even without a place name, and keep the existing names.
     updateNames = Boolean(place);
 
     location = {
@@ -86,8 +86,8 @@ if (source === "device") {
         return;
     }
 
-    // 城市没变时沿用已有的地区和国家排序并直接取第一名；
-    // 城市变了则让用户从候选里挑。
+    // With the city unchanged, rank by the existing region and country and take the first;
+    // with a new city, let the user pick from the candidates.
     const cityChanged = city !== existingCity;
     updateNames = cityChanged;
 
@@ -116,7 +116,7 @@ const countryTag = tp.user.formatCountryTag(
 );
 
 await app.fileManager.processFrontMatter(file, (properties) => {
-    // 定位失败只剩地名时别把已有的坐标擦掉。
+    // When location fails and only names remain, do not erase the existing coordinates.
     if (location.coordinates) properties.coordinates = location.coordinates;
 
     if (updateNames) {
@@ -125,7 +125,7 @@ await app.fileManager.processFrontMatter(file, (properties) => {
         properties.city = location.city;
         properties.locality = location.locality ?? "";
 
-        // 笔记里已有国家标签才更新它，没有就不添加。
+        // Update the country tag only when the note has one; otherwise add none.
         const tags = tp.user.updateCountryTag(properties.tags, countryTag);
         if (tags) properties.tags = tags;
     }

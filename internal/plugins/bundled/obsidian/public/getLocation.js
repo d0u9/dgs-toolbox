@@ -15,7 +15,7 @@ const chinaSource = {
     normalize(data) {
         return {
             city: data.city ?? "",
-            // PConline 的 region 字段给的是区/县，正好是第四级。
+            // PConline's region field is the district or county, which is the fourth level.
             locality: data.region ?? "",
             region: data.pro ?? "",
             country: "中国",
@@ -62,7 +62,7 @@ const locationSources = [
     chinaSource
 ];
 
-// 命名规则和坐标格式统一在这里套用，设备定位和 IP 两条链路共用一份。
+// Naming and coordinate format are applied here once, for both device location and IP.
 const finalize = (tp, result) => ({
     ...result,
     country: tp.user.countryName(result.countryCode, result.country),
@@ -72,8 +72,8 @@ const finalize = (tp, result) => ({
 const hasPlaceName = (value) => Boolean(value?.city || value?.region || value?.country);
 
 /**
- * 先试设备自己的定位（移动端 GPS、macOS CoreLocationCLI）。这个平台没有可用的
- * 定位方式、被拒绝或者超时返回 null；拿到坐标但反查不到地名时地名留空。
+ * Try the device's own location first (mobile GPS, macOS CoreLocationCLI). Returns null when this platform
+ * has none, or it is refused or times out; with coordinates but no place name, the names are empty.
  */
 const deviceLocation = async (tp, requestJson) => {
     try {
@@ -124,8 +124,8 @@ module.exports = async function getLocation(tp, requestJson) {
 
     const ip = await ipLocation(tp, requestJson);
 
-    // 设备定位拿到了坐标、只是反查不到地名：坐标精确到米，IP 的坐标差着几公里，
-    // 所以坐标留设备的，只把地名换成 IP 查到的。
+    // The device gave coordinates and only the place name is missing. Its coordinates are good to metres and
+    // IP's are kilometres off, so keep the device's and take only the names from IP.
     if (device && ip) {
         return finalize(tp, {
             ...ip,
@@ -136,7 +136,7 @@ module.exports = async function getLocation(tp, requestJson) {
 
     if (ip) return finalize(tp, ip);
 
-    // 只剩坐标也比什么都没有强。
+    // Coordinates alone still beat nothing.
     if (device) return finalize(tp, device);
 
     return { ...emptyLocation };

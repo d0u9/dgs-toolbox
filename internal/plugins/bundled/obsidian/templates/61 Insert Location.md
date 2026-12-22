@@ -1,15 +1,15 @@
 <%*
 /**
- * 在光标处插入位置信息：先问位置从哪来，再问插哪一项。
- * 选地图链接时再选地图服务，插入可点击的 Markdown 链接。
+ * Insert location text at the cursor: first ask where the location comes from, then which part to insert.
+ * For a map link, also pick the map service; a clickable Markdown link is inserted.
  *
- * 三个来源和 `51 Update Location` 一样 —— 写一篇别处的笔记，插进正文的地名
- * 也未必是此刻站着的地方：
- *   当前定位   设备定位（移动端 GPS、macOS CoreLocationCLI）-> IP 查询
- *   按地名搜索  同名的地方很多，从候选列表里自己挑
- *   输入坐标   直接给纬经度（顺序自动判断），四级地址由坐标反查
+ * The three sources are those of `51 Update Location`: in a note about somewhere else, the place
+ * named in the body need not be where one stands now:
+ *   Current location  device location (mobile GPS, macOS CoreLocationCLI) -> IP lookup
+ *   Place name        many places share a name; pick from the candidates
+ *   Coordinates       latitude and longitude (order detected); the four levels are looked up from them
  *
- * 只插入文本，不动 frontmatter，也不添加任何标签。
+ * Inserts text only; changes no frontmatter and adds no tag.
  */
 
 tR = "";
@@ -29,7 +29,7 @@ const source = await tp.system.suggester(
 
 if (!source) return;
 
-// 四级地址和坐标全都没有才算没查到。
+// Nothing was found only when all four levels and the coordinates are missing.
 const isEmpty = (value) => !value?.coordinates
     && !value?.locality
     && !value?.city
@@ -41,7 +41,7 @@ let location = null;
 if (source === "device") {
     location = await tp.user.getLocation(tp, requestJson);
 
-    // 定位链路全断时还能手动补一个，这条路原来就有。
+    // When every way of locating fails, one can still be given by hand, as before.
     if (isEmpty(location)) location = await tp.user.promptLocation(tp);
 } else if (source === "coordinates") {
     const input = await tp.system.prompt(
@@ -68,7 +68,7 @@ if (source === "device") {
         console.error("Reverse geocoding failed:", error);
     }
 
-    // 坐标是自己给的，反查不到地名也照样能插坐标。
+    // These coordinates were given by hand, so they can be inserted even without a place name.
     location = {
         ...(place ?? {}),
         country: place ? tp.user.countryName(place.countryCode, place.country) : "",
@@ -82,7 +82,7 @@ if (source === "device") {
     if (!query?.trim()) return;
 
     try {
-        // 同名的地方很多，findPlace 会把候选列表弹出来让人挑。
+        // Many places share a name; findPlace shows the candidates to pick from.
         location = await tp.user.findPlace(tp, requestJson, query.trim(), {
             prompt: "选一个地方"
         });
@@ -110,7 +110,7 @@ const address = [
     location.country
 ].filter(Boolean);
 
-// 这次没查到的那几级不进选单，手机上少翻两屏。
+// Levels not found this time are left out of the picker, which saves scrolling on a phone.
 const options = [
     {
         label: "地图链接（高德 · Google · Apple）",
@@ -141,7 +141,7 @@ if (!options.length) {
     return;
 }
 
-// 选单里直接显示各项的实际内容，选之前就知道会插进去什么。
+// The picker shows each item's actual content, so what will be inserted is known beforehand.
 const chosen = await tp.system.suggester(
     options.map((option) => `${option.label}  —  ${option.preview ?? option.value}`),
     options,

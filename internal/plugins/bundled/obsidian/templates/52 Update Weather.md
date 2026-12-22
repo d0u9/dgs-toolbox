@@ -1,20 +1,20 @@
 <%*
 /**
- * 更新当前笔记 frontmatter 里的天气 —— 只有 `weather` 和 `temperature`
- * 这两个属性，位置一概不动（那是 `51 Update Location` 的事）。
+ * Update the weather in this note's frontmatter: only the `weather` and `temperature`
+ * properties, never the location (that is `51 Update Location`'s job).
  *
- * 日期留空就是现在；过去先查档案，今天和未来先查预报，查不到再换另一个。
- * 两个都没有数时明说是服务没应答或还没有数据。
+ * An empty date means now. The past asks the archive first, today and later the forecast first, then the other.
+ * When neither has numbers, say that the service did not answer or has no data yet.
  *
- * 日期可以带时刻：选「此刻的气温」时问的就是那一个钟点，按小时查。
+ * The date may carry a time: the temperature of the moment asks about that hour, looked up by the hour.
  *
- * 气温记哪个由选单定：一整天的最低最高，还是此刻那一个数。日志和别的笔记
- * 各有各的默认，排在选单第一个，但两种笔记都能挑另一种。
+ * A picker decides which temperature is recorded: the whole day's low and high, or the one number of the
+ * moment. Logs and other notes have different defaults, listed first, but either can pick the other.
  *
- * 只写 frontmatter，不动正文。
+ * Writes only frontmatter, never the body.
  */
 
-// Templater 会用模板输出替换当前选区；更新属性不该动正文，所以原样输出选区。
+// Templater replaces the selection with the template's output; updating properties must not touch the body, so output the selection as is.
 tR = tp.file.selection();
 
 const requestJson = tp.user.requestJson;
@@ -52,8 +52,8 @@ const parseDateValue = (value) => {
 const initialDate = parseDateValue(frontmatter.date)
     ?? parseDateValue(frontmatter.createdAt)
     ?? { date: moment(), hasTime: true };
-// 原本就带时刻的（createdAt、文章的 date）默认值里也留着时刻 —— 「此刻的
-// 气温」问的是一个钟点，只有日历日答不了。
+// Where the value has a time (createdAt, an article's date), the default keeps it: the temperature
+// of the moment asks about an hour, which a calendar day alone cannot answer.
 const defaultDate = initialDate.date.format(
     initialDate.hasTime ? "YYYY-MM-DD HH:mm Z" : "YYYY-MM-DD Z"
 );
@@ -76,8 +76,8 @@ if (!selectedDate) {
 const date = selectedDate.date;
 const hasTime = selectedDate.hasTime;
 
-// 按哪儿查天气：笔记自己有坐标就用它，没有才问。属性里的 coordinates 是自己
-// 写的，一律「纬度, 经度」，不必再猜顺序。
+// Where to look up the weather: the note's own coordinates, or ask when it has none. The coordinates
+// property is written by us, always "latitude, longitude", so there is no order to guess.
 const noteCoordinates = String(frontmatter.coordinates ?? "")
     .split(/[,，\s]+/)
     .filter(Boolean)
@@ -87,7 +87,7 @@ let location = null;
 
 if (noteCoordinates.length === 2 && noteCoordinates.every(Number.isFinite)) {
     const [latitude, longitude] = noteCoordinates;
-    // 天气按坐标查，但中国的备用源要城市名，所以还是反查一次地名。
+    // Weather goes by coordinates, but the backup source for China needs a city name, so look the place name up too.
     const place = await tp.user.reverseGeocode(tp, requestJson, latitude, longitude);
     location = {
         ...(place ?? {}),
@@ -110,7 +110,7 @@ if (noteCoordinates.length === 2 && noteCoordinates.every(Number.isFinite)) {
         if (!query?.trim()) return;
 
         try {
-            // 同名的地方很多，findPlace 会把候选列表弹出来让人挑。
+            // Many places share a name; findPlace shows the candidates to pick from.
             location = await tp.user.findPlace(tp, requestJson, query.trim(), {
                 prompt: "选一个地方"
             });
@@ -127,12 +127,12 @@ if (!location?.city && !location?.coordinates) {
     return;
 }
 
-// 历史档案里没有今天，今天得走实时天气那条链。「今天」按这个日期自己的时区
-// 算 —— 笔记的 date 带着它当时的偏移量，人在悉尼半夜时北京还是当天下午，
-// 拿设备的今天去比会把人家的今天当成过去。
-// 日志写的是一整天，气温默认记当天的最高和最低；别的笔记默认记此刻那一个数。
-// 默认排在选单第一个，但两种笔记都能选另一种 —— 补记的日志想留下当时那个
-// 温度，或者给一篇游记记那天的冷热，都由人决定。
+// The archive does not have today, so today must use live weather. "Today" is in this date's own time
+// zone: a note's date carries the offset it had then, and at midnight in Sydney it is still the same evening in
+// Beijing, so comparing with the device's today would take their today for the past.
+// A log is about a whole day, so it records the day's high and low by default; other notes record the one
+// number of the moment. The default is listed first, but either can pick the other: keeping the temperature of a
+// moment in a late log, or how warm the day was in a travel note, is for the person to decide.
 const isDailyLog = file.path.startsWith("00 Daily Log/");
 
 const wholeDayOption = "一整天的最低和最高";
@@ -151,9 +151,9 @@ if (!scope) return;
 
 const isWholeDay = scope === wholeDayOption;
 
-// 「此刻」要的是一个钟点，不是一天。选的就是当下（默认值原样不动，或者
-// 输入框留空）时用实况，别的时刻按小时去查那个整点 —— 半小时内都算当下，
-// 整点数据本来也就是一小时一个。
+// "The moment" asks for an hour, not a day. When it is now (the default left as is, or the input
+// left empty), use live weather; any other time is looked up at its nearest hour. Within half an hour
+// counts as now, since hourly data has only one value an hour anyway.
 const isNow = Math.abs(date.diff(moment())) < 30 * 60 * 1000;
 const needsHour = !isWholeDay && !isNow;
 
@@ -166,8 +166,8 @@ let weather = "";
 let dayTemperature = null;
 try {
     if (isWholeDay) {
-        // 一次请求同时取逐小时状态和当天最低最高；过去统计全天，今天只统计
-        // 截至当前时刻已经出现过的状态。
+        // One request gets hourly conditions and the day's low and high; a past day counts in full, today
+        // counts only conditions seen up to now.
         dayTemperature = await tp.user.getDailyTemperature(
             tp,
             requestJson,
@@ -193,13 +193,13 @@ if (!weather) {
     return;
 }
 
-// 只写天气那两个属性。位置是笔记自己的事实，这里问的位置只是「按哪儿查
-// 天气」—— 查完就丢，不回写 country/region/city/locality/coordinates，也不动
-// 国家标签。要改位置用 51 Update Location。
+// Write only the two weather properties. The location is the note's own fact, and the one asked for here only
+// says where to look up the weather: it is dropped afterwards, never written to country/region/city/locality/coordinates,
+// and the country tag is left alone. To change the location, use 51 Update Location.
 await app.fileManager.processFrontMatter(file, (properties) => {
     properties.weather = weather.condition;
 
-    // 一整天记「最低, 最高」，此刻记那一个数。查不到就不动原来的值。
+    // A whole day records "low, high", the moment records one number. When nothing is found, keep the old value.
     if (isWholeDay) {
         if (dayTemperature) properties.temperature = dayTemperature.range;
     } else {

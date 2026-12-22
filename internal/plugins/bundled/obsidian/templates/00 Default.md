@@ -1,8 +1,8 @@
 <%*
 /**
- * 位置和天气都要走网络，等它们会把创建拖成几秒。这里只写空属性，笔记秒建；
- * 查到之后由 backfillLocationWeather 回填，它用 processFrontMatter，
- * 只改属性、不碰正文。故意不 await。
+ * Location and weather need the network, and waiting would make creation take seconds. Only empty
+ * properties are written here, so the note appears at once; backfillLocationWeather fills them in later with
+ * processFrontMatter, which changes only properties, never the body. Deliberately not awaited.
  */
 
 const folder = tp.file.folder(true);

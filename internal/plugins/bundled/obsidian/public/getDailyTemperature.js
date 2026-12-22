@@ -1,24 +1,24 @@
 /**
- * 一次请求取一整天出现过的天气状态，以及最高和最低气温。返回
- * `{ condition, conditions, min, max, range }`（摄氏度，一位小数）。
- * `range` 是写进 frontmatter 的那一个字符串，`最低, 最高` —— 和 `coordinates`
- * 一样是「一个属性、两个数」，Bases 里用 formula 拆开比大小。
+ * One request for every weather condition seen in a day and its high and low. Returns
+ * `{ condition, conditions, min, max, range }` (Celsius, one decimal).
+ * `range` is the one string written to frontmatter, `low, high`: like `coordinates`, one
+ * property holding two numbers, which a formula in Bases splits to compare.
  *
- * 日志写的是一整天，某个时刻的气温说明不了那天冷不冷 —— 所以日志记这两个
- * 值；别的笔记写的是某个时刻，用 `getWeather` 那个单独的 `temperature`。
+ * A log is about a whole day, and the temperature at one moment does not say whether that day
+ * was cold, so a log records these two. Other notes are about a moment and use `getWeather`'s single `temperature`.
  *
- * 今天和以后先查预报，过去先查档案；先查的那个不应答或没有数，就换另一个
- * 再查一次 —— 预报服务整个停过，档案也有当天的数，预报也能往回查几个月。
- * 日期给带时区的 moment，「今天」才是那个地方的今天。没有坐标或者两个都
- * 查不到返回 null。
+ * Today and later ask the forecast first, the past asks the archive first. When the first does
+ * not answer or has no numbers, try the other: the forecast service has been down entirely, the
+ * archive has the day's numbers too, and the forecast reaches back months. Give the date as a moment with its
+ * offset, so "today" is today in that place. Returns null without coordinates or when neither has an answer.
  */
 module.exports = async function getDailyTemperature(tp, requestJson, location, date) {
     if (!location?.latitude || !location?.longitude) return null;
 
-    // 传进来的是带时区的 moment（笔记的 date 就带着它自己的偏移量）时，
-    // 「过去还是未来」按那个时区算 —— 悉尼的深夜是北京的当天下午，拿设备的
-    // 今天去比，会把人家的今天当成过去，转去查还没有这一天的历史档案。
-    // 只给一个日期串时没有时区可依，只能按设备算。
+    // Given a moment with its offset (a note's date carries its own), past or future is decided
+    // in that time zone. Late night in Sydney is still the same evening in Beijing; comparing
+    // with the device's today would take their today for the past and ask an archive that lacks it.
+    // A bare date string has no time zone to go by, so the device's is used.
     const zoned = moment.isMoment(date) ? date : moment(date, "YYYY-MM-DD", true);
     const day = zoned.format("YYYY-MM-DD");
     const nowThere = moment().utcOffset(zoned.utcOffset());
@@ -78,8 +78,8 @@ module.exports = async function getDailyTemperature(tp, requestJson, location, d
                 || !Array.isArray(codes)
             ) return null;
 
-            // 今天只记截至现在已经出现过的状态，不把今天余下时段的预报写成事实。
-            // 响应的小时是地点当地时间，用响应里的 UTC 偏移换成绝对时刻再比较。
+            // For today, count only conditions seen so far; do not record the forecast for the rest of the day as fact.
+            // The response's hours are local to the place; use its UTC offset to turn them into instants before comparing.
             const offsetMinutes = Number(data.utc_offset_seconds ?? 0) / 60;
             const isToday = zoned.isSame(nowThere, "day");
             const now = moment().valueOf();

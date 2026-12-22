@@ -1,13 +1,13 @@
 /**
- * 给一个坐标生成各家地图的链接。
+ * Make links to each map service for one set of coordinates.
  *
- * 坐标一律按 WGS-84 交出去（设备定位和反查给的就是这个）。国内那两家用的是
- * 偏移过的坐标系，所以都显式声明源坐标系，让它们自己换算：
- *   高德   coordinate=wgs84
- *   百度   coord_type=wgs84
- * 不声明的话在国内会差出几百米，在国外没有区别。
+ * Coordinates are always handed over as WGS-84, which device location and geocoding give. The two
+ * Chinese services use shifted coordinate systems, so state the source system and let them convert:
+ *   Amap    coordinate=wgs84
+ *   Baidu   coord_type=wgs84
+ * Without it a point in China is off by hundreds of metres; elsewhere it makes no difference.
  *
- * `label` 只是落图钉时的名字，位置由坐标决定。
+ * `label` only names the pin; the coordinates decide the position.
  */
 
 const PROVIDERS = [
@@ -44,8 +44,8 @@ const PROVIDERS = [
 ];
 
 /**
- * wanted 是想要哪几家，按名字或简称给，逗号分隔的字符串或数组都行。
- * 不给就是全部。返回 `[{ name, short, url }]`，顺序按 wanted 来。
+ * wanted says which services, by name or short name, as a comma-separated string or an array.
+ * Without it, all of them. Returns `[{ name, short, url }]` in the order of wanted.
  */
 module.exports = function mapLinks(latitude, longitude, label = "", wanted = null) {
     const encoded = label ? encodeURIComponent(label) : "";
