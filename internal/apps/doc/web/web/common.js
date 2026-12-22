@@ -717,9 +717,8 @@ function countriesOf(state) {
 export function papersOf(item) {
   const out = new Map();
   for (const r of item.revisions) {
-    const p = r.paper || r.id;
-    if (!out.has(p)) out.set(p, []);
-    out.get(p).push(r);
+    if (!out.has(r.paper)) out.set(r.paper, []);
+    out.get(r.paper).push(r);
   }
   return [...out.values()];
 }

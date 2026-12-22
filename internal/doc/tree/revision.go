@@ -455,7 +455,7 @@ func (st *Store) SetFieldsAs(id string, digest string, template Template, given 
 		return Item{}, err
 	}
 	baseType := item.Type
-	if r, ok := item.Revision(digest); ok && r.Type != "" {
+	if r, ok := item.Revision(digest); ok {
 		baseType = r.Type
 	}
 	if template.Type != baseType {

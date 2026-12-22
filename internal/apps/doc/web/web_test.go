@@ -683,3 +683,44 @@ func TestSourceBrowsingRecoversWhenTreeIsInitialized(t *testing.T) {
 		t.Fatalf("source files after init: %+v", files)
 	}
 }
+
+func TestFieldsUseTheRevisionsOwnType(t *testing.T) {
+	root, scans := setup(t, true)
+	write(t, filepath.Join(root, tree.TemplatesDir, "student_id.yaml"), "type: student_id\nkind: document\nfields:\n  - key: owner\n    required: true\n    distinguishing: true\n  - key: school\n    required: true\n")
+	h := Handler(Settings{Root: root})
+	if rec := do(h, "POST", "/api/import", `{"dir":`+q(scans)+`,"path":"emma/licence.pdf","type":"id_card","fields":{"owner":"emma","country":"AU"}}`); rec.Code != http.StatusOK {
+		t.Fatalf("import: %d %s", rec.Code, rec.Body.String())
+	}
+	item := state(t, h).Items[0]
+	first := item.Head
+	if rec := do(h, "POST", "/api/change-type", `{"item":"`+item.ID+`","type":"student_id","fields":{"owner":"emma","school":"Uni"}}`); rec.Code != http.StatusOK {
+		t.Fatalf("change type: %d %s", rec.Code, rec.Body.String())
+	}
+	edit := func(digest, fields string) *httptest.ResponseRecorder {
+		return do(h, "POST", "/api/fields", `{"item":"`+item.ID+`","digest":"`+digest+`","fields":`+fields+`}`)
+	}
+	if rec := edit(first, `{"owner":"emma","school":"Uni"}`); rec.Code == http.StatusOK {
+		t.Fatal("the first revision took fields of the Item's new type")
+	}
+	if rec := edit(first, `{"owner":"emma","country":"CN"}`); rec.Code != http.StatusOK {
+		t.Fatalf("edit first revision: %d %s", rec.Code, rec.Body.String())
+	}
+	item = state(t, h).Items[0]
+	last := item.Revisions[len(item.Revisions)-1]
+	if last.Type != "id_card" || last.Fields["country"] != "中国" {
+		t.Fatalf("snapshot of the first revision: %+v", last)
+	}
+	must(t, os.Remove(filepath.Join(root, tree.TemplatesDir, "id_card.yaml")))
+	h = Handler(Settings{Root: root})
+	before := len(item.Revisions)
+	if rec := edit(first, `{"owner":"emma","country":"AU"}`); rec.Code == http.StatusOK || !strings.Contains(rec.Body.String(), "no Template for type id_card") {
+		t.Fatalf("no Template: %d %s", rec.Code, rec.Body.String())
+	}
+	if got := len(state(t, h).Items[0].Revisions); got != before {
+		t.Fatalf("a refused edit left %d revisions, want %d", got, before)
+	}
+	// The Item is an id_card now, but this revision's Template is there.
+	if rec := edit(item.Revisions[1].Ref(), `{"owner":"emma","school":"Other"}`); rec.Code != http.StatusOK {
+		t.Fatalf("edit a revision whose Template is there: %d %s", rec.Code, rec.Body.String())
+	}
+}

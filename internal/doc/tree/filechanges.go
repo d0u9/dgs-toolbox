@@ -218,9 +218,6 @@ func (st *Store) RecordFileChange(ctx context.Context, id, digest, recorded, exp
 		return Item{}, fmt.Errorf("file changed since the check")
 	}
 	fields, typ, source := item.FieldsAt(base.Ref()), base.Type, base.Source
-	if typ == "" {
-		typ = item.Type
-	}
 	// Returning to content already kept must retain the one-path-per-digest rule.
 	if old, ok := Placing(item).Paths[actual]; ok && old != recorded {
 		return Item{}, fmt.Errorf("changed content already has another recorded path in this Item")

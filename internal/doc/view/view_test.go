@@ -273,3 +273,15 @@ func paths(plan Plan) []string {
 	}
 	return out
 }
+
+func TestEachRevisionIsNamedByItsOwnType(t *testing.T) {
+	item := tree.Item{ID: "A", Type: "student_id", Kind: tree.KindDocument, Head: "new", Revisions: []tree.Revision{
+		{ID: "old", Paper: "old", Type: "id_card", Digest: "a"},
+		{ID: "new", Paper: "new", Type: "student_id", Digest: "b"},
+	}}
+	for revision, want := range map[int]string{0: "student_id", 1: "id_card", 2: "student_id"} {
+		if got := KeysOf(item, revision)["type"]; got != want {
+			t.Errorf("revision %d has type %q, want %q", revision, got, want)
+		}
+	}
+}

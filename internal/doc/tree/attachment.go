@@ -123,20 +123,8 @@ func (st *Store) AttachFileAs(ctx context.Context, id string, ref string, source
 	if !ok {
 		return Item{}, fmt.Errorf("no such revision")
 	}
-	typ := base.Type
-	if typ == "" {
-		typ = item.Type
-	}
-	templates, err := st.LoadTemplates()
-	if err != nil {
+	if err := st.checkSnapshotIdentity(item, base, items); err != nil {
 		return Item{}, err
-	}
-	for _, t := range templates {
-		if t.Type == typ {
-			if other, ok := taken(t, items, item.FieldsAt(ref), id); ok {
-				return Item{}, fmt.Errorf("%w: %s %s", ErrTaken, other.Type, other.ID)
-			}
-		}
 	}
 	input, err := st.prepareInput(ctx, sources)
 	if err != nil {
@@ -203,13 +191,13 @@ func (st *Store) AttachFileAs(ctx context.Context, id string, ref string, source
 			return Item{}, fmt.Errorf("source changed while attaching PDF")
 		}
 	}
-	if err := input.preserveProvenance(item, SnapshotID(typ, item.FieldsAt(ref), digest), keepOriginal); err != nil {
+	if err := input.preserveProvenance(item, SnapshotID(base.Type, item.FieldsAt(ref), digest), keepOriginal); err != nil {
 		if copied {
 			os.Remove(destination)
 		}
 		return Item{}, err
 	}
-	next := item.saveSnapshot(typ, item.FieldsAt(ref), digest, input.name, correcting(item, ref, newRevision), now)
+	next := item.saveSnapshot(base.Type, item.FieldsAt(ref), digest, input.name, correcting(item, ref, newRevision), now)
 	item.History = append(item.History, HistoryEvent{At: now.Format(time.RFC3339), Action: "attach_pdf", Digest: next, Changes: map[string][2]string{"pdf": {base.Digest, digest}}})
 	undoOriginal, err := input.archive(ctx, st, item, keepOriginal, nil)
 	if err != nil {

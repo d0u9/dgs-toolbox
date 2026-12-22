@@ -897,7 +897,7 @@ func (s server) addRevision(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	t, err := s.templateOfItem(request.Item)
+	t, err := s.templateOfItem(request.Item, "")
 	if err != nil {
 		answer(w, tree.Item{}, err)
 		return
@@ -912,22 +912,27 @@ func (s server) addRevision(w http.ResponseWriter, r *http.Request) {
 	answer(w, item, err)
 }
 
-// templateOfItem is the Template of the Item with id.
-func (s server) templateOfItem(id string) (tree.Template, error) {
+// templateOfItem is the Template of the revision ref of the Item with id, or
+// of the Item itself when it has no such revision.
+func (s server) templateOfItem(id, ref string) (tree.Template, error) {
 	item, err := s.documents.GetItem(id)
 	if err != nil {
 		return tree.Template{}, err
+	}
+	typ := item.Type
+	if rev, ok := item.Revision(ref); ok {
+		typ = rev.Type
 	}
 	templates, err := s.templates()
 	if err != nil {
 		return tree.Template{}, err
 	}
 	for _, t := range templates {
-		if t.Type == item.Type {
+		if t.Type == typ {
 			return t, nil
 		}
 	}
-	return tree.Template{}, errors.New("no Template for type " + item.Type)
+	return tree.Template{}, errors.New("no Template for type " + typ)
 }
 
 func (s server) setHead(w http.ResponseWriter, r *http.Request) {
@@ -996,27 +1001,7 @@ func (s server) setFields(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &request) {
 		return
 	}
-	t, err := s.templateOfItem(request.Item)
-	if item, loadErr := s.documents.GetItem(request.Item); loadErr == nil {
-		if rev, ok := item.Revision(request.Digest); ok && rev.Type != "" {
-			templates, loadErr := s.templates()
-			if loadErr != nil {
-				err = loadErr
-			} else {
-				found := false
-				for _, candidate := range templates {
-					if candidate.Type == rev.Type {
-						t = candidate
-						found = true
-						break
-					}
-				}
-				if !found {
-					err = fmt.Errorf("no Template for historical type %s", rev.Type)
-				}
-			}
-		}
-	}
+	t, err := s.templateOfItem(request.Item, request.Digest)
 	if err != nil {
 		answer(w, tree.Item{}, err)
 		return

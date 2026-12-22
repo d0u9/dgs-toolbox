@@ -91,7 +91,7 @@ func TestSkeletonAnchorAndValidityPerRevision(t *testing.T) {
 		t.Fatal("an anchor the folder leaves out names no folder", result, err)
 	}
 	card := skeletonItem("card", "passport", "alice", "中国", "护照")
-	card.Revisions = []tree.Revision{{ID: "old", Paper: "old", Digest: strings.Repeat("a", 64), Path: "old.pdf", Fields: map[string]string{"name": "护照", "date": "2016-01-01/2020-12-31"}}, {ID: "corrected", Paper: "old", Digest: strings.Repeat("a", 64), Path: "old.pdf", Fields: map[string]string{"name": "护照", "date": "2016-01-01/2021-12-31"}}, {ID: "new", Paper: "new", Digest: strings.Repeat("b", 64), Path: "new.pdf", Fields: map[string]string{"name": "护照", "date": "2026-01-01/2036-12-31"}}}
+	card.Revisions = []tree.Revision{{Type: "passport", ID: "old", Paper: "old", Digest: strings.Repeat("a", 64), Path: "old.pdf", Fields: map[string]string{"name": "护照", "date": "2016-01-01/2020-12-31"}}, {Type: "passport", ID: "corrected", Paper: "old", Digest: strings.Repeat("a", 64), Path: "old.pdf", Fields: map[string]string{"name": "护照", "date": "2016-01-01/2021-12-31"}}, {Type: "passport", ID: "new", Paper: "new", Digest: strings.Repeat("b", 64), Path: "new.pdf", Fields: map[string]string{"name": "护照", "date": "2026-01-01/2036-12-31"}}}
 	card.Head = "new"
 	now := time.Date(2026, 10, 7, 0, 0, 0, 0, time.UTC)
 	folder := []Folder{{Name: "IDs", Take: Values{"passport"}}}

@@ -163,7 +163,7 @@ func KeysOf(item tree.Item, revision int) map[string]string {
 	}
 	keys["id"] = item.ID
 	keys["type"] = item.Type
-	if revision >= 1 && revision <= len(item.Revisions) && item.Revisions[revision-1].Type != "" {
+	if revision >= 1 && revision <= len(item.Revisions) {
 		keys["type"] = item.Revisions[revision-1].Type
 	}
 	keys["kind"] = string(item.Kind)

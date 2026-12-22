@@ -35,9 +35,9 @@ const Version = 2
 // Entry is one file an export wrote.
 // RevisionID, RevisionType and RevisionFields rebuild the snapshot when the Target is imported into a tree.
 type Entry struct {
-	RevisionType   string            `json:"revision_type,omitempty"`
+	RevisionType   string            `json:"revision_type"`
 	RevisionFields map[string]string `json:"revision_fields,omitempty"`
-	RevisionID     string            `json:"revision_id,omitempty"`
+	RevisionID     string            `json:"revision_id"`
 	Path           string            `json:"path"`
 	Digest         string            `json:"digest"`
 	Item           string            `json:"item"`
