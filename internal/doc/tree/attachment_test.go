@@ -13,6 +13,7 @@ import (
 	"dgs-toolbox/internal/doc/export"
 	"dgs-toolbox/internal/doc/merge"
 	"dgs-toolbox/internal/doc/tree"
+	"dgs-toolbox/internal/doc/tree/treetest"
 	"dgs-toolbox/internal/doc/view"
 )
 
@@ -95,8 +96,8 @@ func TestSnapshotLifecycle(t *testing.T) {
 	}
 	// Same PDF, different fields, two revisions: exports distinct snapshot
 	// identities and values.
-	v := view.View{Name: "cards", Node: view.Node{Selection: view.All, File: "{revision}-{expires}.{ext}"}}
-	plan, err := view.Build(v, []tree.Item{item}, view.Types{})
+	v := view.View{Name: "cards", Defaults: view.Defaults{Revision: view.All}, Folders: []view.Folder{{Name: "cards", Take: view.Values{item.Type}, File: "{revision}-{expires}"}}}
+	plan, err := view.Build(v, []tree.Item{item}, view.Types{}, now)
 	must(err)
 	if len(plan.Files) != 2 {
 		t.Fatalf("export plan: %+v", plan)
@@ -170,7 +171,7 @@ func TestSnapshotLifecycle(t *testing.T) {
 	}
 }
 
-func TestSnapshotHashAndLegacyFreeze(t *testing.T) {
+func TestSnapshotHashAndEditedFields(t *testing.T) {
 	a := map[string]string{"owner": "A", "expires": "2030-01"}
 	b := map[string]string{"expires": "2030-01", "owner": "A", "blank": ""}
 	if tree.SnapshotID("card", a, "pdf") != tree.SnapshotID("card", b, "pdf") {
@@ -185,7 +186,7 @@ func TestSnapshotHashAndLegacyFreeze(t *testing.T) {
 		t.Fatal(err)
 	}
 	tpl := tree.Template{Type: "card", Kind: tree.KindDocument, Fields: []tree.Field{{Key: "owner"}, {Key: "expires", PerRevision: true}}}
-	old := tree.Item{ID: "legacy", Type: "card", Kind: tree.KindDocument, Fields: map[string]string{"owner": "A"}, Head: "old", Revisions: []tree.Revision{{Digest: "old", Fields: map[string]string{"expires": "2030-01"}}}}
+	old := treetest.Item(tree.Item{ID: "A", Type: "card", Kind: tree.KindDocument, Fields: map[string]string{"owner": "A"}, Head: "old", Revisions: []tree.Revision{{Digest: "old", Fields: map[string]string{"expires": "2030-01"}}}})
 	if err := testStore(t, root).WriteItem(old); err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +195,7 @@ func TestSnapshotHashAndLegacyFreeze(t *testing.T) {
 		t.Fatal(err)
 	}
 	if next.FieldsAt("old")["owner"] != "A" || next.FieldsAt("old")["expires"] != "2030-01" || next.CurrentFields()["expires"] != "" || len(next.Revisions) != 2 {
-		t.Fatalf("freeze: %+v", next)
+		t.Fatalf("edited: %+v", next)
 	}
 }
 

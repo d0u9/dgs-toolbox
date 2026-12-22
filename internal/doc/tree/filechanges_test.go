@@ -210,7 +210,7 @@ func TestInPlaceFileSearchAndConfirmationRejectUnsafeTargets(t *testing.T) {
 	}
 }
 
-func TestMovedFileSearchSkipsOtherSizesAndFallsBackForOldSidecars(t *testing.T) {
+func TestMovedFileSearchSkipsOtherSizes(t *testing.T) {
 	st := inPlaceStore(t)
 	source := filepath.Join(st.Root(), "paper.pdf")
 	data := []byte("synthetic moved file")
@@ -241,12 +241,5 @@ func TestMovedFileSearchSkipsOtherSizesAndFallsBackForOldSidecars(t *testing.T) 
 	found, err := st.FindFilePaths(context.Background(), []string{item.CurrentDigest()})
 	if err != nil || len(found[item.CurrentDigest()]) != 1 || found[item.CurrentDigest()][0] != "moved.pdf" {
 		t.Fatal(found, err)
-	}
-	item.Revisions[0].Size = nil
-	if err := st.WriteItem(item); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := st.FindFilePaths(context.Background(), []string{item.CurrentDigest()}); err == nil {
-		t.Fatal("old sidecar did not hash other-size candidates")
 	}
 }

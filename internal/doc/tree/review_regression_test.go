@@ -129,11 +129,8 @@ func TestSnapshotsSharingPDFKeepTheirOwnTagsAndFields(t *testing.T) {
 	if second == first || item.CurrentDigest() != pdf {
 		t.Fatal("edit did not make a second snapshot of the same PDF")
 	}
-	if got := item.TagsAt(second); slices.Contains(got, "old-number") {
-		t.Fatalf("second snapshot has the first one's tag: %v", got)
-	}
-	if got := item.TagsAt(pdf); slices.Contains(got, "old-number") {
-		t.Fatalf("PDF digest resolves to a snapshot's tags: %v", got)
+	if r, ok := item.Revision(second); !ok || slices.Contains(r.Tags, "old-number") {
+		t.Fatalf("second snapshot has the first one's tag: %v", r.Tags)
 	}
 	if got := item.FieldsAt(first)["number"]; got != "1" {
 		t.Fatalf("first snapshot number %q", got)

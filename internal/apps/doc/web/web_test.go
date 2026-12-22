@@ -298,7 +298,7 @@ func TestPagesAreServed(t *testing.T) {
 	if rec := do(h, "GET", "/", ""); rec.Code != http.StatusFound || rec.Header().Get("Location") != "/browse/" {
 		t.Fatalf("/: %d %s", rec.Code, rec.Header().Get("Location"))
 	}
-	for _, p := range []string{"/browse/", "/import/", "/outlines/", "/explore/", "/explore.js", "/outlinetree.js", "/layoutform.js", "/common.js", "/browse.js", "/import.js", "/outlines.js", "/app.css", "/ui/tags.js", "/ui/tags.css", "/ui/filedialog.js", "/ui/files/dir"} {
+	for _, p := range []string{"/browse/", "/import/", "/outlines/", "/explore/", "/explore.js", "/outlinetree.js", "/skeletonui.js", "/common.js", "/browse.js", "/import.js", "/app.css", "/ui/tags.js", "/ui/tags.css", "/ui/filedialog.js", "/ui/files/dir"} {
 		if rec := do(h, "GET", p, ""); rec.Code != http.StatusOK {
 			t.Errorf("%s: %d", p, rec.Code)
 		}
@@ -530,30 +530,39 @@ func TestOutlinesGroupSaveDelete(t *testing.T) {
 	if rec := do(h, "POST", "/api/import", body); rec.Code != 200 {
 		t.Fatal(rec.Body.String())
 	}
-	o := `{"name":"people","rules":[{"name":"ids","file":"{country:alpha2}/{owner}/{type}.{ext}"},{"name":"lost","file":"{number}.{ext}"}]}`
+	o := `{"name":"people","mount":[{"rule":"ids"}],"rules":[{"name":"ids","folders":[{"name":"{country:alpha2}","each":"country","folders":[{"name":"emma","take":["id_card"],"file":"{type}"}]}]}]}`
 	rec := do(h, "POST", "/api/outlines/group", o)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"path":"AU/emma","count":1`) ||
-		!strings.Contains(rec.Body.String(), `"path":"AU/emma/id_card.pdf"`) || !strings.Contains(rec.Body.String(), `"keys":["number"]`) {
+		!strings.Contains(rec.Body.String(), `"path":"AU/emma/id_card.pdf"`) {
 		t.Fatal(rec.Body.String())
 	}
 	id := regexp.MustCompile(`"item":"([0-9A-Z]+)"`).FindStringSubmatch(rec.Body.String())[1]
 	why := do(h, "POST", "/api/outlines/explain", `{"outline":`+o+`,"item":"`+id+`"}`)
-	if why.Code != 200 || !strings.Contains(why.Body.String(), `"result":"placed"`) || !strings.Contains(why.Body.String(), `"result":"lacking"`) ||
-		!strings.Contains(why.Body.String(), `{owner}  owner = \"emma\"`) {
+	if why.Code != 200 || !strings.Contains(why.Body.String(), `"result":"placed"`) || !strings.Contains(why.Body.String(), `at AU/emma/id_card.pdf`) {
 		t.Fatal(why.Body.String())
+	}
+	lost := do(h, "POST", "/api/outlines/explain", `{"outline":{"name":"p","mount":[{"rule":"lost"}],"rules":[{"name":"lost","folders":[{"name":"x","take":["id_card"],"file":"{number}"}]}]},"item":"`+id+`"}`)
+	if lost.Code != 200 || !strings.Contains(lost.Body.String(), `"lacking":["number"]`) {
+		t.Fatal(lost.Body.String())
+	}
+	if rec := do(h, "POST", "/api/defs/outlines", `{"outline":`+o+`}`); rec.Code != 400 {
+		t.Fatal("an Outline naming a rule the tree lacks was saved")
+	}
+	if rec := do(h, "POST", "/api/defs/rules", `{"rule":{"name":"ids","folders":[]}}`); rec.Code != 200 {
+		t.Fatal(rec.Body.String())
 	}
 	if rec := do(h, "POST", "/api/defs/outlines", `{"outline":`+o+`}`); rec.Code != 200 {
 		t.Fatal(rec.Body.String())
 	}
 	var list outlinesJSON
 	must(t, json.Unmarshal(do(h, "GET", "/api/defs/outlines", "").Body.Bytes(), &list))
-	if len(list.Outlines) != 1 || list.Outlines[0].Name != "people" || len(list.Outlines[0].Rules) != 2 || list.Keys[0] != "country" {
+	if len(list.Outlines) != 1 || list.Outlines[0].Name != "people" || len(list.Outlines[0].Rules) != 1 {
 		t.Fatalf("%+v", list)
 	}
 	if rec := do(h, "POST", "/api/defs/outlines/trash", `{"name":"people"}`); rec.Code != 200 {
 		t.Fatal(rec.Body.String())
 	}
-	if rec := do(h, "POST", "/api/defs/outlines", `{"outline":{"name":"x","rules":[{"name":"r","file":"{owner#}"}]}}`); rec.Code != 400 {
+	if rec := do(h, "POST", "/api/defs/outlines", `{"outline":{"name":"X","mount":[]}}`); rec.Code != 400 {
 		t.Fatal("bad outline saved")
 	}
 }
@@ -565,7 +574,10 @@ func TestOutlinesExportIntoTheirFolder(t *testing.T) {
 	if rec := do(h, "POST", "/api/import", body); rec.Code != 200 {
 		t.Fatal(rec.Body.String())
 	}
-	o := `{"name":"phone","about":"read on the phone","rules":[{"name":"ids","file":"{owner}.{ext}"}]}`
+	if rec := do(h, "POST", "/api/defs/rules", `{"rule":{"name":"ids","folders":[{"name":"IDs","take":["id_card"],"file":"{owner}"}]}}`); rec.Code != 200 {
+		t.Fatal(rec.Body.String())
+	}
+	o := `{"name":"phone","about":"read on the phone","mount":[{"rule":"ids"}]}`
 	if rec := do(h, "POST", "/api/defs/outlines", `{"outline":`+o+`}`); rec.Code != 200 {
 		t.Fatal(rec.Body.String())
 	}
@@ -576,7 +588,7 @@ func TestOutlinesExportIntoTheirFolder(t *testing.T) {
 	if rec := do(h, "POST", "/api/export", `{"outlines":["phone"],"folders":{"phone":`+q(out)+`}}`); rec.Code != 200 {
 		t.Fatal(rec.Body.String())
 	}
-	if _, err := os.Stat(filepath.Join(out, "emma.pdf")); err != nil {
+	if _, err := os.Stat(filepath.Join(out, "IDs", "emma.pdf")); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -588,10 +600,10 @@ func TestSnapshotKeepsWhatWasTaken(t *testing.T) {
 	if rec := do(h, "POST", "/api/import", body); rec.Code != 200 {
 		t.Fatal(rec.Body.String())
 	}
-	if rec := do(h, "POST", "/api/defs/rules", `{"rule":{"name":"ids","file":"{owner}.{ext}"}}`); rec.Code != 200 {
+	if rec := do(h, "POST", "/api/defs/rules", `{"rule":{"name":"ids","folders":[{"name":"IDs","take":["id_card"],"file":"{owner}"}]}}`); rec.Code != 200 {
 		t.Fatal(rec.Body.String())
 	}
-	if rec := do(h, "POST", "/api/defs/rules", `{"rule":{"name":"ids","file":"x.{ext}"}}`); rec.Code == 200 {
+	if rec := do(h, "POST", "/api/defs/rules", `{"rule":{"name":"ids","folders":[]}}`); rec.Code == 200 {
 		t.Fatal("a new rule replaced another")
 	}
 	if rec := do(h, "POST", "/api/snapshots/take", `{"rule":"ids","name":"visa"}`); rec.Code != 200 {
@@ -600,12 +612,12 @@ func TestSnapshotKeepsWhatWasTaken(t *testing.T) {
 	if rec := do(h, "POST", "/api/snapshots/take", `{"rule":"ids","name":"visa"}`); rec.Code == 200 {
 		t.Fatal("a Snapshot replaced another")
 	}
-	// The rule changes; the Snapshot still has emma.pdf at its top, put
+	// The rule changes; the Snapshot still has IDs/emma.pdf, put
 	// in the Outline's tree as the folder old/visa.
-	if rec := do(h, "POST", "/api/defs/rules", `{"rule":{"name":"ids","file":"{country}/{owner}.{ext}"},"previous":"ids"}`); rec.Code != 200 {
+	if rec := do(h, "POST", "/api/defs/rules", `{"rule":{"name":"ids","folders":[{"name":"Cards","take":["id_card"],"file":"{owner}"}]},"previous":"ids"}`); rec.Code != 200 {
 		t.Fatal(rec.Body.String())
 	}
-	o := `{"name":"phone","rules":[{"name":"ids","file":"{country}/{owner}.{ext}"}],"snapshots":[{"name":"visa","at":"old"}]}`
+	o := `{"name":"phone","mount":[{"rule":"ids"},{"snapshot":"visa","at":"old"}]}`
 	if rec := do(h, "POST", "/api/defs/outlines", `{"outline":`+o+`}`); rec.Code != 200 {
 		t.Fatal(rec.Body.String())
 	}
@@ -613,14 +625,14 @@ func TestSnapshotKeepsWhatWasTaken(t *testing.T) {
 		Snapshots []snapshotJSON `json:"snapshots"`
 	}
 	must(t, json.Unmarshal(do(h, "GET", "/api/defs/snapshots", "").Body.Bytes(), &list))
-	if len(list.Snapshots) != 1 || list.Snapshots[0].Root.Count != 1 || list.Snapshots[0].Root.Files[0].Path != "emma.pdf" || list.Snapshots[0].Used[0] != "phone" {
+	if len(list.Snapshots) != 1 || list.Snapshots[0].Root.Count != 1 || list.Snapshots[0].Root.Children[0].Files[0].Path != "IDs/emma.pdf" || list.Snapshots[0].Used[0] != "phone" {
 		t.Fatalf("%+v", list)
 	}
 	out := t.TempDir()
 	if rec := do(h, "POST", "/api/export", `{"outlines":["phone"],"folders":{"phone":`+q(out)+`}}`); rec.Code != 200 {
 		t.Fatal(rec.Body.String())
 	}
-	for _, p := range []string{"old/visa/emma.pdf", "澳大利亚/emma.pdf"} {
+	for _, p := range []string{"old/visa/IDs/emma.pdf", "Cards/emma.pdf"} {
 		if _, err := os.Stat(filepath.Join(out, p)); err != nil {
 			t.Fatal(err)
 		}
@@ -636,19 +648,8 @@ func TestSnapshotKeepsWhatWasTaken(t *testing.T) {
 	}
 	var outlines outlinesJSON
 	must(t, json.Unmarshal(do(h, "GET", "/api/defs/outlines", "").Body.Bytes(), &outlines))
-	if outlines.Outlines[0].Snapshots[0].Name != "visa-2026" {
+	if outlines.Outlines[0].Mount[1].Snapshot != "visa-2026" {
 		t.Fatalf("%+v", outlines.Outlines[0])
-	}
-}
-
-func TestRuleLayoutParses(t *testing.T) {
-	root, _ := setup(t, true)
-	h := Handler(Settings{Root: root})
-	if rec := do(h, "POST", "/api/rules/layout", `{"layout":"{owner}[/-{level}]/{name}.{ext}"}`); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"folder":true`) {
-		t.Fatal(rec.Body.String())
-	}
-	if rec := do(h, "POST", "/api/rules/layout", `{"layout":"{a"}`); rec.Code != 400 {
-		t.Fatal(rec.Body.String())
 	}
 }
 

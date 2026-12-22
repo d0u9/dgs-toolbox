@@ -31,7 +31,6 @@ func (st *Store) FindFilePaths(ctx context.Context, digests []string) (map[strin
 		return found, nil
 	}
 	sizes := map[int64]bool{}
-	known := map[string]bool{}
 	items, err := st.LoadItems()
 	if err != nil {
 		return nil, err
@@ -40,17 +39,14 @@ func (st *Store) FindFilePaths(ctx context.Context, digests []string) (map[strin
 		for _, r := range item.Revisions {
 			if wanted[r.Digest] && r.Size != nil {
 				sizes[*r.Size] = true
-				known[r.Digest] = true
 			}
 			for _, o := range r.Originals {
 				if wanted[o.Digest] && o.Size != nil {
 					sizes[*o.Size] = true
-					known[o.Digest] = true
 				}
 			}
 		}
 	}
-	allSizes := len(known) != len(wanted)
 	root, err := filepath.EvalSymlinks(st.root)
 	if err != nil {
 		return nil, err
@@ -81,10 +77,8 @@ func (st *Store) FindFilePaths(ctx context.Context, digests []string) (map[strin
 			return nil
 		}
 		// Reject impossible sizes before Unicode directory lookup and link resolution.
-		if !allSizes {
-			if info, err := os.Stat(p); err == nil && (!info.Mode().IsRegular() || !sizes[info.Size()]) {
-				return nil
-			}
+		if info, err := os.Stat(p); err == nil && (!info.Mode().IsRegular() || !sizes[info.Size()]) {
+			return nil
 		}
 		resolved, err := st.recordedPath(rel)
 		if err != nil {
@@ -100,7 +94,7 @@ func (st *Store) FindFilePaths(ctx context.Context, digests []string) (map[strin
 		if !info.Mode().IsRegular() {
 			return nil
 		}
-		if !allSizes && !sizes[info.Size()] {
+		if !sizes[info.Size()] {
 			return nil
 		}
 		candidates = append(candidates, rel)

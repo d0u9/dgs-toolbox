@@ -77,18 +77,14 @@ func (s server) apiWhenReady(cacheDir string) http.Handler {
 
 func (s server) initialize(w http.ResponseWriter, r *http.Request) {
 	var request struct {
-		Layout   string `json:"layout"`
-		Outlines int    `json:"outlines"`
+		Layout string `json:"layout"`
 	}
 	if !decode(w, r, &request) {
 		return
 	}
-	if request.Outlines == 0 {
-		request.Outlines = 1
-	}
 	s.writing.Lock()
 	defer s.writing.Unlock()
-	if err := tree.InitWithOptions(s.root, s.now(), request.Layout, request.Outlines); err != nil {
+	if err := tree.InitWithLayout(s.root, s.now(), request.Layout); err != nil {
 		webui.WriteJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return
 	}

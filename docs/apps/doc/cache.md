@@ -106,7 +106,7 @@ The mark is not proof the cache is right; only reading the sidecars is.
 Version 6 also retains the in-place Item lock, revision file-loss markers,
 and revision/original sizes; earlier caches are discarded and rebuilt from sidecars.
 
-Doc 2 native thumbnails reuse the page-image cache with size `file`, keyed by
+Native thumbnails reuse the page-image cache with size `file`, keyed by
 recorded content digest. Cached JPEGs are decoded before use; corrupt entries
 are regenerated from a source whose digest is checked. Thumbnails remain
 outside the document tree and introduce no additional cache configuration.

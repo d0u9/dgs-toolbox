@@ -17,7 +17,7 @@ func TestCrossOriginMutationsAreRefused(t *testing.T) {
 				root := t.TempDir()
 				source := filepath.Join(root, "original.txt")
 				must(t, os.WriteFile(source, []byte("original"), 0600))
-				body, _ := json.Marshal(map[string]any{"parent": root, "path": source, "name": "unexpected", "layout": "in-place", "outlines": 1})
+				body, _ := json.Marshal(map[string]any{"parent": root, "path": source, "name": "unexpected", "layout": "in-place"})
 				r := localRequest("POST", "http://127.0.0.1:8767"+endpoint, strings.NewReader(string(body)))
 				r.Header.Set("Origin", "https://untrusted.example")
 				r.Header.Set("Content-Type", contentType)

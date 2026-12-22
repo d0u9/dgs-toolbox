@@ -41,7 +41,7 @@ Separate pages, linked from the top bar:
 | Explore `/explore/` | An Outline's result: its PDFs in their tree, its Snapshots as folders, each folder counting the PDFs beneath it; picking a folder lists it, a PDF opens beside it; exporting the tree. |
 | Templates `/templates/` | Each type's Template file, edited as written, listed as the tree of what extends what; new and delete. |
 | Values `/values/` | Every value a field or the tags hold across the Items, with how many hold each; values written more than one way sit together, and ticked values are rewritten as one. |
-| Rules `/rules/` | Making a rule: which PDFs it picks and the path each has, with the tree it makes redrawn as it changes. |
+| Rules `/rules/` | Making a rule: its folders and the PDFs each takes, with the tree it makes redrawn as it changes. |
 | Snapshots `/snapshots/` | Taking a Snapshot from a rule, or beginning one empty, and editing its PDFs by hand. |
 | Outlines `/outlines/` | Making an Outline from rules and Snapshots, each Snapshot at a folder given, with its tree redrawn as they change. Export to… writes a saved Outline into a folder chosen then, as Save As does; the Outline's file no longer has its folder set here. |
 | Cases `/cases/` | A matter being dealt with and the Items it has needed; its export; archiving it. |
@@ -186,9 +186,8 @@ owner, and changing it is a history event. A merge adds the Source's people
 to the matched Item's.
 
 On Browse, filtering by owner shows an Item shared with that person too,
-marked "shared by" its owner. An Outline is not changed by sharing: a rule
-selecting `owner: emma` does not select an Item Emma shares, unless it sets
-`shared: true`. Its layout still writes the Item's own owner for `{owner}`.
+marked "shared by" its owner. An Outline is not changed by sharing: a folder
+with `if: owner == emma` does not take an Item shared with Emma.
 
 "Shared" rather than several owners: a second owner would make every key,
 path and `if` that reads `owner` take a list, and a PDF would have more
@@ -221,9 +220,7 @@ replaces: [owner, country]
 
 Each named field must be given on both and equal; a country field compares
 countries however written (AU, 澳大利亚). A Template without `replaces`
-uses `[owner, country]` for `visa`, as before Templates could say, and
-`[owner]` for any other type, so a licence can replace one from another
-country. A child adds fields to its parent's `replaces`, never drops one.
+uses `[owner]`, so a licence can replace one from another country. A child adds fields to its parent's `replaces`, never drops one.
 
 For example, when visa B replaces visa A:
 
@@ -263,8 +260,8 @@ Items' current fields hold, with the number of Items holding each; `tags`
 counts an Item's tags and its revisions'. Values equal once case, spaces and
 punctuation are dropped sit together, marked ≈, and a filter keeps only
 those. Ticking values and writing one value for them rewrites each Item that
-holds them through `POST /api/fields` (or `/api/tags` and
-`/api/revision-tags`), so each Item's history records the change. Earlier
+holds them through `POST /api/fields` (tags through
+`POST /api/items/meta`), so each Item's history records the change. Earlier
 revisions' fields are not rewritten. A Template refusing the new value
 leaves that Item as it was and says so.
 
@@ -392,9 +389,8 @@ Stored object  →  Item  →  Outline
 
 - **Stored object** — the bytes of one PDF, identified by its SHA-256.
 - **Item** — what the owner says the document is.
-- **Outline** — a tree of PDFs made by rules. Each rule selects Items, which
-  of their revisions, and the relative path each PDF gets; the rules' paths
-  together are the tree. It is browsed as it is, and exported into a folder:
+- **Outline** — a tree of PDFs made by rules. Each rule draws folders and
+  says which Items, and which of their revisions, each takes. It is browsed as it is, and exported into a folder:
   `dgs doc` writes only to the folder; getting it into iCloud Drive, Google
   Drive or a NAS is a sync the owner does by hand.
 
@@ -402,13 +398,6 @@ The repository's own layout carries none of an Outline's meaning. One
 Outline can hold a rule for identity documents and another for bills, each
 with its own path, while a second Outline lays out the same identity
 documents another way. The repository does not change.
-
-Before Outlines, a View held one rule and named the Target, a folder, it was
-exported to. Opening a tree that still has `views/` or `targets.yaml` turns
-each Target into an Outline whose rules are the Views naming it, and each
-View naming none into an Outline of that one rule; the old files are moved
-into `migrated/`. An Outline already saved under one of those names stops
-it, with nothing written.
 
 ## Items
 
@@ -491,8 +480,8 @@ counted:
   began, each with its current snapshot's fields and PDF. A revision's
   corrections are its history, opened under it; one may be picked to
   read it or to make HEAD again.
-- A rule's `selection: head` takes the snapshot HEAD names, as before.
-  `selection: all` takes every revision's current snapshot — each paper
+- In a rule's `defaults`, `revision: head` takes the snapshot HEAD names;
+  `revision: all` takes every revision's current snapshot — each paper
   once, as last known — never the earlier snapshots of one paper.
 - The layout key `revision` is the revision's number, counting from 1 in
   the order revisions began, so a corrected card keeps its number.
@@ -501,15 +490,6 @@ counted:
 - A Case entry and an export manifest keep the snapshot they name, so what
   was handed over is still exactly what it was.
 
-A sidecar written before revisions were told from snapshots has no `paper`.
-It is read by its history: `import`, `create_without_pdf`,
-`import_revision` and `create_revision_without_pdf` began a revision, and a
-snapshot made by `edit_fields`, `change_type` or `attach_pdf` belongs to the
-revision of the snapshot it was made from — the one HEAD named when it was
-made. A snapshot whose history cannot be found begins a revision of its own,
-as before. This is only a first reading: the owner confirms it with **Make
-new revision** and **Make correction**. The `paper` found is written
-the next time the sidecar is written, not before.
 
 Import asks for both kinds of tags: the Item's, and the revision's own. An
 imported Item's first revision starts with the Item's tags, since at first
@@ -669,7 +649,7 @@ the first.
   (`中华人民共和国`, `PRC`), any case. It is kept in the field's `format`:
   `zh` (`中国`, the default), `en` (`China`), `alpha2` (`CN`) or `alpha3`
   (`CHN`). A name dgs does not know is refused. Two documents whose country
-  is written differently, `AU` in an older sidecar and `澳大利亚` now, are
+  is written differently, `AU` in one sidecar and `澳大利亚` in another, are
   the same document. The table is ISO 3166-1, in `internal/doc/country`.
 
 A field may carry `when`, naming other fields of the form and the values
@@ -702,9 +682,7 @@ can name the old card and the new one differently. A distinguishing field
 names the document, so it cannot be per_revision; it may be optional, and
 then empty is a value of its own, so a clean copy and an annotated one are two
 documents. A record has one issue,
-so its fields cannot be either. A value a sidecar keeps at the Item for a key
-made per_revision later stands for every revision without its own, until that
-revision's fields are saved.
+so its fields cannot be either.
 
 A state a document passes through is a per_revision select. A contract is
 first unsigned, then signed by one party, then by both; each copy is a
@@ -728,9 +706,7 @@ A sidecar may also hold `notes`, free text the owner writes. Notes are never a
 key and never exported. The Item sidecar also keeps timestamped history events
 for imports, field and metadata edits, HEAD changes, type changes, revision
 deletion, PDFs actually written by exports, merges, and marking an Item
-frequent or not, and retiring it or putting it back in use. Older sidecars remain readable;
-their revision `added` times appear as import history on Browse and Log
-(`tree.Timeline`). Each event
+frequent or not, and retiring it or putting it back in use. Each event
 has an operation time. Type changes keep the previous type and fields in the
 history event.
 
@@ -779,382 +755,152 @@ those it uses, and several Outlines can use one.
 name: phone
 about: read on the phone          # optional
 folder: ~/Library/Mobile Documents/com~apple~CloudDocs/Documents   # optional
-rules: [ids, cars]
-snapshots:                        # optional
-  - name: visa-2026
-    at: emma/visa                 # the folder it goes in; the top when empty
+defaults: {revision: head, valid: today}                           # optional
+mount:                            # rules and Snapshots, in order
+  - rule: identity
+  - rule: rental
+    at: 11-Rental                 # the folder it goes in; the top when empty
+  - snapshot: visa-2026
+    at: emma/visa
     as: 签证                      # optional: the folder's name; the Snapshot's when empty
-```
-
-```yaml
-# rules/ids.yaml
-name: ids
-if: type in [id_card, passport] && owner == emma
-selection: head
-file: '{country}/{owner}/important/{type}.{ext}'
-default: none                     # optional: stands in for a missing key
-order:                            # optional: what each {#} numbers, in order
-  owner: [alex, emma]
-  country: [CN, AU]
-```
-
-```yaml
-# rules/cars.yaml
-name: cars
-if: type == vehicle_registration
-selection: all
-file: '{country:alpha2} {make}/{#}-{plate}/{type:zh}.{ext}'
-dedupe: number
-order:
-  plate: [浙AF3897, 浙AT73C7]
 ```
 
 - `folder` is where it is exported unless another is chosen then. A leading
   `~` is the home folder of the machine exporting, so one file usually fits
   every Mac. Without one, a folder is chosen every time.
 - A rule's `name` is unique among the rules; a Snapshot or an Outline may
-  share it. An export's manifest records it against every file the rule
-  placed.
+  share it. An export's manifest records the Outline's name against every
+  file it wrote.
 - Editing a rule changes it in every Outline using it. Renaming one renames
   it in each of them. Removing a rule from an Outline leaves it for the
   others; a rule no Outline uses stays until it is deleted.
 
 ### Rules
 
-A rule is a node: an `if`, a path and a file name, and children, which
-are nodes too. A rule's `selection` is `head` or `all`; a child may give
-its own for what it places, and one without keeps its parent's, so a rule
-of HEADs can place every registration of a car by year.
+A rule draws folders and says what each takes. `folders` is a list, in
+order; each folder has a `name` and may have folders of its own.
 
 ```yaml
-name: rental
-if: owner == alex && tags in [network-5, network-6]
-path: 11-Rental/{#}-{about.address}
-file: '{name}[-{date:compact}].{ext}'
-children:
-  - if: category == utility
-    path: utility/{category}
-    file: '{date:compact}-{issuer}.{ext}'   # in place of the file above
-  - if: type == money
-    path: rental/{category}
-  - if: type == translation
-    exclude: true                           # left out
-  - if: type == contract                    # placed as above, numbered apart
-    order:
-      about.address: [Unit 302, Unit 5]
-  - path: other                             # no if: the else
+# rules/identity.yaml
+name: identity
+folders:
+  - name: '{#}-{owner}'
+    each: owner
+    order: [alice, bob]
+    folders:
+      - name: 01-CHN
+        if: country == 中国
+        take: [id_card, passport, driver_licence]
+        file: '{#}-{name}'
+        order: [身份证, 护照, 驾驶证]
+      - name: 02-AUS
+        if: country == 澳大利亚 && !tags in [draft]
+        take: [record]
 ```
 
-- **If** — which Items, one condition in package `expr`'s language:
-  `&&`, `||`, `!` and brackets; `key == value`, `key != value`,
-  `key in [a, b]`, `key ~ text` for a value holding the text, and
-  `has(key)` for a key that is filled. `!` binds before `&&`, and `&&`
-  before `||`. For a key of several values, such as `tags`, `==` asks
-  whether any is the value and `!=` whether none is. A rule without one takes every Item. A value matches ignoring
-  case, and a country however it is written: `country == CN` takes an Item
-  that keeps `中国`. A value with a space, or one that is a word of the
-  language (`in`, `has`), is quoted: `name == "Water Bill"`.
-  Keys are those a layout reads (below), linked ones such as `about.type`
-  and those `inherit` supplies included, and two more: `tags`, the Item's
-  tags and the revision's own, and `status`, where the Item stands:
-  `superseded` a visa a later one replaces, `retired` any Item no longer
-  used, a superseded one included. `id != <id>` leaves one Item out.
-  `type == money` takes every type below money (see Templates); a value
-  matches the group its field names it in: `category == utility` takes 水
-  when utility holds it.
-- **Path and file** — fixed text and keys: `path` is folders, after the
-  parent's; `file` is the PDF's name, and may hold folders too. A rule
-  needs a file; a child's replaces the one above it. The export's folder
-  provides the root, so a layout never names iCloud or a NAS.
-- **Children** — an if/elif/else chain: the first whose `if` an Item meets
-  takes it, a child with no `if` is the else and comes last, and an Item
-  none takes is placed by the node itself. A child with `exclude: true`
-  leaves what it takes out, and sets nothing else. A child sets at least
-  one of a path, a file, children, `default` or an `order`: one with only
-  an order is placed as its parent places, numbered apart. `default`
-  passes down like `file`. A `{#}` takes its order from the nearest node
-  that lists it, its own first, then up to the rule: a child listing
-  `about.address` numbers its Items' addresses its own way, the rest of
-  the rule keeping the rule's.
-- **Selection** — `head` (a document's HEAD revision only) or `all`.
-- **Shared** — `shared: true` also takes an Item shared with someone, as if
-  they were its owner (see Shared): its `if` is asked with `owner` as each
-  person. A rule setting it needs `owner` in its `if`.
+- **`take`** — the types the folder takes, each with every type below it.
+- **`if`** — a condition that narrows what reaches the folder and those
+  below it, in package `expr`'s language: `&&`, `||`, `!` and brackets;
+  `key == value`, `key != value`, `key in [a, b]`, `key ~ text` for a value
+  holding the text, and `has(key)` for a key that is filled. `!` binds before
+  `&&`, and `&&` before `||`. For a key of several values, such as `tags`,
+  `==` asks whether any is the value and `!=` whether none is. A value
+  matches ignoring case, and a country however it is written. A value with
+  a space, or one that is a word of the language, is quoted. Keys are those
+  a name reads (below), linked ones such as `about.type` included, and two
+  more: `tags`, the Item's and the revision's own, and `status`:
+  `superseded` or `retired`, a superseded Item being both. A value matches
+  the group its field names it in.
+- **`each`** — a folder per value of a key, or per Item of a type with
+  the Items linked to it by `about` or `for` inside. One that ends up empty
+  is not made.
+- **`order`** — with `each`, the order of the folders it makes, by value;
+  values not listed come after, sorted. Otherwise the order of the PDFs in
+  the folder, by the value of the key after `{#}` in `file`; PDFs whose value
+  is not listed come after, in the Items' ID order. A single field name, such
+  as `[date]`, sorts the PDFs by that field instead.
+- **`start`** — the first `{#}` of the folders `each` makes.
+- **`file`** — the name of each PDF, `{#}-{name}` unless given; the file's
+  own extension is added. It may hold folders.
+- **`defaults`** — `revision` (`head` or `all`), `valid` (`today` or
+  `expired`) and `file`, for the folder and those below it.
 
-The Rules page draws an `if` as bubbles: each comparison a key, an
-operator and its values, the key and values offered from the Templates and
-the Items, joined by `&&` or `||`, which a click switches, and brackets as
-boxes that nest, negated with `!`. A bubble or box is dragged to move it.
-A Text switch shows the condition as text for typing, the server marking
-what it cannot read and where; text it can read redraws the bubbles. The path and file are typed as text; Edit… opens a dialog of
-one row per folder and one for the file's name, each a line of keys, text,
-`{#}` and optional parts, added from the key chips and dragged into place.
-Children are drawn as nested blocks, as Scratch draws an if: `if`, `else
-if` and `else` heads with their conditions, their folders and file, and the
-blocks inside them; dragging a block by its head, or ↑/↓, orders them,
-and + if and + else add one. A block's folders stay hidden behind + folders
-until it has some, as a block that only names its PDFs differently needs a
-file alone. Each PDF
-the rule cannot place has a Leave out button, which adds `id != <id>`
-to the `if`.
+The deepest folder that takes an Item has it, and an Item is placed once,
+by the first folder in order; how rules and mounts share Items, numbers and
+validity is in [Outlines](v2.md#outlines).
 
-Keys are the Item's own fields (`owner`, `type`, `country`, and whatever its
-Template defines, such as `employer`), values derived from them (`year` and
-`month` from `date`, its start when it is a span, its end when the span is
-open at the start; `.start` and `.end` of any span, such as `{date.end}`;
-a span open at one end is written as the one day it has), `revision` (the revision's number,
-counting from 1 in the order revisions began; a snapshot correcting one
-keeps its number) and `ext`.
+#### Names
 
-A key may name a country format: `{country:alpha3}` writes the Item's country
-as `CHN` however its sidecar keeps it, and likewise `:zh` (`中国`), `:en`
-(`China`) and `:alpha2` (`CN`). A value that names no country is written as it
-is. A date or month may be written `:compact`, `2010-01-01` as `20100101`,
-`:yyyy`, its year, `2010`, `:yyyymm`, its year and month, `201001`,
-or `:fy`, the Australian financial year it falls in, named by the year it
-ends: `2023-08-03` is `FY2024`. A value that is no date is written as it
-is. Any other format after the colon is refused.
+Text in a name is written as it is, and `{key}` as the Item's value. Keys
+are the Item's own fields, values derived from them (`year` and `month` from
+`date`, its start when it is a span, its end when the span is open at the
+start; `.start` and `.end` of any span; a span open at one end is written
+as the one day it has), `id`, `type`, `kind`, `revision` (the revision's
+number, counting from 1 in the order revisions began) and `ext`.
 
-`{type:zh}` and `{type:en}` write the type's name from its Template's
-`names`, such as `驾驶证` or `Driver licence`; `{type}` stays the Template's
-file name. A Template that does not name its type in that language leaves the
-PDF missing the key `type:zh` or `type:en`, fixed in the Template, not the
-Item.
+- `{#}` is the number, from `01`, the folder or PDF has beside the others.
+  A name has one at most, before a key.
+- `{country:alpha3}` writes a country as `CHN`; `:zh`, `:en` and `:alpha2`
+  likewise. A date or month may be `:compact` (`20100101`), `:yyyy`,
+  `:yyyymm` or `:fy`, the Australian financial year, named by the year it
+  ends: `2023-08-03` is `FY2024`. A value that is no country or date is
+  written as it is; any other format is refused.
+- `{type:zh}` and `{type:en}` write the type's name from its Template's
+  `names`; `{category:en}` a select value's from its field's.
+- `{a|b}` writes the first key the Item has.
+- `[...]` is optional: written only when the Item has every key in it.
+  `[-{degree}]` writes `-本科`, or nothing. A group starting with `/`, at the
+  end of a name, adds folders: `license[/{language}]`. Groups do not nest.
+- `{original.level}` is a key of the Item that the field `original` links to,
+  at the revision it names, or its current one.
 
-Keys written `{a|b}` are alternatives: the first one an Item has is written,
-each with its own format. `{name|type:zh}` writes an ID card's
-name, such as `户口首页`, and a driver licence, which has no name, as `驾驶证`.
-An Item with none of them is missing the first.
+Each value has `/`, `\`, control characters and the characters Windows
+forbids replaced by `_`, and leading or trailing dots and spaces trimmed, so
+it never adds a folder or escapes the export's folder.
 
-A group in square brackets is optional: it is written only when the Item
-has every key in it, and otherwise leaves nothing, its text included.
-`[-{degree}]` writes `-本科` for an Item whose `degree` is `本科`, and nothing,
-not even the `-`, for one without. An Item lacking a key in a group is still
-placed. A group holds text and keys, formats and alternatives included,
-`[-{country:alpha3}]` or `[ ({name|type:zh})]`, but no other group. Text in a
-layout, in a group or not, may not hold `{ } [ ]`.
-
-A group starting with `/`, at the end of a folder or file name, makes a
-folder of its own: `license[/{language}]/{of|type}[-{language}].{ext}` puts a
-driver licence at `license/driver_licence.pdf` and its English translation at
-`license/en/driver_licence-en.pdf`. Such a group ends a name that has
-something before it. It may add several folders, all or none:
-`{end:compact}[/bill/{service}]/…` puts a bill in `…/bill/水/` and anything
-without a service straight in the folder before. Such a group holds no `{#}`.
-`{#}` does not number a folder group: in
-`{#}-{level}[/{language}]` the level is numbered and the language folder
-follows. `[/{#}-{language}]` numbers the folder itself, from the order named
-`language`: with that order `en, fr, ru` and `en` numbered 10, the folders
-are `10-en`, `11-fr`, `12-ru`. `{#}` goes in no other group.
-
-A layout written before groups, with an optional key in its braces —
-`{-degree?}`, `{/language?}`, `{/#-language?}` — is rewritten as the group it
-is, `[-{degree}]`, `[/{language}]`, `[/{#}-{language}]`, in its rule's file
-when the tree is opened, and its orders renamed to match.
-
-A key written `<field>.<key>` is a key of the Item that an `item` or
-`revision` field links to, at the revision it names (an `item` field: its
-current one). A translation whose `original` is a bachelor's degree
-certificate has `{original.level}` 本科 and `{original.name}` 学位证书. A
-translation with no original, or one linking to an Item not in the tree,
-lacks the key and is not placed; its field to fill is the link.
-
-A rule may name such fields to inherit from: with `inherit: [original]`, a
-key an Item lacks is its original's, and a key it has stays its own. One rule
-then places the certificates and their translations together:
-`{#}-{level}[/{language}]/{#}-{name}.{ext}` puts the translation at
-`02-本科/en/02-学位证书.pdf`, as `{level|original.level}` and
-`{name|original.name}` would without it. With several fields named, the first
-whose Item has the key gives it. On the Rules page it is a tick per link field
-the rule's Templates have.
-
-A folder made only of groups, all left out, would vanish from the path, so
-the PDF is not placed instead.
-
-`{#}` numbers a folder or file name: it writes the place, counting from
-`01`, of the name the rest of that folder or file name makes, in an
-`order` named for the rest's first key. The rest leaves out the text
-straight after `{#}`, its separator, a folder group ending the name, and a
-file's `.{ext}`. So
-`{#}-{owner}/{#}-{country:alpha3}` with the order above writes
-`01-alex/02-AUS`, and `{#}-{name|type:zh}[-{level}].{ext}`, with the order
-`name` listing `[身份证, 毕业证书-本科, 毕业证书-硕士]`, writes
-`02-毕业证书-本科.pdf` and `03-毕业证书-硕士.pdf`: the name and its level
-together get one number. Naming the order for a key, not the rest as
-written, keeps it when the layout around the key changes: adding
-`[-{level}]` or `|type:zh` leaves the order `name` as it was. Two `{#}`
-numbering different rests from one order are refused; `{#other}` names an
-order of its own: `{#}-{name}/…/{#short}-{name}` numbers the second from
-`short`, and shares it (below). A folder or file name has one `{#}` at most, and a key must
-follow it.
-
-An order belongs where its `{#}` is written. A `{#}` takes the order of the
-nearest node from the one placing up to the node whose folders or file
-wrote it, never above: a `{#}` a child writes is numbered in that child
-alone, whatever the rule lists, and a `{#}` the rule writes may be
-numbered apart by a child that lists its own, so a contract can be `09`
-in one folder and `02` in another. Only a named `{#other}` shares: it
-looks up to the rule for an order `other`, so several children can count
-on in one list.
-
-A rule written before this, where a child's `{#}` took the rule's order,
-is read with a copy of that order in the child — its names, numbers,
-unnumbered and unlisted — so every PDF keeps its number; an order above
-that no `{#}` takes any more is dropped. Saving the rule keeps it so.
-
-`{/#}` stops the number: what follows it is written but not numbered, and
-the order is named for the rest up to it. `{#}-{name}{/#}[-{signed:compact}].{ext}`,
-with an order `name` listing `[合同, 物业发票]`, writes `01-合同-20180320.pdf`,
-`01-合同-20190322.pdf` and `02-物业发票.pdf`: both contracts share the number
-their name has. A name has one `{/#}` at most, after its `{#}`; the page adds
-it with the `/#` chip.
-
-A key is no longer numbered on its own. A layout written `{key#}`,
-`{key:format#}` or `{a|b#}`, or earlier `{a|b}#`, `{key}#` or
-`{key#:format}`, is rewritten as `{#}-{key}` in its rule's file when the tree
-is opened, and its order renamed to match. An order still named the way it
-once was, by its rest as written (`{name|type:zh}[-{level}]`), is renamed
-for its first key when the rule is read, and moved to the node nearest the
-rule that holds every `{#}` numbering that rest.
-
-A name may be given its own number, to skip some: `numbers`, per order,
-sets it, and the names after it count on from there. `start` in it is the
-number the first name gets: `numbers: {date: {start: 50}}` counts from 50. With the order
-`[身份证, 护照, 结婚证, 户口]` and `numbers: {name: {结婚证: 6}}`, they
-are `01`, `02`, `06` and `07`. A number may repeat the one before it, so
-two names share it — a tenancy agreement and its translation both `02` —
-but may not be smaller, and may be `0`. On the Rules page each number in a Numbering list can be typed over;
-one set by hand is filled in, and clearing it counts on from the one
-before again.
-
-`unnumbered`, per order, lists names left without a number: with
-`unnumbered: {name: [押金]}` and the layout `{#}-{name}.{ext}`, the
-deposit is `押金.pdf` — neither number nor the text straight after `{#}` —
-and takes no number, so the name after it counts on from the one before. A
-name is not both unnumbered and in `numbers`. On the Rules page the `#`
-button of a Numbering row switches it.
-
-`unlisted`, per order, says what a name the order does not list gets,
-instead of leaving its PDF unplaced until it is listed: `unnumbered`
-leaves it unnumbered the same way, so with `unlisted: {name: unnumbered}`
-a bill the order does not list is `账单.pdf`; a number gives every such
-name that one number, so `unlisted: {name: 99}` makes it `99-账单.pdf`;
-`next` numbers such names on after the list, in the order of the names
-ignoring case. With any of them an order may list nothing at all: every
-name is then unlisted. A traffic offence
-folder `{#}-{date:compact}-{name}` with `numbers: {date: {start: 50}}` and
-`unlisted: {date: next}` is `50-20200102-超速`, `51-20210304-压线`, and the
-next offence takes the next number by its date; one listed comes before
-them. On the Rules page it is "Not in the list" under each Numbering list:
-Not placed, Next numbers, No number, or One number, with "Start at" above
-it.
-
-Numbers have two digits, more when the largest is over 99. Names in an
-order are compared as a country when both name one, so `CN`, `CHN` and `中国`
-are one entry, and otherwise ignoring case. A `{#}` needs an order, and an
-order may not list one name twice. A name the order does not list leaves
-the PDF missing that order: the number is never guessed. Changing an order
-renames every folder after the moved entry at the next export. On the Rules
-page, each `{#}` in the layout gets a Numbering list, its names shown with
-their numbers and reordered by dragging or with up and down; one new to the
-layout starts with the names its Items make, sorted. A name the chosen
-Items make that the list lacks is offered below it, to add last. The rule's
-Numbering shows the orders of the `{#}` its own folders and file write, and
-the shared `{#other}` ones; each block shows the orders of the `{#}` its
-own folders and file write. A block numbers apart what the rule writes
-with + numbering, copied from the numbering above it, keeping only the
-names its Items make, and drops that with Number as above; Leave out
-excludes what it takes.
-
-A layout is rendered by three rules:
-
-- **Missing keys.** Without `default`, a PDF lacking a key is not placed
-  (below). With it, the key is written as that text instead.
-- **Clean segments.** Each key's value has `/`, `\`, control characters and
-  the characters Windows forbids replaced by `_`, and leading or trailing dots
-  and spaces trimmed, so a value never adds a folder or escapes the export's
-  folder.
-- **Duplicates.** Two PDFs of one rule landing on one path are not placed,
-  unless the rule sets `dedupe: number`: then, in the Items' ID order, the
-  second and later get `_01`, `_02` before the extension, so the same state
-  always numbers the same way.
-
-The rules of an Outline are planned together. A PDF two rules select is in
-the tree twice, once where each puts it. Two PDFs of different rules
-wanting one path, ignoring case, and a PDF wanting a path another needs as a
-folder, are not placed either.
+A Case's `layout` and a Snapshot's `naming` are names too, without `{#}`:
+each names one PDF. Two PDFs of a Case on one path get `_01`, `_02` before
+the extension, in the Items' ID order.
 
 ### Not placed
 
-A PDF a rule selects but cannot place — lacking a key, or wanting a path
-another PDF wants — is gathered under Not placed with the reason, never
-dropped. Export refuses to write anything while any PDF is not placed. Only
-PDFs a rule selects have to have its keys; the rest of the type is not
-checked. `year`, `month` and `date` are filled through the date field they
-come from; a key no field of the Item's Template supplies cannot be filled,
-only named — the layout or the Template has to change.
+A PDF a rule takes but cannot place — lacking a key, or wanting a path
+another PDF wants, ignoring case, or needs as a folder — is reported with
+the reason, never dropped. Export refuses to write anything while any PDF is
+not placed. `year`, `month` and `date` are filled through the date field
+they come from; a key no field of the Item's Template supplies cannot be
+filled, only named — the rule or the Template has to change. Items no
+folder takes are listed as outside the rule or Outline, which is no fault.
 
 ### Why here
 
-Where a rule put a PDF, or why it did not, is explained step by step, so a
-surprise is read rather than guessed at:
+Where an Outline put an Item's PDFs, or why it did not, is read from the
+same plan the tree is drawn from: the rule or Snapshot that placed each and
+its path, the keys it lacks, or the files that want the same path. An Item
+nothing takes is `not selected`.
 
-- **The rule's `if`** — each comparison on a line: whether it held, and
-  what its key holds for this revision, every part asked, even one after
-  the answer was already known. With `shared: true`, the person it held for.
-- **The branches** — each child asked, in order, `children 2.1` the first
-  child of the second, with its `if` as above, up to the one that took the
-  revision at each level, or the else.
-- **The layout** — the path and file it was written by, then each part: the
-  alternative a key used and the value written, from which link an
-  inherited key came, a value Clean changed, a key lacking or the default
-  written instead, an optional group left out and the keys it lacked; and
-  for each `{#}`, its order, the name it numbers, that name's place, and the
-  number written, or that the order lacks the name or leaves it unnumbered.
-- **The result** — placed, at its path; not selected; not HEAD; left out by a
-  child; lacking keys; or clashing, with the files that want the same path,
-  another rule's or a Snapshot's included. A Snapshot's file says only that
-  the Snapshot holds it.
-
-The explanation is recorded by the planning itself as it places the PDF,
-not worked out again beside it, so it cannot tell a different story from the
-tree. An Outline is planned whole, its other rules and Snapshots included,
-so a clash with them shows.
-
-It is on View, under each PDF; on the Rules page, from the ? beside each
-PDF of the tree and the Why button of each PDF Not placed, shown above the
-tree for the rule as it is being edited and asked again as it changes; and
-`dgs doc explain <item-id>
-[<outline>...]` prints it for every Outline, or those named, each rule's
-explanation in turn, including the rules that did not select the Item. The
-ID may be shortened while only one Item's starts with it.
+It is on View, under each PDF; on the Rules and Outlines pages, from the ?
+beside each PDF; on the Snapshots page; and `dgs doc explain <item-id>
+[<outline>...]` prints it for every Outline, or those named. The ID may be
+shortened while only one Item's starts with it.
 
 ### The pages
 
 Making the rules and looking through the result are kept apart:
 
-- **Rules** makes a rule. Its name, which names the Outlines using it —
-  saving changes it there too — then a form: the types, conditions on
-  other keys (`owner is emma, tom`), each ticking values the Items of the
-  chosen types hold, HEAD or all revisions, and the layout, typed or built
-  by clicking key chips that insert at the caret. The field chips are those
-  of the chosen types, or of every type when none is, grouped: the
-  Templates' fields, the keys every PDF has, and each country field's
-  formats. Typing `{` in the layout lists the keys with what each writes;
-  after a country key's `:` it lists the formats with an example. Beside
-  the form the rule's tree is redrawn as it changes, with the PDFs not
-  placed above it: a PDF lacking a field gets a form to fill it, on one PDF
-  or on several at once; a numbered value the order lacks can be numbered
-  last. **Snapshot…** takes a Snapshot of what it places now. Saving writes
-  `rules/<name>.yaml`; renaming renames it in every Outline. A rule an
-  Outline uses cannot be deleted.
+- **Rules** makes a rule: its name, its defaults and its folders, each
+  with the fields above, added, moved and nested in the form. Inputs offer
+  the types, keys and values the Items have. Beside the form the rule's tree
+  is redrawn as it changes, with what it cannot place and the Items outside
+  it. Saving writes `rules/<name>.yaml`; renaming renames it in every
+  Outline. A rule an Outline uses cannot be deleted.
 - **Snapshots** takes and edits Snapshots (below).
-- **Outlines** puts them together: the Outline's name, what it is for and
-  its own folder, then the rules it uses, ticked, and its Snapshots, each
-  with the folder it goes in. Beside the form the Outline's tree is redrawn
-  as it changes, each Snapshot a folder of its name, with what it cannot
-  place above it, each linked to the rule or Snapshot to fix. Saving writes
-  `outlines/<name>.yaml`; renaming removes the old file.
+- **Outlines** puts them together: the Outline's name, what it is for, its
+  defaults, and its mounts in order, each a rule or Snapshot with the folder
+  it goes in and the name it has there. Beside the form its tree is redrawn
+  as it changes. A PDF dragged onto a folder is pinned there, and a number
+  can be fixed. Saving writes `outlines/<name>.yaml`; renaming removes the
+  old file.
 - **Explore** shows the result, browsed as in a file manager. It lists the
   saved Outlines, a list that folds away, and draws the chosen one's tree
   down to each PDF's name, every folder counting the PDFs beneath it.
@@ -1258,17 +1004,12 @@ naming: "{owner}-{type}.{ext}"    # optional: how a PDF added by hand is named
   paths wanted by a rule's PDF too, or one needed as a folder, is a clash,
   and the export fails, as between two rules.
 - Its name is unique among the Snapshots; a rule or an Outline may share
-  it. The manifest records its files under it, so a rule and a Snapshot of
-  one name share what an export wrote for them. Renaming one renames it in
-  every Outline.
+  it. Renaming one renames it in every Outline.
 - A revision that leaves the tree, or an Item deleted, is listed as lost,
   never replaced by a newer one. An Outline with a lost file is not
   exported, as one with a PDF not placed is not.
 - One an Outline uses cannot be deleted. Deleting moves its file into
   `trash/snapshots/`. Its Items stay.
-- A Snapshot taken before Snapshots stood alone keeps the Outline and folder
-  it was taken from; nothing reads them. Its old folder no longer exports
-  it: an Outline does.
 
 ## Export
 
@@ -1342,13 +1083,12 @@ Export is incremental: a file whose path and SHA-256 the manifest already
 records, and which still reads back to that digest, is not written again.
 
 The manifest, `dgs-export.json`, records for each file its path, digest, the
-rule that placed it (under the key `view`, its name from before Outlines), the Item's ID and revision, and the Item's fields at
-export time. An export replaces and removes only the files of the rules it
-exports. A version 1 manifest, from when a folder took one View, is read
-with its files belonging to that one rule. That is enough
-to import an exported folder back into a repository: `dgs doc` reads the manifest and
-recreates the Items, matching existing ones as a merge does. It also
-records each Item's kind and which revision was HEAD.
+Outline it is from, or `case-<name>` for a Case (under the key `view`), the
+Item's ID and kind, and the revision with its fields at export time and
+whether it was HEAD. An export replaces and removes only the files of the
+Outline or Case it exports. A manifest of another version is refused. That is
+enough to import an exported folder back into a repository: `dgs doc` reads
+the manifest and recreates the Items, matching existing ones as a merge does.
 
 ## Cases
 
@@ -1451,8 +1191,8 @@ the full tree:
 - There is no common state to compare against. Items are matched to the
   full tree's by `owner` + `type` + the distinguishing fields. A matched
   document's new revision is added and HEAD moves to it; the merge lists these
-  for confirmation first. A matched Item whose fields differ is a conflict. An
-  unmatched Item is added as new. Records are matched by digest alone.
+  for confirmation first. An unmatched Item is added as new. Records are
+  matched by digest alone.
 - HEAD moved on both sides is a conflict.
 
 Conflicts are resolved by hand on the page before the merge completes.
@@ -1476,11 +1216,9 @@ refused while a conflict has no choice.
   adds or changes gets a `merge` history event, listing what it changed.
 - A Template or Outline both sides have, different, is a conflict. So is a
   new Outline using a rule this tree has differently: taking it changes the
-  rule for every Outline here using it. A tree still holding Views and
-  Targets is read as the Outlines they become. Only the
-  fields that differ are shown.
+  rule for every Outline here using it.
 - What no choice resolves stops the merge: an Item whose type has no Template
-  on either side, two Items matching one, a record holding another PDF here.
+  on either side, or two Items matching one.
 - PDFs are copied in with the same readback as import, before the sidecar
   naming them is written.
 
@@ -1548,7 +1286,6 @@ Missing or corrupt entries are rebuilt.
   rules/                    # one rule per file, shared by Outlines
   snapshots/                # one Snapshot per file
   cases/                    # one Case per file
-  migrated/                 # views/ and targets.yaml, once they became Outlines
   trash/                    # deleted Items and Templates, never erased
   items/
     <item-id>/
@@ -1670,7 +1407,7 @@ fields:
   groups are written only where the field is defined.
 
 The file is named after its `type`. `description` is a short explanation shown
-on the Import card and in the Templates list; older Templates may omit it.
+on the Import card and in the Templates list; it is optional.
 A Template marked `single: true` has Items that never take a second revision,
 such as a used ticket: Import offers no Item to add the PDF to, a revision of
 one is refused, and a PDF whose distinguishing fields match an Item already
@@ -1682,8 +1419,8 @@ toggled on the page; its options may not hold a comma. A text field with
 (`alice, bob`), each a bubble on the page as tags are, with its options and
 saved values offered. An `item` field with `multiple: true` links several
 Items the same way, each checked against the tree. A rule writes the
-joined value, and a condition asks for one of them with `is` (`service is
-水`). A text field with `suggest: true` offers, as it is typed,
+joined value, and a condition asks for one of them with `==`
+(`service == 水`). A text field with `suggest: true` offers, as it is typed,
 the values Items of the same type hold for it now, in any country,
 retired Items among them; values only earlier revisions hold are history and
 are not offered. Any other value can still be typed.
@@ -1714,7 +1451,6 @@ fields: {owner: emma, country: AU}
 head: <snapshot-sha256>
 revisions:
   - id: <snapshot-sha256>
-    snapshot: true
     paper: <snapshot-sha256>   # the revision's first snapshot; its own ID for that one
     type: id_card
     fields: {owner: emma, country: AU}
@@ -1723,7 +1459,8 @@ revisions:
     source: scan.pdf
 ```
 
-Legacy records have one revision and no `head`; snapshot records also use HEAD. `notes` and `tags`, when the
+Every revision has an `id`, `type` and `paper`, and every Item a `head`; a
+sidecar without them is refused. `notes` and `tags`, when the
 owner has written any, are Item keys in the sidecar. Each revision, with or without a PDF,
 may also have `tags` of its own — a reissue, a copy — kept on that revision;
 the tags a revision has are the Item's and its own. Browse filters and

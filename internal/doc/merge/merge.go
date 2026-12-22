@@ -89,65 +89,29 @@ func FromTarget(target string, now time.Time) (Source, error) {
 	for _, e := range entries {
 		paths[e.Item+"/"+e.Digest] = filepath.Join(target, filepath.FromSlash(e.Path))
 		if len(items) == 0 || items[len(items)-1].ID != e.Item {
-			items = append(items, tree.Item{ID: e.Item, Type: e.Type, Kind: tree.Kind(e.Kind), Fields: maps.Clone(e.Fields)})
+			items = append(items, tree.Item{ID: e.Item, Type: e.Type, Kind: tree.Kind(e.Kind)})
 		}
 		it := &items[len(items)-1]
-		ref := e.Digest
-		if e.RevisionID != "" {
-			ref = e.RevisionID
-		}
-		if hasDigest(*it, ref) {
+		if hasDigest(*it, e.RevisionID) {
 			continue
 		}
-		it.Revisions = append(it.Revisions, tree.Revision{Snapshot: e.Snapshot, Type: e.RevisionType, ID: e.RevisionID, Digest: e.Digest, Added: now.Format(time.RFC3339), Source: e.Path})
+		it.Revisions = append(it.Revisions, tree.Revision{Type: e.RevisionType, ID: e.RevisionID, Paper: e.RevisionID, Digest: e.Digest,
+			Fields: maps.Clone(e.RevisionFields), Added: now.Format(time.RFC3339), Source: e.Path})
 		if e.Head {
-			it.Head = e.Digest
-			if e.RevisionID != "" {
-				it.Head = e.RevisionID
-			}
+			it.Head = e.RevisionID
 		}
 	}
-	// Each entry has the fields its revision had. The Item keeps HEAD's, and
-	// a revision keeps what differs from them as its own.
-	byRevision := map[string]map[string]string{}
-	for _, e := range entries {
-		ref := e.RevisionID
-		if ref == "" {
-			ref = e.Digest
-		}
-		byRevision[e.Item+"/"+ref] = e.Fields
-	}
+	// A Target without the HEAD revision takes the last one it has, and the
+	// Item is what that revision says.
 	for i := range items {
-		it := &items[i]
-		if it.Kind == tree.KindDocument && it.Head == "" {
-			it.Head = it.Current()
+		items[i].Head = items[i].Current()
+		if err := items[i].CheckRevisions(); err != nil {
+			return Source{}, fmt.Errorf("%s: Item %s: %w", export.ManifestName, items[i].ID, err)
 		}
-		it.Fields = maps.Clone(byRevision[it.ID+"/"+it.Current()])
-		for r := range it.Revisions {
-			own := map[string]string{}
-			for k, v := range byRevision[it.ID+"/"+it.Revisions[r].Ref()] {
-				if it.Fields[k] != v {
-					own[k] = v
-				}
-			}
-			if len(own) > 0 {
-				it.Revisions[r].Fields = own
-			}
+		if head, ok := items[i].Revision(items[i].Head); ok {
+			items[i].Type = head.Type
 		}
-	}
-	// Stable-ID entries preserve Item and revision fields separately.
-	for i := range items {
-		for _, e := range entries {
-			if e.Item != items[i].ID || e.RevisionID == "" {
-				continue
-			}
-			items[i].Fields = maps.Clone(e.ItemFields)
-			for n := range items[i].Revisions {
-				if items[i].Revisions[n].Ref() == e.RevisionID {
-					items[i].Revisions[n].Fields = maps.Clone(e.RevisionFields)
-				}
-			}
-		}
+		items[i].Fields = items[i].CurrentFields()
 	}
 	return Source{Items: items, PDF: func(item tree.Item, digest string) string { return paths[item.ID+"/"+digest] }}, nil
 }

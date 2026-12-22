@@ -102,14 +102,14 @@ func TestFilesBesideItems(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("rules", "ids.yaml", "name: ids\nfile: \"{type}.{ext}\"\n")
+	write("rules", "ids.yaml", "name: ids\nfolders: [{name: IDs, take: [id_card]}]\n")
 	write("rules", "broken.yaml", "name: [unclosed")
 	write("snapshots", "visa.yaml", "name: visa\ntaken: 2026-01-02T03:04:05Z\nfiles:\n"+
 		"  - {path: a.pdf, item: "+item.ID+", revision: "+item.Head+"}\n"+
 		"  - {path: b.pdf, item: GONE, revision: 1111}\n"+
 		"  - {path: c.pdf, item: "+item.ID+", revision: 0000}\n")
-	write("outlines", "phone.yaml", "name: phone\nrules: [ids]\nsnapshots: [{name: visa}, {name: lost}]\n")
-	write("outlines", "wrong.yaml", "name: other\nrules: [ids]\n")
+	write("outlines", "phone.yaml", "name: phone\nmount: [{rule: ids}, {snapshot: visa}, {snapshot: lost}]\n")
+	write("outlines", "wrong.yaml", "name: other\nmount: [{rule: ids}]\n")
 	write("cases", "lease.yaml", "name: lease\nstatus: open\nopened: 2026-01-02T03:04:05Z\nentries:\n  - {item: GONE, added: 2026-01-02T03:04:05Z}\nneeds: []\n")
 
 	r, err := Tree(context.Background(), testStore(t, root), nil)

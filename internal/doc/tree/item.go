@@ -1,15 +1,13 @@
 package tree
 
 import (
-	"dgs-toolbox/internal/tag"
-
-	"slices"
-
 	"crypto/rand"
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -22,12 +20,11 @@ const SidecarName = "item.dgs-item.yaml"
 
 // Revision is one issue of an Item, optionally with a PDF.
 type Revision struct {
-	Snapshot bool `yaml:"snapshot,omitempty" json:"snapshot,omitempty"`
 	// Paper is the ref of the first snapshot of the revision this snapshot
 	// belongs to: its own when it begins one, else it is a correction.
-	Paper  string `yaml:"paper,omitempty" json:"paper,omitempty"`
-	Type   string `yaml:"type,omitempty" json:"type,omitempty"`
-	ID     string `yaml:"id,omitempty" json:"id,omitempty"`
+	Paper  string `yaml:"paper" json:"paper"`
+	Type   string `yaml:"type" json:"type"`
+	ID     string `yaml:"id" json:"id"`
 	Digest string `yaml:"digest" json:"digest"`
 	Size   *int64 `yaml:"size,omitempty" json:"size,omitempty"`
 	Path   string `yaml:"path,omitempty" json:"path,omitempty"`
@@ -44,20 +41,14 @@ type Revision struct {
 	SourceDigests []string `yaml:"source_digests,omitempty" json:"source_digests,omitempty"`
 	// Originals are those images, kept beside the PDF, in page order.
 	Originals []Original `yaml:"originals,omitempty" json:"originals,omitempty"`
-	// Fields are this revision's own values of the fields its Template marks
-	// per_revision: a renewed card's number and expiry.
+	// Fields are the Item's fields as this snapshot has them.
 	Fields map[string]string `yaml:"fields,omitempty" json:"fields,omitempty"`
 	// Tags are this revision's own, beside the Item's: a reissue, a copy.
 	Tags []string `yaml:"tags,omitempty" json:"tags,omitempty"`
 }
 
-// Ref identifies this snapshot; legacy PDF revisions use their digest.
-func (r Revision) Ref() string {
-	if r.ID != "" {
-		return r.ID
-	}
-	return r.Digest
-}
+// Ref identifies this snapshot.
+func (r Revision) Ref() string { return r.ID }
 
 // Item is one sidecar.
 type Item struct {
@@ -89,8 +80,7 @@ type Item struct {
 	History []HistoryEvent `yaml:"history,omitempty" json:"history,omitempty"`
 }
 
-// HistoryEvent records a completed operation on an Item. Older sidecars have
-// no history; their revision Added timestamps still identify past imports.
+// HistoryEvent records a completed operation on an Item.
 type HistoryEvent struct {
 	At                string                       `yaml:"at" json:"at"`
 	Action            string                       `yaml:"action" json:"action"`
@@ -118,30 +108,12 @@ func (i Item) Current() string {
 	return ""
 }
 
-// FieldsAt is the Item's fields as one revision has them: the Item's own,
-// with the revision's per_revision values over them. A value a sidecar
-// keeps at the Item for a per_revision key, from before the key was one,
-// stands for every revision that has none of its own.
-func (i Item) FieldsAt(digest string) map[string]string {
-	for _, r := range i.Revisions {
-		if r.Ref() == digest && r.Snapshot {
-			out := make(map[string]string, len(r.Fields))
-			for k, v := range r.Fields {
-				out[k] = v
-			}
-			return out
-		}
-	}
-	out := make(map[string]string, len(i.Fields))
-	for k, v := range i.Fields {
-		out[k] = v
-	}
-	for _, r := range i.Revisions {
-		if matchesRef(r, digest) {
-			for k, v := range r.Fields {
-				out[k] = v
-			}
-		}
+// FieldsAt is a copy of the fields the snapshot ref has; none when the Item
+// has no such snapshot.
+func (i Item) FieldsAt(ref string) map[string]string {
+	out := map[string]string{}
+	if r, ok := i.Revision(ref); ok {
+		maps.Copy(out, r.Fields)
 	}
 	return out
 }
@@ -216,9 +188,9 @@ func (st *Store) readItem(path string) (*Item, error) {
 	if err := st.ValidateItemPaths(&item); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
-	// A sidecar from before revisions were told from snapshots is read by
-	// its history; that is written the next time the sidecar is.
-	item.settlePapers()
+	if err := item.CheckRevisions(); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
 	return &item, nil
 }
 
@@ -233,6 +205,10 @@ func (st *Store) WriteItem(item Item) error {
 		return err
 	}
 	item.settlePapers()
+	// One sidecar that cannot be read refuses the whole tree.
+	if err := item.CheckRevisions(); err != nil {
+		return fmt.Errorf("Item %s: %w", item.ID, err)
+	}
 	data, err := yaml.Marshal(item)
 	if err != nil {
 		return err
@@ -272,31 +248,22 @@ func NewID(now time.Time) (string, error) {
 	return string(out), nil
 }
 
-// TagsAt is the tags a revision has: the Item's, which hold for every
-// revision, and the revision's own, in canonical spelling.
-func (item Item) TagsAt(digest string) []string {
-	all := append([]string(nil), item.Tags...)
-	for _, r := range item.Revisions {
-		if matchesRef(r, digest) {
-			all = append(all, r.Tags...)
-		}
-	}
-	return tag.List(all)
-}
-
 // CurrentDigest returns the current attachment digest, or empty for no PDF.
 func (i Item) CurrentDigest() string {
-	for _, r := range i.Revisions {
-		if r.Ref() == i.Current() {
-			return r.Digest
-		}
-	}
-	return ""
+	r, _ := i.Revision(i.Current())
+	return r.Digest
 }
 
-// matchesRef reports whether r is the revision ref names. A legacy revision
-// is also named by its PDF digest; a hashed snapshot only by its ID, since
-// several snapshots may share one PDF.
-func matchesRef(r Revision, ref string) bool {
-	return r.Ref() == ref || (ref != "" && r.ID == "" && r.Digest == ref)
+// CheckRevisions reports the first revision that does not name itself, its
+// type or the revision it belongs to, and a HEAD that is missing.
+func (i Item) CheckRevisions() error {
+	for n, r := range i.Revisions {
+		if r.ID == "" || r.Type == "" || r.Paper == "" {
+			return fmt.Errorf("revision %d needs id, type and paper", n+1)
+		}
+	}
+	if len(i.Revisions) > 0 && i.Head == "" {
+		return errors.New("head is missing")
+	}
+	return nil
 }

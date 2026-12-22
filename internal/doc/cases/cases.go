@@ -7,6 +7,7 @@ package cases
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"regexp"
@@ -33,8 +34,8 @@ const (
 	Archived Status = "archived"
 )
 
-// DefaultLayout names each PDF of a Case's export by its type, numbering
-// two of one type as a View with dedupe: number does.
+// DefaultLayout names each PDF of a Case's export by its type; two of one
+// type are told apart by _01.
 const DefaultLayout = "{type}.{ext}"
 
 // Entry is one Item a Case uses.
@@ -66,7 +67,7 @@ type Case struct {
 	// Archived is when it was last archived.
 	Archived string `yaml:"archived,omitempty" json:"archived,omitempty"`
 	Notes    string `yaml:"notes,omitempty" json:"notes,omitempty"`
-	// Layout names the PDFs of an export, as a View's does. Empty is
+	// Layout names each PDF of an export, without {#}. Empty is
 	// DefaultLayout.
 	Layout  string  `yaml:"layout,omitempty" json:"layout,omitempty"`
 	Entries []Entry `yaml:"entries" json:"entries"`
@@ -84,7 +85,7 @@ func (c Case) Validate() error {
 		return fmt.Errorf("case %s: status %q is neither open nor archived", c.Name, c.Status)
 	}
 	if c.Layout != "" {
-		if _, err := view.Parse(c.Layout); err != nil {
+		if _, err := view.ParseName(c.Layout); err != nil {
 			return fmt.Errorf("case %s: %w", c.Name, err)
 		}
 	}
@@ -249,34 +250,25 @@ func (c Case) Items(items []tree.Item) (found []tree.Item, missing []string) {
 			continue
 		}
 		if c.Status == Archived && e.Digest != "" {
-			has := false
-			for _, r := range item.Revisions {
-				has = has || r.Ref() == e.Digest
-			}
-			if !has {
+			r, ok := item.Revision(e.Digest)
+			if !ok {
 				missing = append(missing, e.Item)
 				continue
 			}
-			item.Head = e.Digest
-			if r, ok := item.Revision(e.Digest); ok && r.Snapshot {
-				item.Type = r.Type
-				item.Fields = item.FieldsAt(e.Digest)
-			}
+			item.Head, item.Type, item.Fields = e.Digest, r.Type, item.FieldsAt(e.Digest)
 		}
 		found = append(found, item)
 	}
 	return found, missing
 }
 
-// View is the View a Case is exported by: its layout over its Items, one
-// revision each, two landing on one name numbered. Its name, case-<name>,
-// is what the export's manifest records.
-func (c Case) View() view.View {
-	layout := c.Layout
-	if layout == "" {
-		layout = DefaultLayout
-	}
-	return view.View{Name: "case-" + c.Name, Node: view.Node{Selection: view.Head, File: layout}, Dedupe: view.DedupeNumber}
+// Owner is what an export's manifest records the Case's files under.
+func (c Case) Owner() string { return "case-" + c.Name }
+
+// Plan names the Case's Items by its layout, one revision each, two
+// landing on one name numbered.
+func (c Case) Plan(items []tree.Item, types view.Types) (view.Plan, error) {
+	return view.BuildNamed(cmp.Or(c.Layout, DefaultLayout), items, types)
 }
 
 // Path is where a Case's file is.

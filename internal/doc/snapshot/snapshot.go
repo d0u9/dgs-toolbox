@@ -30,7 +30,7 @@ type File struct {
 	// Path is where it is in the Snapshot, relative to the Snapshot's folder.
 	Path string `yaml:"path" json:"path"`
 	Item string `yaml:"item" json:"item"`
-	// Revision is the revision's ID, or for a legacy one its PDF's digest.
+	// Revision is the revision's ID.
 	Revision string `yaml:"revision" json:"revision"`
 	// Rule is the rule that placed it when it was taken, for a reader.
 	Rule string `yaml:"rule,omitempty" json:"rule,omitempty"`
@@ -43,14 +43,8 @@ type Snapshot struct {
 	// Taken is when it was taken, RFC 3339.
 	Taken string `yaml:"taken" json:"taken"`
 	// Rule is the rule it was taken from, empty when it was begun empty.
-	Rule string `yaml:"rule,omitempty" json:"rule,omitempty"`
-	// Outline, Node and Folder are kept from a Snapshot taken before
-	// Snapshots stood alone: the Outline and folder it was taken from, and
-	// where it was exported. Nothing reads them.
-	Outline string `yaml:"outline,omitempty" json:"outline,omitempty"`
-	Node    string `yaml:"node,omitempty" json:"node,omitempty"`
-	Folder  string `yaml:"folder,omitempty" json:"folder,omitempty"`
-	Files   []File `yaml:"files" json:"files"`
+	Rule  string `yaml:"rule,omitempty" json:"rule,omitempty"`
+	Files []File `yaml:"files" json:"files"`
 	// Folders are folders made by hand, kept even while no PDF is in them.
 	// A folder holding a PDF needs no entry; an Outline and an export see
 	// only the folders its PDFs are in.
@@ -71,7 +65,7 @@ func (s Snapshot) Validate() error {
 		return fmt.Errorf("snapshot %s: taken %q is not a time", s.Name, s.Taken)
 	}
 	if s.Naming != "" {
-		if _, err := view.Parse(s.Naming); err != nil {
+		if _, err := view.ParseName(s.Naming); err != nil {
 			return fmt.Errorf("snapshot %s: naming: %w", s.Name, err)
 		}
 	}
@@ -128,7 +122,7 @@ func Take(name, about string, rule *view.View, items []tree.Item, names view.Typ
 		return s, s.Validate()
 	}
 	s.Rule = rule.Name
-	plan, err := view.Build(*rule, items, names)
+	plan, err := view.Build(*rule, items, names, now)
 	if err != nil {
 		return Snapshot{}, err
 	}

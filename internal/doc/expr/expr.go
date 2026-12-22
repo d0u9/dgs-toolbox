@@ -27,8 +27,6 @@ type Env interface {
 // Expr is a parsed condition.
 type Expr interface {
 	Eval(Env) bool
-	// Keys are the keys it reads, once each, in order.
-	Keys() []string
 }
 
 // Parse reads s. An error names the column where it went wrong.
@@ -48,15 +46,6 @@ func Parse(s string) (Expr, error) {
 		return nil, p.errAt(t, "expected &&, || or the end, found %q", t.text)
 	}
 	return e, nil
-}
-
-// MustParse is Parse for a condition known to be good.
-func MustParse(s string) Expr {
-	e, err := Parse(s)
-	if err != nil {
-		panic(err)
-	}
-	return e
 }
 
 type op int
@@ -96,12 +85,9 @@ func (c cmp) Eval(env Env) bool {
 	return false
 }
 
-func (c cmp) Keys() []string { return []string{c.key} }
-
 type not struct{ e Expr }
 
 func (n not) Eval(env Env) bool { return !n.e.Eval(env) }
-func (n not) Keys() []string    { return n.e.Keys() }
 
 type both struct {
 	and  bool
@@ -113,25 +99,6 @@ func (x both) Eval(env Env) bool {
 		return x.a.Eval(env) && x.b.Eval(env)
 	}
 	return x.a.Eval(env) || x.b.Eval(env)
-}
-
-func (x both) Keys() []string {
-	out := x.a.Keys()
-	for _, k := range x.b.Keys() {
-		if !contains(out, k) {
-			out = append(out, k)
-		}
-	}
-	return out
-}
-
-func contains(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }
 
 type tokKind int

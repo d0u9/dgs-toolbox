@@ -30,7 +30,7 @@ const copy = (o) => JSON.parse(JSON.stringify(o));
 const text = (s) => JSON.stringify({ name: s.name, about: s.about || "", files: s.files.map((f) => [f.path, f.item, f.revision]),
   folders: prune(s).sort(), naming: s.naming || "" });
 const itemOf = (id) => state.items.find((i) => i.id === id);
-const ref = (r) => r.id || r.digest;
+const ref = (r) => r.id;
 const low = (p) => p.toLowerCase();
 const dirOf = (p) => p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "";
 const baseOf = (p) => p.slice(p.lastIndexOf("/") + 1);
@@ -373,6 +373,9 @@ const reader = (id) => el("a", { href: api("/browse/?read") + "#" + id }, itemOf
 let plan = null;
 let planning = 0;
 const ruleOf = (name) => name ? rules.find((r) => r.name === name) : null;
+// previewOf is an Outline of one rule, and planOf the name of its one plan.
+const previewOf = (rule) => ({ name: "preview", mount: [{ rule: rule.name }], rules: [rule] });
+const planOf = (rule) => "01-" + rule.name;
 const revisionAt = (id, n) => { const r = (itemOf(id)?.revisions || [])[n - 1]; return r ? ref(r) : ""; };
 const numberOf = (id, revision) => (itemOf(id)?.revisions || []).findIndex((r) => ref(r) === revision) + 1;
 
@@ -387,9 +390,9 @@ async function replan() {
     return drift();
   }
   try {
-    const answer = await post("/api/outlines/group", { name: "preview", rules: [rule] });
+    const answer = await post("/api/outlines/group", previewOf(rule));
     if (mine !== planning) return;
-    const files = ((answer.plans || {})[rule.name] || {}).files || [];
+    const files = ((answer.plans || {})[planOf(rule)] || {}).files || [];
     plan = { files: files.map((f) => ({ path: f.path, item: f.item, revision: revisionAt(f.item, f.revision) })), lost: unplaced(answer).length };
   } catch (err) {
     if (mine !== planning) return;
@@ -487,9 +490,9 @@ async function explain(f) {
   if (!rule) return void (pre.textContent = "Taken from the rule " + f.rule + ", which is gone.");
   const moved = changes().find((c) => c.file === f && c.kind !== "gone");
   try {
-    const all = await post("/api/outlines/explain", { outline: { name: "preview", rules: [rule] }, item: f.item });
+    const all = await post("/api/outlines/explain", { outline: previewOf(rule), item: f.item });
     pre.textContent = (moved ? "Moved by hand: the rule puts it at " + moved.to.path + " now.\n\n" : "") +
-      whyText(all, { view: rule.name, revision: numberOf(f.item, f.revision) });
+      whyText(all, { view: planOf(rule), revision: numberOf(f.item, f.revision) });
   } catch (err) {
     pre.textContent = err.message;
   }
@@ -742,10 +745,10 @@ function open(name) {
     return;
   }
   address("#" + encodeURIComponent(name));
-  draft = copy({ name: s.name, about: s.about || "", taken: s.taken, rule: s.rule, outline: s.outline, node: s.node, folder: s.folder, files: s.files, folders: s.folders || [], naming: s.naming || "" });
+  draft = copy({ name: s.name, about: s.about || "", taken: s.taken, rule: s.rule, files: s.files, folders: s.folders || [], naming: s.naming || "" });
   $("name").value = draft.name;
   $("about").value = draft.about;
-  $("origin").textContent = "Taken " + s.taken.replace("T", " ").slice(0, 16) + (s.rule ? " from the rule " + s.rule : s.outline ? " from " + s.outline + (s.node ? " / " + s.node : "") : ", begun empty") +
+  $("origin").textContent = "Taken " + s.taken.replace("T", " ").slice(0, 16) + (s.rule ? " from the rule " + s.rule : ", begun empty") +
     ". " + (s.used.length ? "In " + s.used.join(", ") + "." : "In no Outline yet: add it on the Outlines page.");
   $("title").textContent = name;
   saved = text(draft);
@@ -773,7 +776,7 @@ async function reload() {
   const error = snaps.error || outlines.error;
   if (error) { $("error").hidden = false; $("error").textContent = error; }
   $("take-rule").replaceChildren(el("option", { value: "" }, "nothing: begin it empty"),
-    ...rules.map((r) => el("option", { value: r.name }, "the rule " + r.name + " · " + r.file)));
+    ...rules.map((r) => el("option", { value: r.name }, "the rule " + r.name)));
 }
 
 $("name").addEventListener("input", () => { draft.name = $("name").value.trim(); changed(); });

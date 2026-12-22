@@ -319,8 +319,6 @@ this file names that does not exist, and on a guard in
   on the home partition without the user choosing it.
 - Conf saves migration plans in the configuration directory, with no setting to
   put them elsewhere.
-- Doc still reads superseded formats: Outlines with inline rules, revisions
-  without a snapshot ID, and version 1 export manifests.
 - Scripts and templates under `internal/plugins/bundled/obsidian` hold their Chinese
   prompts and notices in code, not in locale catalogs.
 - Served pages keep their text in HTML and JavaScript, not in locale catalogs.

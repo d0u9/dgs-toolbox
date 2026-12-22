@@ -73,23 +73,6 @@ func TestOpenRefusesEverySuppliedLayout(t *testing.T) {
 	}
 }
 
-func TestMarkerRejectsInvalidOutlineVersionsWithoutWriting(t *testing.T) {
-	for _, value := range []string{"0", "3", "null", "'2'", "{}", "skeleton"} {
-		root := t.TempDir()
-		data := []byte("version: 1\noutlines: " + value + "\n")
-		if err := os.WriteFile(filepath.Join(root, MarkerName), data, 0600); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := Open(root); err == nil {
-			t.Fatal("invalid outlines accepted", value)
-		}
-		after, err := os.ReadFile(filepath.Join(root, MarkerName))
-		if err != nil || string(after) != string(data) {
-			t.Fatal("marker rewritten", err)
-		}
-	}
-}
-
 func TestInPlaceKeepsMetadataUnderMetaDir(t *testing.T) {
 	root := t.TempDir()
 	if err := InitWithLayout(root, time.Unix(0, 0), "in-place"); err != nil {

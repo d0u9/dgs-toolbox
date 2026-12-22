@@ -7,16 +7,16 @@ import (
 
 // Earlier revisions are history: a value no Item holds now is not offered.
 func TestFieldValues(t *testing.T) {
-	items := []Item{
+	items := settledAll([]Item{
 		{Type: "visa", Fields: map[string]string{"country": "Australia", "issuer": " Agency "}, Revisions: []Revision{
-			{ID: "old", Snapshot: true, Type: "visa", Fields: map[string]string{"country": "澳大利亚", "issuer": "Former Agency"}},
-			{ID: "foreign", Snapshot: true, Type: "visa", Fields: map[string]string{"country": "CN", "issuer": "Foreign Agency"}},
-			{ID: "other", Snapshot: true, Type: "official_letter", Fields: map[string]string{"country": "AU", "issuer": "Other type"}},
+			{ID: "old", Type: "visa", Fields: map[string]string{"country": "澳大利亚", "issuer": "Former Agency"}},
+			{ID: "foreign", Type: "visa", Fields: map[string]string{"country": "CN", "issuer": "Foreign Agency"}},
+			{ID: "other", Type: "official_letter", Fields: map[string]string{"country": "AU", "issuer": "Other type"}},
 		}},
 		{Type: "bank_card", Fields: map[string]string{"country": "AU", "issuer": "Bank"}},
 		{Type: "visa", Retired: true, Fields: map[string]string{"country": "AUS", "issuer": "Agency"}},
 		{Type: "visa", Fields: map[string]string{"issuer": "Unknown country"}},
-	}
+	})
 	if got, want := FieldValues(items, "visa", "AU", "issuer"), []string{"Agency"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
@@ -52,11 +52,11 @@ func TestTypeValuesAnyCountry(t *testing.T) {
 }
 
 func TestTypeFieldValuesMultiple(t *testing.T) {
-	items := []Item{
+	items := settledAll([]Item{
 		{Type: "ticket", Fields: map[string]string{"people": "alice, bob"}, Revisions: []Revision{{Fields: map[string]string{"people": "bob,charlie, ,"}}}},
 		{Type: "ticket", Fields: map[string]string{"people": " alice "}},
 		{Type: "other", Fields: map[string]string{"people": "dana"}},
-	}
+	})
 	field := Field{Key: "people", Multiple: true}
 	if got, want := TypeFieldValues(items, "ticket", field), []string{"alice", "bob"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %q, want %q", got, want)

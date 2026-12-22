@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"dgs-toolbox/internal/doc/tree"
+	"dgs-toolbox/internal/doc/tree/treetest"
 )
 
 func TestInPlaceBrowsePreviewAndMissingFile(t *testing.T) {
@@ -26,7 +27,7 @@ func TestInPlaceBrowsePreviewAndMissingFile(t *testing.T) {
 	write(t, filepath.Join(root, "Books", "card.pdf"), string(pdf))
 	digest, err := tree.FileDigest(filepath.Join(root, "Books", "card.pdf"))
 	must(t, err)
-	item := tree.Item{ID: "alice", Type: "id_card", Kind: tree.KindDocument, Head: digest, Fields: map[string]string{"owner": "alice"}, Revisions: []tree.Revision{{Digest: digest, Path: "Books/card.pdf"}}}
+	item := treetest.Item(tree.Item{ID: "alice", Type: "id_card", Kind: tree.KindDocument, Head: digest, Fields: map[string]string{"owner": "alice"}, Revisions: []tree.Revision{{Digest: digest, Path: "Books/card.pdf"}}})
 	must(t, st.WriteItem(item))
 	h := Handler(Settings{Root: root, CacheDir: t.TempDir()})
 	s := state(t, h)

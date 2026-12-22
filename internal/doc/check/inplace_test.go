@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"dgs-toolbox/internal/doc/tree"
+	"dgs-toolbox/internal/doc/tree/treetest"
 )
 
 func TestInPlaceChecksOnlyReferencedFiles(t *testing.T) {
@@ -28,7 +29,7 @@ func TestInPlaceChecksOnlyReferencedFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	item := tree.Item{ID: "alice", Type: "id_card", Kind: tree.KindDocument, Revisions: []tree.Revision{{Digest: digest, Path: "known.pdf"}}}
+	item := treetest.Hashed(tree.Item{ID: "alice", Type: "id_card", Kind: tree.KindDocument, Revisions: []tree.Revision{{Digest: digest, Size: new(int64(len("synthetic PDF"))), Path: "known.pdf"}}})
 	if err := st.WriteItem(item); err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +63,7 @@ func TestInPlaceChangedCheckIsReadOnlyAndSearchesLostContent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	item := tree.Item{ID: "alice", Type: "id_card", Kind: tree.KindDocument, Head: digest, Revisions: []tree.Revision{{Digest: digest, Path: "paper.pdf"}}}
+	item := treetest.Hashed(tree.Item{ID: "alice", Type: "id_card", Kind: tree.KindDocument, Revisions: []tree.Revision{{Digest: digest, Size: new(int64(len("synthetic original"))), Path: "paper.pdf"}}})
 	if err := st.WriteItem(item); err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +135,7 @@ func TestInPlaceDirectoryMoveFindsPDFAndRetainedOriginal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	item := tree.Item{ID: "alice", Type: "id_card", Kind: tree.KindDocument, Head: pdf, Revisions: []tree.Revision{{Digest: pdf, Path: "old/paper.pdf", Originals: []tree.Original{{Digest: image, Path: "old/page.png", Extension: ".png"}}}}}
+	item := treetest.Hashed(tree.Item{ID: "alice", Type: "id_card", Kind: tree.KindDocument, Revisions: []tree.Revision{{Digest: pdf, Size: new(int64(len("synthetic PDF"))), Path: "old/paper.pdf", Originals: []tree.Original{{Digest: image, Size: new(int64(len("synthetic retained original"))), Path: "old/page.png", Extension: ".png"}}}}})
 	if err := st.WriteItem(item); err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +159,7 @@ func TestInPlaceDirectoryMoveFindsPDFAndRetainedOriginal(t *testing.T) {
 		t.Fatalf("confirmed %+v %v", report, err)
 	}
 	saved, err := st.GetItem(item.ID)
-	if err != nil || saved.Head != pdf || saved.Revisions[0].Path != "new/paper.pdf" || saved.Revisions[0].Originals[0].Path != "new/page.png" {
+	if err != nil || saved.Head != item.Head || saved.Revisions[0].Path != "new/paper.pdf" || saved.Revisions[0].Originals[0].Path != "new/page.png" {
 		t.Fatal("references or HEAD", saved, err)
 	}
 }

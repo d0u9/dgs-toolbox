@@ -82,20 +82,10 @@ func TestMakeRevisionAndMakeCorrectionUndoEachOther(t *testing.T) {
 	}
 }
 
-// A sidecar without papers is read by its history: imports begin, edits
-// correct the revision HEAD was on, make_head moves that.
-func TestPapersAreReadFromHistory(t *testing.T) {
+func TestLatestIsHeadForItsRevisionAndTheNewestForTheRest(t *testing.T) {
 	item := Item{Kind: KindDocument}
-	for _, ref := range []string{"a", "b", "c", "d", "e", "f"} {
-		item.Revisions = append(item.Revisions, Revision{ID: ref, Snapshot: true})
-	}
-	for _, e := range [][2]string{{"import", "a"}, {"edit_fields", "b"}, {"import_revision", "c"}, {"change_type", "d"}, {"make_head", "a"}, {"attach_pdf", "e"}} {
-		item.History = append(item.History, HistoryEvent{Action: e[0], Digest: e[1]})
-	}
-	got := item.papers()
-	want := map[string]string{"a": "a", "b": "a", "c": "c", "d": "c", "e": "a", "f": "f"}
-	if !maps.Equal(got, want) {
-		t.Fatalf("papers = %v, want %v", got, want)
+	for _, r := range [][2]string{{"a", "a"}, {"b", "a"}, {"c", "c"}, {"d", "c"}, {"e", "a"}, {"f", "f"}} {
+		item.Revisions = append(item.Revisions, Revision{ID: r[0], Paper: r[1]})
 	}
 	item.Head = "b"
 	latest := item.Latest()
@@ -108,12 +98,36 @@ func TestPapersAreReadFromHistory(t *testing.T) {
 }
 
 func TestARecordHasOneRevision(t *testing.T) {
-	item := Item{Kind: KindRecord, History: []HistoryEvent{{Action: "import", Digest: "a"}, {Action: "import_revision", Digest: "b"}},
-		Revisions: []Revision{{ID: "a", Snapshot: true}, {ID: "b", Snapshot: true, Paper: "b"}}}
+	item := settled(Item{Kind: KindRecord, History: []HistoryEvent{{Action: "import", Digest: "a"}, {Action: "import_revision", Digest: "b"}},
+		Revisions: []Revision{{ID: "a"}, {ID: "b", Paper: "b"}}})
+	item.settlePapers()
 	if got := item.Papers(); !slices.Equal(got, []string{"a"}) {
 		t.Fatalf("papers = %v", got)
 	}
 	if correcting(item, "a", true) != "a" {
 		t.Fatal("a record began a revision")
+	}
+}
+
+func TestWriteItemRefusesARevisionThatCannotBeRead(t *testing.T) {
+	st := testStoreAt(newTree(t))
+	good := settled(Item{ID: "A", Type: "card", Kind: KindDocument, Revisions: []Revision{{Digest: "d"}}})
+	if err := st.WriteItem(good); err != nil {
+		t.Fatal(err)
+	}
+	for name, spoil := range map[string]func(*Item){
+		"id":    func(i *Item) { i.Revisions[0].ID = "" },
+		"type":  func(i *Item) { i.Revisions[0].Type = "" },
+		"paper": func(i *Item) { i.Revisions[0].Paper = "" },
+		"head":  func(i *Item) { i.Head = "" },
+	} {
+		bad := good.Clone()
+		spoil(&bad)
+		if err := st.WriteItem(bad); err == nil {
+			t.Errorf("written without %s", name)
+		}
+	}
+	if back, err := st.GetItem("A"); err != nil || back.Head != "d" {
+		t.Fatalf("the stored Item changed: %+v %v", back, err)
 	}
 }

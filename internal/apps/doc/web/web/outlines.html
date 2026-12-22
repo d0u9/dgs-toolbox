@@ -19,7 +19,7 @@
 <script type="module" src="/ui/ime.js"></script>
 <script type="module" src="/ui/dialog.js"></script>
 </head>
-<body>
+<body data-kind="outlines">
 <div id="banner" class="banner" hidden>
   <strong>Not a doc tree.</strong> Run <code>dgs doc init</code> on this folder before saving Outlines in it.
 </div>
@@ -52,34 +52,7 @@
     <div id="outlines" class="template-tree scroll"></div>
     <div id="nowhere"></div>
   </section>
-  <form id="form" class="view-form outline-form">
-    <div class="view-group">
-      <label class="vf"><span class="vf-label">Name</span>
-        <input id="name" spellcheck="false" autocomplete="off" placeholder="phone"></label>
-      <label class="vf"><span class="vf-label">For</span>
-        <input id="about" autocomplete="off" placeholder="read on the phone"></label>
-      <div class="vf"><span class="vf-label">Export</span>
-        <div class="checks">
-          <button id="export" class="button" type="button" title="Write this Outline's files into a folder chosen now, as Save As does">Export to…</button>
-        </div>
-      </div>
-    </div>
-    <div class="view-group">
-      <h3>Rules</h3>
-      <p class="muted rule-shared">Each places the PDFs it picks at the path it gives them. Make and edit them on the <a href="/rules/">Rules</a> page.</p>
-      <div id="rules" class="pick-list"></div>
-    </div>
-    <div class="view-group">
-      <h3>Snapshots</h3>
-      <p class="muted rule-shared">Each goes in as a folder of its name, inside the folder given. Take them on the <a href="/snapshots/">Snapshots</a> page.</p>
-      <div id="mounts" class="vf-stack"></div>
-    </div>
-    <div class="view-actions">
-      <button id="save" class="action" type="submit">Save Outline</button>
-      <p id="form-message" class="message"></p>
-      <button id="delete" class="button danger" type="button">Delete…</button>
-    </div>
-  </form>
+  <form id="form" class="view-form outline-form"></form>
   <section class="outline-main">
     <div class="template-bar">
       <div class="template-title">
@@ -88,12 +61,11 @@
         <span id="dirty" class="dirty" hidden>Unsaved</span>
       </div>
       <p id="message" class="message"></p>
-      <a id="explore" class="button" hidden>Open in Explore</a>
     </div>
     <div id="unplaced"></div>
     <div id="tree" class="outline-tree scroll" role="tree"></div>
   </section>
 </main>
-<script type="module" src="/outlines.js"></script>
+<script type="module" src="/skeletonui.js"></script>
 </body>
 </html>

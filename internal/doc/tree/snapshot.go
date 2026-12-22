@@ -30,25 +30,10 @@ func SnapshotID(typ string, fields map[string]string, digest string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// freeze preserves legacy revisions' effective fields before Item fields
-// change. Their existing references remain valid for Cases and history.
-func (item *Item) freeze() {
-	for n, r := range item.Revisions {
-		if r.Snapshot {
-			continue
-		}
-		item.Revisions[n].Fields = item.FieldsAt(r.Ref())
-		item.Revisions[n].Type = item.Type
-		item.Revisions[n].Snapshot = true
-	}
-}
-
 // saveSnapshot keeps a snapshot and moves HEAD to it. paper is the ref of
 // the revision it corrects; empty, it begins a revision of its own. Content
 // already kept reuses that snapshot, in the revision it is in.
 func (item *Item) saveSnapshot(typ string, fields map[string]string, digest, source, paper string, now time.Time) string {
-	item.freeze()
-	item.settlePapers()
 	ref := SnapshotID(typ, fields, digest)
 	exists := false
 	for _, r := range item.Revisions {
@@ -61,7 +46,7 @@ func (item *Item) saveSnapshot(typ string, fields map[string]string, digest, sou
 		if paper == "" {
 			paper = ref
 		}
-		next := Revision{ID: ref, Paper: paper, Type: typ, Snapshot: true, Digest: digest, Source: source, Fields: maps.Clone(fields), Added: now.Format(time.RFC3339)}
+		next := Revision{ID: ref, Paper: paper, Type: typ, Digest: digest, Source: source, Fields: maps.Clone(fields), Added: now.Format(time.RFC3339)}
 		for _, r := range item.Revisions {
 			if r.Digest == digest && digest != "" {
 				next.Path = r.Path
@@ -92,9 +77,6 @@ func (item Item) Revision(ref string) (Revision, bool) {
 // checkSnapshotIdentity applies the existing distinguishing-field rule when
 // restoring historical content, just as a field edit does.
 func (st *Store) checkSnapshotIdentity(item Item, revision Revision, items []Item) error {
-	if !revision.Snapshot {
-		return nil
-	}
 	templates, err := st.LoadTemplates()
 	if err != nil {
 		return err

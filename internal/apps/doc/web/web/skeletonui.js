@@ -1,12 +1,13 @@
 import { getJSON } from "/ui/api.js";
-// Doc 2 folder forms. The server owns matching, numbering and validity.
-import { $, api, el, label, post, frame, say, exportOutline, nameTree, currentFields } from "/common.js";
+// The forms of the Rules and Outlines pages: a rule's folders, an Outline's
+// mounts. The server owns matching, numbering and validity.
+import { $, api, el, label, loadState, post, frame, say, exportOutline, nameTree, currentFields } from "/common.js";
 
 import { Folded, resizable } from "/outlinetree.js";
 import { fileTree } from "/ui/filetree.js";
 import { iconSvg } from "/ui/icons.js";
 
-export async function startSkeleton(state, kind) {
+async function startSkeleton(state, kind) {
   const isRule=kind==="rules";
   frame(state);
   let definitions=[],rules=[],snapshots=[],draft=null,editing="",saved="",sequence=0,timer=0,grouping=null;
@@ -169,7 +170,7 @@ export async function startSkeleton(state, kind) {
     walk(g.root);
     $("tree").replaceChildren(fileTree(g.files,{
       closed,folders:[...nodes.keys()],
-      href:file=>{const item=state.items.find(i=>i.id===file.item);return api("/browse/"+(file.revision?"?digest="+encodeURIComponent(item?.revisions[file.revision-1]?.id||file.digest):""))+"#"+encodeURIComponent(file.item);},
+      href:file=>{const item=state.items.find(i=>i.id===file.item);return api("/browse/"+(file.revision?"?digest="+encodeURIComponent(item?.revisions[file.revision-1]?.id||""):""))+"#"+encodeURIComponent(file.item);},
       folderExtra:path=>el("span",{className:"numeric"},String(nodes.get(path)?.count??"")),
       folderIcon:path=>nodes.get(path)?.snapshot?iconSvg("camera"):"",
       folderClass:path=>nodes.get(path)?.snapshot?"outline-snapshot":"",
@@ -254,3 +255,9 @@ export async function startSkeleton(state, kind) {
   $("new").onclick=()=>open("");
   await load();open(decodeURIComponent(location.hash.slice(1)));
 }
+
+const state = await loadState();
+startSkeleton(state, document.body.dataset.kind).catch((err) => {
+  state.error = err.message;
+  frame(state);
+});

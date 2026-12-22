@@ -141,7 +141,7 @@ func (c View) DocDateOrder() dates.Order {
 	return order
 }
 
-// docName is what a tree's name may be, as a View's and a Target's are.
+// docName is what a tree's name may be, as a rule's is.
 var docName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 
 // checkDoc refuses a bad date order, a negative day count, a badly named tree

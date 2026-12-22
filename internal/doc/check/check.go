@@ -131,12 +131,15 @@ func Tree(ctx context.Context, st *tree.Store, progress Progress) (Report, error
 				add(BadSidecar, sidecar, err.Error())
 				break
 			}
+			if err := item.CheckRevisions(); err != nil {
+				add(BadSidecar, sidecar, err.Error())
+				break
+			}
 			report.Items++
 			revs := map[string]bool{}
 			for _, rev := range item.Revisions {
-				revs[rev.ID], revs[rev.Digest] = true, true
+				revs[rev.ID] = true
 			}
-			delete(revs, "")
 			revisions[item.ID] = revs
 			if item.ID == "" || store.Sidecar(item.ID) != sidecar {
 				add(BadSidecar, sidecar, fmt.Sprintf("id %q is not the folder's name", item.ID))
@@ -168,7 +171,7 @@ func Tree(ctx context.Context, st *tree.Store, progress Progress) (Report, error
 					}
 				}
 
-				if rev.Snapshot && len(rev.ID) == 64 && tree.SnapshotID(rev.Type, rev.Fields, rev.Digest) != rev.ID {
+				if tree.SnapshotID(rev.Type, rev.Fields, rev.Digest) != rev.ID {
 					add(BadSidecar, sidecar, "snapshot "+short(rev.ID)+" does not match its content")
 				}
 				if rev.Digest != "" {
@@ -180,7 +183,7 @@ func Tree(ctx context.Context, st *tree.Store, progress Progress) (Report, error
 			}
 			seenFiles := map[string]bool{}
 			for _, rev := range item.Revisions {
-				if rev.Digest == "" && rev.ID != "" {
+				if rev.Digest == "" {
 					continue
 				}
 				path := store.PDF(item, rev.Digest)
@@ -364,11 +367,6 @@ func files(st *tree.Store, revisions map[string]map[string]bool, add func(Kind, 
 		for _, m := range o.Mount {
 			if m.Snapshot != "" && !snapshots[m.Snapshot] {
 				add(Dangling, path, "names Snapshot "+m.Snapshot+", which is not in "+snapshot.Dir+"/")
-			}
-		}
-		for _, m := range o.Snapshots {
-			if !snapshots[m.Name] {
-				add(Dangling, path, "names Snapshot "+m.Name+", which is not in "+snapshot.Dir+"/")
 			}
 		}
 	}

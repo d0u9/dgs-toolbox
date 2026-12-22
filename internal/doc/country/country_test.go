@@ -22,7 +22,7 @@ func TestNormalize(t *testing.T) {
 
 func TestTableIsWhole(t *testing.T) {
 	two, three := map[string]bool{}, map[string]bool{}
-	for _, c := range All() {
+	for _, c := range all {
 		if len(c.Alpha2) != 2 || len(c.Alpha3) != 3 || c.English == "" || c.Chinese == "" || two[c.Alpha2] || three[c.Alpha3] {
 			t.Fatalf("bad or repeated entry %+v", c)
 		}

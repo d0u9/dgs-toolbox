@@ -17,7 +17,7 @@ const named = (id) => {
 };
 const revision = (id, digest) => {
   const item = state.items.find((i) => i.id === id);
-  const n = item ? item.revisions.findIndex((r) => (r.id || r.digest) === digest) : -1;
+  const n = item ? item.revisions.findIndex((r) => r.id === digest) : -1;
   return (n >= 0 ? "revision " + (n + 1) : "a revision new here") + " (" + short(digest) + ")";
 };
 
@@ -30,12 +30,6 @@ function section(title, rows) {
 function side(conflict, which) {
   const value = which === "ours" ? conflict.ours : conflict.theirs;
   switch (conflict.kind) {
-    case "fields": {
-      // Only the keys the two sides hold differently.
-      const other = which === "ours" ? conflict.theirs : conflict.ours;
-      const keys = [...new Set([...Object.keys(value || {}), ...Object.keys(other || {})])].filter((k) => (value || {})[k] !== (other || {})[k]).sort();
-      return keys.map((k) => k + ": " + ((value || {})[k] ?? "(none)")).join("  ");
-    }
     case "head": return "HEAD at " + revision(conflict.item, value);
     default: return el("pre", { className: "mono" }, JSON.stringify(value, null, 2));
   }
@@ -44,7 +38,7 @@ function side(conflict, which) {
 function conflictRow(c) {
   const title = c.kind === "template" ? "Template " + c.type
     : c.kind === "outline" ? "Outline " + c.name
-    : [named(c.item), c.kind === "fields" ? " — fields differ" : " — HEAD moved on both sides"];
+    : [named(c.item), " — HEAD moved on both sides"];
   const option = (which, text) => el("label", { className: "merge-choice" },
     el("input", { type: "radio", name: c.id, value: which, checked: choices[c.id] === which,
       onchange: () => { choices[c.id] = which; ready(); } }),

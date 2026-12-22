@@ -125,8 +125,6 @@ compute an answer without saving it.
 | `POST /api/merge/plan` | what a merge would copy |
 | `POST /api/outlines/explain` | why an Item lands where it does |
 | `POST /api/outlines/group` | an Outline's folders, grouped |
-| `POST /api/rules/if` | a condition, parsed |
-| `POST /api/rules/layout` | a rule's layout, parsed |
 | `POST /api/snapshots/names` | names a Snapshot would give |
 | `POST /api/links` | Items a field may link to |
 
@@ -143,7 +141,7 @@ compute an answer without saving it.
 Every other endpoint changes the tree: imports, edits, revisions, HEAD,
 deletion, Templates, Outlines, rules, Snapshots, Cases, exports and merges.
 
-### Doc 2 in-place trees
+### In-place trees
 
 Imports and revision imports accept `folder` for verified copies. Generated
 PDFs also accept `pdf_name` (a filename ending in `.pdf`), defaulting to the
@@ -158,11 +156,10 @@ reject other file types. `GET /api/thumbnail?item=…&digest=…` serves a cache
 native JPEG thumbnail, with a clear unsupported response outside macOS/cgo.
 Show in Finder uses the existing reveal endpoint.
 
-The existing rule and Outline definition endpoints use the Doc 2 `folders`,
-`defaults`, `mount` and `pins` format for trees with `outlines: folders`. Group returns
+Rules have `folders` and `defaults`; Outlines have `mount`, `defaults` and
+`pins`. Group returns
 empty folders, file numbers and `unplaced` Item IDs. Explain uses the same
 placement engine. Export plans include skeleton directories and retain each
 file's actual extension. Validity uses one date for the complete export plan.
-Trees with `outlines: paths` retain Doc 1 definition formats. `POST /api/init`
-accepts independent `layout` and `outlines` choices. `/api/state` returns
-`outlines` and operation `capabilities`, rather than a layout indicator.
+`POST /api/init` accepts `layout`. `/api/state` returns operation
+`capabilities`, rather than a layout indicator.

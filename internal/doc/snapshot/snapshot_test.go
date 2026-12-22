@@ -7,19 +7,20 @@ import (
 	"time"
 
 	"dgs-toolbox/internal/doc/tree"
+	"dgs-toolbox/internal/doc/tree/treetest"
 	"dgs-toolbox/internal/doc/view"
 
 	"gopkg.in/yaml.v3"
 )
 
 func TestTakeResolveAndKeep(t *testing.T) {
-	items := []tree.Item{
+	items := treetest.Items([]tree.Item{
 		{ID: "A", Type: "passport", Kind: tree.KindDocument, Fields: map[string]string{"owner": "emma"},
 			Revisions: []tree.Revision{{ID: "r1", Digest: "d1"}, {ID: "r2", Digest: "d2"}}, Head: "r2"},
 		{ID: "B", Type: "passport", Kind: tree.KindDocument, Fields: map[string]string{"owner": "tom"},
 			Revisions: []tree.Revision{{ID: "r3", Digest: "d3"}}, Head: "r3"},
-	}
-	rule := view.View{Name: "all", Node: view.Node{Selection: view.Head, File: "visa/{owner}.{ext}"}}
+	})
+	rule := view.View{Name: "all", Folders: []view.Folder{{Name: "visa", Take: view.Values{"passport"}, File: "{owner}"}}}
 	now := time.Date(2026, 9, 26, 10, 0, 0, 0, time.UTC)
 	s, err := Take("visa", "", &rule, items, view.Types{}, now)
 	if err != nil {
@@ -31,7 +32,7 @@ func TestTakeResolveAndKeep(t *testing.T) {
 	if empty, err := Take("mine", "", nil, items, view.Types{}, now); err != nil || len(empty.Files) != 0 {
 		t.Fatalf("%v %+v", err, empty)
 	}
-	gap := view.View{Name: "gap", Node: view.Node{Selection: view.Head, File: "{country}.{ext}"}}
+	gap := view.View{Name: "gap", Folders: []view.Folder{{Name: "visa", Take: view.Values{"passport"}, File: "{country}"}}}
 	if _, err := Take("x", "", &gap, items, view.Types{}, now); err == nil {
 		t.Fatal("a rule with PDFs it cannot place was taken")
 	}
@@ -88,14 +89,6 @@ func TestTakeResolveAndKeep(t *testing.T) {
 	}
 }
 
-// A Snapshot taken from an Outline, before Snapshots stood alone, still reads.
-func TestParseKeepsAnOldSnapshot(t *testing.T) {
-	s, err := Parse([]byte("name: visa\ntaken: 2026-09-26T10:00:00Z\noutline: ids\nnode: a/b\nfolder: ~/v\nfiles:\n    - path: emma.pdf\n      item: A\n      revision: r2\n"))
-	if err != nil || s.Outline != "ids" || len(s.Files) != 1 {
-		t.Fatalf("%v %+v", err, s)
-	}
-}
-
 func TestFoldersKeptAndChecked(t *testing.T) {
 	base := Snapshot{Name: "v", Taken: "2026-09-26T10:00:00Z", Files: []File{{Path: "a/x.pdf", Item: "A", Revision: "r"}}}
 	ok := base
@@ -119,6 +112,17 @@ func TestFoldersKeptAndChecked(t *testing.T) {
 	s.Files = append(s.Files, File{Path: "a", Item: "B", Revision: "r"})
 	if s.Validate() == nil {
 		t.Error("a file where a folder is passed")
+	}
+}
+
+func TestNamingNamesOnePDF(t *testing.T) {
+	s := Snapshot{Name: "v", Taken: "2026-09-26T10:00:00Z", Naming: "{type}-{id}"}
+	if err := s.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	s.Naming = "{#}-{type}"
+	if s.Validate() == nil {
+		t.Fatal("a naming with {#} passed")
 	}
 }
 

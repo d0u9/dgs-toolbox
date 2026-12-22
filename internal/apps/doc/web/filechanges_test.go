@@ -11,6 +11,7 @@ import (
 
 	"dgs-toolbox/internal/doc/check"
 	"dgs-toolbox/internal/doc/tree"
+	"dgs-toolbox/internal/doc/tree/treetest"
 )
 
 func TestInPlaceFileCheckAPIRecordsChangesAndKeepsLockedReferences(t *testing.T) {
@@ -23,7 +24,7 @@ func TestInPlaceFileCheckAPIRecordsChangesAndKeepsLockedReferences(t *testing.T)
 	digest, err := tree.FileDigest(source)
 	must(t, err)
 	for _, id := range []string{"alice", "bob"} {
-		item := tree.Item{ID: id, Type: "id_card", Kind: tree.KindDocument, Head: digest, Fields: map[string]string{"owner": id, "country": "AU"}, Locked: id == "bob", Revisions: []tree.Revision{{Digest: digest, Path: "paper.pdf"}}}
+		item := treetest.Hashed(tree.Item{ID: id, Type: "id_card", Kind: tree.KindDocument, Fields: map[string]string{"owner": id, "country": "AU"}, Locked: id == "bob", Revisions: []tree.Revision{{Digest: digest, Size: new(int64(len("synthetic original PDF"))), Path: "paper.pdf"}}})
 		must(t, st.WriteItem(item))
 	}
 	h := Handler(Settings{Root: root, CacheDir: t.TempDir()})
@@ -81,7 +82,7 @@ func TestInPlaceMovedFileAPIRequiresCurrentConfirmation(t *testing.T) {
 	write(t, source, "synthetic original PDF")
 	digest, err := tree.FileDigest(source)
 	must(t, err)
-	item := tree.Item{ID: "alice", Type: "id_card", Kind: tree.KindDocument, Head: digest, Revisions: []tree.Revision{{Digest: digest, Path: "paper.pdf"}}}
+	item := treetest.Hashed(tree.Item{ID: "alice", Type: "id_card", Kind: tree.KindDocument, Revisions: []tree.Revision{{Digest: digest, Size: new(int64(len("synthetic original PDF"))), Path: "paper.pdf"}}})
 	must(t, st.WriteItem(item))
 	h := Handler(Settings{Root: root, CacheDir: t.TempDir()})
 	moved := filepath.Join(root, "renamed.pdf")

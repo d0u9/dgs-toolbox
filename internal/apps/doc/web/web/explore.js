@@ -19,12 +19,12 @@ const back = history.state || {}; // what the page showed when it was left, on c
 const unscroll = scrollBack(["tree", "files", "view-tree", "view-info"]);
 
 const tree = outlineTree($("tree"), () => state, { onPick: files, empty: () =>
-  shown && !shown.rules.length && !(shown.snapshots || []).length ? "The Outline has no rule and no Snapshot yet." : "The Outline selects no PDFs." });
+  shown && !shown.mount.length ? "The Outline has no rule and no Snapshot yet." : "The Outline selects no PDFs." });
 resizable(document.querySelector(".outline-main"), "dgs-doc-explore-tree", { after: false });
 
 function list() {
   $("count").textContent = outlines.length;
-  nameTree($("outlines"), outlines.map((o) => ({ name: o.name, note: o.rules.length + (o.snapshots || []).length, title: outlineTitle(o), o })), { selected: shown ? shown.name : "", onPick: (e) => open(e.o) });
+  nameTree($("outlines"), outlines.map((o) => ({ name: o.name, note: o.mount.length, title: outlineTitle(o), o })), { selected: shown ? shown.name : "", onPick: (e) => open(e.o) });
   $("no-outlines").hidden = outlines.length > 0;
 }
 
@@ -34,7 +34,7 @@ async function open(o) {
   $("title").textContent = o.name;
   $("description").textContent = o.about || "";
   $("edit").href = api("/outlines/") + "#" + encodeURIComponent(o.name);
-  $("export-button").disabled = !o.rules.length && !(o.snapshots || []).length;
+  $("export-button").disabled = !o.mount.length;
   tree.reset("outline:" + o.name);
   list();
   try {

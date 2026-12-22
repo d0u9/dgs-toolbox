@@ -63,8 +63,7 @@ func (s server) plan(ctx context.Context, request exportRequest) (exportPlanJSON
 	if err != nil {
 		return out, nil, http.StatusConflict, err
 	}
-	sources := export.FromOutlines(outlines, snapshots, items)
-	jobs, problems := export.Jobs(sources, request.Folders, home(), names)
+	jobs, problems := export.Jobs(outlines, snapshots, request.Folders, home(), names)
 	out.Problems = append(out.Problems, problems...)
 	if out.Jobs, err = export.PlanJobs(ctx, s.documents, jobs, items, s.now()); err != nil {
 		return out, nil, http.StatusConflict, err

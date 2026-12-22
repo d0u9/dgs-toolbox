@@ -17,7 +17,6 @@ type Store struct {
 	root        string
 	meta        string // where the marker, sidecars, definitions and trash are
 	layout      layout.Selection
-	outlines    int
 	changes     func(ids []string)
 }
 
@@ -35,7 +34,7 @@ func Open(root string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Store{root: root, meta: meta, layout: l, outlines: outlineVersion(marker)}, nil
+	return &Store{root: root, meta: meta, layout: l}, nil
 }
 
 // ErrUnsupportedLayout refuses a marker describing a layout this build cannot use.
@@ -149,21 +148,6 @@ func (s *Store) RequireFileWrites() error {
 		return fmt.Errorf("%w: in-place attachment changes and merge are not supported yet", ErrUnsupportedOperation)
 	}
 	return nil
-}
-
-func outlineVersion(m Marker) int {
-	if m.Outlines == OutlinesFolders {
-		return 2
-	}
-	return 1
-}
-
-// OutlineVersion is independent of storage layout; old markers select 1.
-func (s *Store) OutlineVersion() int {
-	if s != nil && s.outlines == 2 {
-		return 2
-	}
-	return 1
 }
 
 // Capabilities describe available operations, never a layout name.

@@ -26,15 +26,7 @@ func initAction(_ io.Reader, out io.Writer, _ io.Writer, args []string, flags dg
 		}
 		root = wd
 	}
-	outlines := 1
-	switch flags.String("outlines") {
-	case "", tree.OutlinesPaths:
-	case tree.OutlinesFolders:
-		outlines = 2
-	default:
-		return fmt.Errorf("--outlines must be %s or %s", tree.OutlinesPaths, tree.OutlinesFolders)
-	}
-	if err := tree.InitWithOptions(root, time.Now(), flags.String("layout"), outlines, func(path string) { fmt.Fprintf(out, "wrote  %s\n", path) }); err != nil {
+	if err := tree.InitWithLayout(root, time.Now(), flags.String("layout"), func(path string) { fmt.Fprintf(out, "wrote  %s\n", path) }); err != nil {
 		return err
 	}
 	if flags.String("layout") == "in-place" {

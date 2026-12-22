@@ -7,6 +7,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"time"
 
 	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/config"
@@ -63,7 +64,7 @@ func explainAction(_ io.Reader, out io.Writer, _ io.Writer, args []string, flags
 			continue
 		}
 		shown++
-		xs, err := outline.Explain(o, snapshots, items, names, it.ID)
+		xs, err := outline.Explain(o, snapshots, items, names, it.ID, time.Now())
 		if err != nil {
 			return fmt.Errorf("outline %s: %w", o.Name, err)
 		}

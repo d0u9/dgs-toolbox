@@ -2,6 +2,7 @@ package view
 
 import (
 	"path"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -10,7 +11,9 @@ import (
 )
 
 func skeletonItem(id, typ, owner, country, name string) tree.Item {
-	return tree.Item{ID: id, Type: typ, Kind: tree.KindDocument, Fields: map[string]string{"owner": owner, "country": country, "name": name}, Head: id, Revisions: []tree.Revision{{ID: id, Digest: strings.Repeat("a", 64), Path: id + ".pdf", Added: "2020-01-01"}}}
+	// The Item and its one snapshot share the map, so a test sets both at once.
+	fields := map[string]string{"owner": owner, "country": country, "name": name}
+	return tree.Item{ID: id, Type: typ, Kind: tree.KindDocument, Fields: fields, Head: id, Revisions: []tree.Revision{{ID: id, Paper: id, Type: typ, Fields: fields, Digest: strings.Repeat("a", 64), Path: id + ".pdf", Added: "2020-01-01"}}}
 }
 func skeletonTypes() Types {
 	return TypesOf([]tree.Template{{Type: "passport", Lineage: []string{"passport"}}, {Type: "id_card", Lineage: []string{"id_card"}}, {Type: "tenancy", Anchor: true, Lineage: []string{"tenancy"}}, {Type: "bill", Lineage: []string{"bill"}}})
@@ -88,7 +91,7 @@ func TestSkeletonAnchorAndValidityPerRevision(t *testing.T) {
 		t.Fatal("an anchor the folder leaves out names no folder", result, err)
 	}
 	card := skeletonItem("card", "passport", "alice", "中国", "护照")
-	card.Revisions = []tree.Revision{{ID: "old", Paper: "old", Digest: strings.Repeat("a", 64), Path: "old.pdf", Snapshot: true, Fields: map[string]string{"name": "护照", "date": "2016-01-01/2020-12-31"}}, {ID: "corrected", Paper: "old", Digest: strings.Repeat("a", 64), Path: "old.pdf", Snapshot: true, Fields: map[string]string{"name": "护照", "date": "2016-01-01/2021-12-31"}}, {ID: "new", Paper: "new", Digest: strings.Repeat("b", 64), Path: "new.pdf", Snapshot: true, Fields: map[string]string{"name": "护照", "date": "2026-01-01/2036-12-31"}}}
+	card.Revisions = []tree.Revision{{ID: "old", Paper: "old", Digest: strings.Repeat("a", 64), Path: "old.pdf", Fields: map[string]string{"name": "护照", "date": "2016-01-01/2020-12-31"}}, {ID: "corrected", Paper: "old", Digest: strings.Repeat("a", 64), Path: "old.pdf", Fields: map[string]string{"name": "护照", "date": "2016-01-01/2021-12-31"}}, {ID: "new", Paper: "new", Digest: strings.Repeat("b", 64), Path: "new.pdf", Fields: map[string]string{"name": "护照", "date": "2026-01-01/2036-12-31"}}}
 	card.Head = "new"
 	now := time.Date(2026, 10, 7, 0, 0, 0, 0, time.UTC)
 	folder := []Folder{{Name: "IDs", Take: Values{"passport"}}}
@@ -217,11 +220,23 @@ func TestSkeletonItemAboutSeveralAnchors(t *testing.T) {
 	}
 }
 
+func TestSkeletonOrderByOneField(t *testing.T) {
+	first := item("B", "bill", map[string]string{"name": "x", "date": "2024-01-01"}, "d1")
+	second := item("A", "bill", map[string]string{"name": "x", "date": "2025-01-01"}, "d2")
+	plan, err := Build(View{Name: "v", Folders: []Folder{{Name: "x", Take: Values{"bill"}, File: "{#}-{name}-{date:yyyy}", Order: Values{"date"}}}}, []tree.Item{second, first}, Types{}, time.Unix(0, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := paths(plan), []string{"x/01-x-2024.pdf", "x/02-x-2025.pdf"}; !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+}
+
 func TestFollowFirstOfSeveralLinks(t *testing.T) {
 	a, b := "01M4TAPN1KG778GCHW2ARHM45M", "01M4TJXMKDD5E8XT3XPEMZB6AM"
 	items := map[string]tree.Item{a: item(a, "trip", map[string]string{"name": "A"}, "d1"), b: item(b, "trip", map[string]string{"name": "B"}, "d2")}
 	keys := map[string]string{"about": a + ", " + b}
-	Follow(keys, items)
+	FollowAt(keys, items, "")
 	if keys["about.name"] != "A" {
 		t.Fatal(keys)
 	}

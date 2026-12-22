@@ -15,21 +15,22 @@ import (
 	"dgs-toolbox/internal/homepath"
 )
 
-// Job is one folder to export into, with the rules that go there and the
-// files its Snapshots fixed.
+// Job is one folder to export an Outline into, or, without one, the files
+// Combined planned already, which Owner owns in the manifest.
 type Job struct {
-	Outline *outline.Outline
-	Fixed   []snapshot.Snapshot
-	// Name is the Outline's name, or empty for a folder chosen by hand.
-	Name  string
-	Path  string
-	Views []view.View
-	// Files are the Snapshots' files, each at its path and marked with its
-	// Snapshot, which owns it in the manifest; Snapshots names them, and
-	// Lost are their files the tree no longer has.
-	Files     []view.File
-	Snapshots []string
-	Lost      []string
+	Outline  *outline.Outline
+	Fixed    []snapshot.Snapshot
+	Owner    string
+	Combined view.Combined
+	Path     string
+}
+
+// Name is the Outline's name, or empty for a job without one.
+func (j Job) Name() string {
+	if j.Outline == nil {
+		return ""
+	}
+	return j.Outline.Name
 }
 
 // JobPlan is what exporting a Job would do, and what stops it.
@@ -37,7 +38,7 @@ type JobPlan struct {
 	Name  string   `json:"name"`
 	Path  string   `json:"path"`
 	Views []string `json:"views"`
-	// Combined is the Views planned together: each one's missing keys and
+	// Combined is what was planned together: each part's missing keys and
 	// clashes, and the clashes between them.
 	Combined view.Combined `json:"combined"`
 	Plan     Plan          `json:"plan"`
@@ -53,55 +54,13 @@ func (j JobPlan) Ready() bool {
 	return j.Combined.Complete() && len(j.Plan.Blocked) == 0 && len(j.Problems) == 0
 }
 
-// Source is an Outline, as Jobs chooses among them.
-type Source struct {
-	Outline   *outline.Outline
-	Fixed     []snapshot.Snapshot
-	Name      string
-	Folder    string
-	Rules     []view.View
-	Files     []view.File
-	Snapshots []string
-	Lost      []string
-}
-
-// FromOutlines is each Outline as a Source, its Snapshots' files as items
-// have them. A Snapshot the tree lacks is one of its Lost.
-func FromOutlines(outlines []outline.Outline, snapshots []snapshot.Snapshot, items []tree.Item) []Source {
-	out := make([]Source, 0, len(outlines))
-	for _, o := range outlines {
-		src := Source{Name: o.Name, Folder: o.Folder, Rules: o.Rules}
-		if o.Mount != nil {
-			copy := o
-			src.Outline = &copy
-			src.Fixed = snapshots
-			src.Rules = nil
-			out = append(out, src)
-			continue
-		}
-		for _, m := range o.Snapshots {
-			src.Snapshots = append(src.Snapshots, m.Name)
-		}
-		files, lost, err := outline.Mounted(o, snapshots, items)
-		if err != nil {
-			src.Lost = append(src.Lost, err.Error())
-		}
-		src.Files = files
-		for _, l := range lost {
-			src.Lost = append(src.Lost, fmt.Sprintf("%s (Item %s): %s", l.Path, l.Item, l.Why))
-		}
-		out = append(out, src)
-	}
-	return out
-}
-
 // Jobs is one Job per Outline named, or, when none is, per one with
 // something to export and a folder. Each goes to the folder chosen for it
 // this time, else its own folder with ~ made home. A name the tree lacks,
-// an Outline with no rule and no Snapshot, or no folder, is a problem.
-func Jobs(sources []Source, chosen map[string]string, home string, names []string) ([]Job, []string) {
+// an Outline that mounts nothing, or no folder, is a problem.
+func Jobs(outlines []outline.Outline, snapshots []snapshot.Snapshot, chosen map[string]string, home string, names []string) ([]Job, []string) {
 	var problems []string
-	folder := func(o Source) string {
+	folder := func(o outline.Outline) string {
 		if f := chosen[o.Name]; f != "" {
 			return filepath.Clean(f)
 		}
@@ -110,17 +69,13 @@ func Jobs(sources []Source, chosen map[string]string, home string, names []strin
 		}
 		return ""
 	}
-	empty := func(o Source) bool {
-		return (o.Outline == nil || len(o.Outline.Mount) == 0) && len(o.Rules) == 0 && len(o.Snapshots) == 0
-	}
-	byName := map[string]Source{}
-	for _, o := range sources {
+	byName := map[string]outline.Outline{}
+	for _, o := range outlines {
 		byName[o.Name] = o
 	}
-	all := len(names) == 0
-	if all {
-		for _, o := range sources {
-			if !empty(o) && folder(o) != "" {
+	if len(names) == 0 {
+		for _, o := range outlines {
+			if len(o.Mount) > 0 && folder(o) != "" {
 				names = append(names, o.Name)
 			}
 		}
@@ -132,12 +87,12 @@ func Jobs(sources []Source, chosen map[string]string, home string, names []strin
 		switch {
 		case !ok:
 			problems = append(problems, "no Outline named "+name)
-		case empty(o):
+		case len(o.Mount) == 0:
 			problems = append(problems, "the Outline "+name+" has no rule and no Snapshot")
 		case folder(o) == "":
 			problems = append(problems, "choose a folder for "+name+": it has none of its own")
 		default:
-			jobs = append(jobs, Job{Outline: o.Outline, Fixed: o.Fixed, Name: name, Path: folder(o), Views: o.Rules, Files: o.Files, Snapshots: o.Snapshots, Lost: o.Lost})
+			jobs = append(jobs, Job{Outline: &o, Fixed: snapshots, Path: folder(o)})
 		}
 	}
 	return jobs, problems
@@ -145,8 +100,8 @@ func Jobs(sources []Source, chosen map[string]string, home string, names []strin
 
 // PlanJobs plans every Job against the same Items, so a run of several is
 // checked as a whole before anything is written: each Target against the
-// tree, the Targets against each other, each Target's Views against each
-// other, and every wanted path against what is on disk.
+// tree, the Targets against each other, and every wanted path against what
+// is on disk.
 func PlanJobs(ctx context.Context, st *tree.Store, jobs []Job, items []tree.Item, at ...time.Time) ([]JobPlan, error) {
 	now := time.Now()
 	if len(at) > 0 {
@@ -159,12 +114,7 @@ func PlanJobs(ctx context.Context, st *tree.Store, jobs []Job, items []tree.Item
 	names := view.TypesOf(templates)
 	out := make([]JobPlan, len(jobs))
 	for i, j := range jobs {
-		p := JobPlan{Name: j.Name, Path: j.Path, Problems: []string{}}
-		for _, v := range j.Views {
-			p.Views = append(p.Views, v.Name)
-		}
-		p.Views = append(p.Views, j.Snapshots...)
-		p.Problems = append(p.Problems, j.Lost...)
+		p := JobPlan{Name: j.Name(), Path: j.Path, Views: []string{j.Owner}, Combined: j.Combined, Problems: []string{}}
 		if err := CheckTarget(st, j.Path); err != nil {
 			p.Problems = append(p.Problems, err.Error())
 		}
@@ -174,78 +124,80 @@ func PlanJobs(ctx context.Context, st *tree.Store, jobs []Job, items []tree.Item
 			}
 		}
 		var directories []string
-		combined, err := view.CombineWith(j.Views, j.Files, items, names)
 		if j.Outline != nil {
-			g, groupErr := outline.GroupAt(*j.Outline, j.Fixed, items, names, now)
-			err = groupErr
-			combined = g.Combined
-			var collect func(*outline.Node)
-			collect = func(n *outline.Node) {
-				if n.Path != "" {
-					directories = append(directories, n.Path)
-				}
-				for _, c := range n.Children {
-					collect(c)
-				}
+			g, err := outline.Group(*j.Outline, j.Fixed, items, names, now)
+			if err != nil {
+				return nil, err
 			}
-			if g.Root != nil {
-				collect(g.Root)
-			}
-			if root, openErr := os.OpenRoot(j.Path); openErr == nil {
-				for _, dir := range directories {
-					info, statErr := root.Stat(filepath.FromSlash(dir))
-					if statErr != nil && !os.IsNotExist(statErr) {
-						p.Problems = append(p.Problems, statErr.Error())
-					}
-					if statErr == nil && !info.IsDir() {
-						p.Problems = append(p.Problems, dir+" is not a directory")
-					}
-				}
-				_ = root.Close()
-			} else if !os.IsNotExist(openErr) {
-				p.Problems = append(p.Problems, openErr.Error())
-			}
-			p.Views = []string{j.Outline.Name}
-			for i := range combined.Files {
-				combined.Files[i].View = j.Outline.Name
-			}
+			p.Views, p.Combined = []string{j.Outline.Name}, g.Combined
 			for _, l := range g.Lost {
 				p.Problems = append(p.Problems, l.Path+": "+l.Why)
 			}
+			directories = folders(g.Root)
+			p.Problems = append(p.Problems, notDirectories(j.Path, directories)...)
 		}
-		if err != nil {
-			return nil, err
-		}
-		p.Combined = combined
-		{
-			for _, f := range combined.Files {
-				_, err := st.ReadFile(f.Item, f.Digest)
-				if err != nil {
-					p.Problems = append(p.Problems, err.Error())
-				}
+		for n, f := range p.Combined.Files {
+			p.Combined.Files[n].View = p.Views[0]
+			if _, err := st.ReadFile(f.Item, f.Digest); err != nil {
+				p.Problems = append(p.Problems, err.Error())
 			}
 		}
+		p.Plan = Plan{Add: []Action{}, Replace: []Action{}, Remove: []Action{}, Keep: []Action{}, Left: []Action{}, Blocked: []Action{}}
 		if len(p.Problems) == 0 {
-			plan, err := Compute(ctx, j.Path, p.Views, combined.Files)
+			plan, err := Compute(ctx, j.Path, p.Views, p.Combined.Files)
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
 			if err != nil {
-				if ctx.Err() != nil {
-					return nil, err
-				}
 				p.Problems = append(p.Problems, err.Error())
 			}
 			plan.Directories = directories
 			p.Plan = plan
-		} else {
-			p.Plan = Plan{Add: []Action{}, Replace: []Action{}, Remove: []Action{}, Keep: []Action{}, Left: []Action{}, Blocked: []Action{}}
 		}
 		out[i] = p
 	}
 	return out, nil
 }
 
+// folders is the path of every folder under n.
+func folders(n *outline.Node) []string {
+	var out []string
+	if n.Path != "" {
+		out = append(out, n.Path)
+	}
+	for _, c := range n.Children {
+		out = append(out, folders(c)...)
+	}
+	return out
+}
+
+// notDirectories is a problem for each of directories that target holds as
+// something else. A target not there yet has none.
+func notDirectories(target string, directories []string) []string {
+	root, err := os.OpenRoot(target)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return []string{err.Error()}
+	}
+	defer root.Close()
+	var problems []string
+	for _, dir := range directories {
+		info, err := root.Stat(filepath.FromSlash(dir))
+		if err != nil && !os.IsNotExist(err) {
+			problems = append(problems, err.Error())
+		}
+		if err == nil && !info.IsDir() {
+			problems = append(problems, dir+" is not a directory")
+		}
+	}
+	return problems
+}
+
 func label(j Job) string {
-	if j.Name != "" {
-		return "the Outline " + j.Name
+	if j.Outline != nil {
+		return "the Outline " + j.Outline.Name
 	}
 	return filepath.Base(j.Path)
 }

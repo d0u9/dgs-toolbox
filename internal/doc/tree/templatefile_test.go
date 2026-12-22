@@ -30,7 +30,7 @@ func TestSaveAndTrashTemplate(t *testing.T) {
 	}
 
 	// In use: no rename, no change of kind, no trash.
-	if err := testStoreAt(root).WriteItem(Item{ID: "A", Type: "bill", Kind: KindRecord, Revisions: []Revision{{Digest: "d"}}}); err != nil {
+	if err := testStoreAt(root).WriteItem(settled(Item{ID: "A", Type: "bill", Kind: KindRecord, Revisions: []Revision{{Digest: "d"}}})); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := testStoreAt(root).SaveTemplate("bill", []byte("type: invoice\nkind: record\nfields:\n  - key: owner\n    required: true\n  - key: country\n    type: country\n    required: true\n"), now); err == nil {

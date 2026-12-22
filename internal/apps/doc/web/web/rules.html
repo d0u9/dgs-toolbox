@@ -19,7 +19,7 @@
 <script type="module" src="/ui/ime.js"></script>
 <script type="module" src="/ui/dialog.js"></script>
 </head>
-<body>
+<body data-kind="rules">
 <div id="banner" class="banner" hidden>
   <strong>Not a doc tree.</strong> Run <code>dgs doc init</code> on this folder before saving rules in it.
 </div>
@@ -51,86 +51,7 @@
     </div>
     <div id="rules" class="template-tree scroll"></div>
   </section>
-  <form id="form" class="view-form outline-form">
-    <div class="view-group">
-      <label class="vf"><span class="vf-label">Name</span>
-        <input id="name" class="mono" spellcheck="false" autocomplete="off" placeholder="ids"></label>
-      <p id="rule-shared" class="muted rule-shared" hidden></p>
-    </div>
-    <div class="view-group">
-      <h3>Which PDFs</h3>
-      <div class="vf vf-wide"><span class="vf-label">If</span>
-        <div class="path-wrap">
-          <input id="if" class="layout-text mono" spellcheck="false" autocomplete="off" placeholder="every Item; or: owner == alex && type in [bill, invoice]"
-            title="The Items the rule takes. &&, ||, !, (…); key == value, key != value, key in [a, b], key ~ text, has(key). Empty takes every Item.">
-          <span id="if-error" class="message error"></span>
-        </div>
-      </div>
-      <div class="vf"><span class="vf-label">Revisions</span>
-        <div class="checks">
-          <label><input type="radio" name="selection" value="head" checked> HEAD only</label>
-          <label><input type="radio" name="selection" value="all"> All revisions</label>
-        </div>
-      </div>
-      <div class="vf"><span class="vf-label">Shared</span>
-        <div class="checks">
-          <label title="An Item shared with an owner the if names is taken as theirs; its {owner} is still its own owner"><input type="checkbox" id="shared"> also Items shared with the owners the if names</label>
-        </div>
-      </div>
-    </div>
-    <div class="view-group">
-      <h3>Where they go</h3>
-      <div id="inherit-row" class="vf" hidden><span class="vf-label">Inherit</span>
-        <div id="inherit" class="checks"></div>
-      </div>
-      <div class="vf vf-wide"><span class="vf-label">Folders</span>
-        <div class="path-wrap">
-          <div class="path-line">
-            <input id="root-path" class="layout-text" spellcheck="false" autocomplete="off" placeholder="none: the file's own folders only" title="Folders every PDF of the rule goes under, blocks below included">
-            <button type="button" id="root-path-edit" class="path-more" title="Build the folders part by part">Edit…</button>
-          </div>
-          <span id="root-path-error" class="message error"></span>
-        </div>
-      </div>
-      <div class="vf vf-wide"><span class="vf-label">File</span>
-        <div class="path-wrap">
-          <div class="path-line">
-            <input id="layout-text" class="layout-text" spellcheck="false" autocomplete="off" title="The path as the rule keeps it: type it here, or build it part by part with Edit">
-            <button type="button" id="path-edit" class="path-more" title="Build the path part by part, from the keys the Items have">Edit…</button>
-          </div>
-          <span id="layout-error" class="message error"></span>
-        </div>
-      </div>
-      <div class="vf vf-wide vf-blocks"><span class="vf-label">Then</span>
-        <div class="vf-stack">
-          <div id="paths" class="blocks"></div>
-        </div>
-      </div>
-      <div id="order-row" class="vf" hidden><span class="vf-label">Numbering</span>
-        <div class="vf-stack"><div id="order"></div></div>
-      </div>
-    </div>
-    <div class="view-group">
-      <h3>When it does not fit</h3>
-      <div class="vf"><span class="vf-label">Missing key</span>
-        <div class="checks">
-          <label><input type="checkbox" id="use-default"> write</label>
-          <input id="default" class="short" value="none" spellcheck="false" autocomplete="off">
-          <span class="muted">instead of leaving it out</span>
-        </div>
-      </div>
-      <div class="vf"><span class="vf-label">Same path</span>
-        <div class="checks">
-          <label><input type="checkbox" id="dedupe"> number them _01, _02</label>
-        </div>
-      </div>
-    </div>
-    <div class="view-actions">
-      <button id="save" class="action" type="submit">Save rule</button>
-      <p id="form-message" class="message"></p>
-      <button id="delete" class="button danger" type="button">Delete…</button>
-    </div>
-  </form>
+  <form id="form" class="view-form outline-form"></form>
   <section class="outline-main">
     <div class="template-bar">
       <div class="template-title">
@@ -139,38 +60,11 @@
         <span id="dirty" class="dirty" hidden>Unsaved</span>
       </div>
       <p id="message" class="message"></p>
-      <a id="take" class="button" hidden title="Keep what the rule places now as a Snapshot">Snapshot…</a>
     </div>
     <div id="unplaced"></div>
-    <div id="why" class="why-panel" hidden></div>
     <div id="tree" class="outline-tree scroll" role="tree"></div>
   </section>
 </main>
-<dialog id="path-dialog" class="dialog snap-dialog">
-  <div class="snap-dialog-body">
-    <h3>Path</h3>
-    <code id="path-dialog-text" class="layout-text"></code>
-    <div class="scroll path-dialog-scroll">
-      <div id="path" class="path-rows"></div>
-      <p class="layout-help">Click a row or an optional part, then a key below to add it there. Drag a key to move it. <code>#</code> numbers the rest of its name as 01, 02, in the Numbering order; an optional part or folder is left out for an Item lacking a key in it.</p>
-      <div id="keys" class="key-groups"></div>
-    </div>
-    <div class="dialog-buttons">
-      <button id="path-cancel" class="button" type="button">Cancel</button>
-      <button id="path-done" class="action" type="button">Done</button>
-    </div>
-  </div>
-</dialog>
-<dialog id="holders-dialog" class="dialog holders-dialog">
-  <div class="snap-dialog-body">
-    <h3 id="holders-title"></h3>
-    <p class="template-sub">Each value no number reaches, with the Items holding it. A value written two ways shows up here twice.</p>
-    <div id="holders-list" class="scroll holders-list"></div>
-    <form method="dialog" class="dialog-buttons">
-      <button class="action">Close</button>
-    </form>
-  </div>
-</dialog>
-<script type="module" src="/rules.js"></script>
+<script type="module" src="/skeletonui.js"></script>
 </body>
 </html>

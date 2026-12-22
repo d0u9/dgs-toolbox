@@ -35,8 +35,7 @@ writing, renaming and trashing. Their YAML formats and folders remain the same.
   requires it to exist, writes the new file, then trashes the original bytes.
 - Domain operations remain in their packages: Template inheritance and Item
   checks, shared-rule and Snapshot references, and Case membership and closing.
-  Typed Template YAML retains its comments; legacy inline Outline rules still
-  read. Cases remain sorted open first, then by name.
+  Typed Template YAML retains its comments. Cases remain sorted open first, then by name.
 
 ## Interface
 
@@ -54,7 +53,7 @@ type DefinitionKind[T any] struct {
 	Name func(T) string
 	// Validate refuses a definition that may not be saved.
 	Validate func(store *tree.Store, v T) error
-	// Optional codecs retain legacy forms and typed YAML comments.
+	// Optional codecs retain typed YAML comments.
 	Decode func(store *tree.Store, data []byte) (T, error)
 	Encode func(T) ([]byte, error)
 }

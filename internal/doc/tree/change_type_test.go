@@ -10,8 +10,8 @@ import (
 func TestChangeTypePreservesPDFsAndArchivesOldFields(t *testing.T) {
 	root := newTree(t)
 	at := time.Date(2026, 9, 26, 12, 30, 0, 0, time.UTC)
-	item := Item{ID: "A", Type: "id_card", Kind: KindDocument, Fields: map[string]string{"owner": "alex", "old_number": "42"}, Head: "new",
-		Revisions: []Revision{{Digest: "old", Fields: map[string]string{"issued": "2020-01-01"}}, {Digest: "new", Fields: map[string]string{"issued": "2024-01-01"}}}}
+	item := settled(Item{ID: "A", Type: "id_card", Kind: KindDocument, Fields: map[string]string{"owner": "alex", "old_number": "42"}, Head: "new",
+		Revisions: []Revision{{Digest: "old", Fields: map[string]string{"issued": "2020-01-01"}}, {Digest: "new", Fields: map[string]string{"issued": "2024-01-01"}}}})
 	if err := testStoreAt(root).WriteItem(item); err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestChangeTypePreservesPDFsAndArchivesOldFields(t *testing.T) {
 
 func TestChangeTypeRejectsMissingRevisionField(t *testing.T) {
 	root := newTree(t)
-	item := Item{ID: "A", Type: "old", Kind: KindDocument, Head: "x", Revisions: []Revision{{Digest: "x"}}}
+	item := settled(Item{ID: "A", Type: "old", Kind: KindDocument, Head: "x", Revisions: []Revision{{Digest: "x"}}})
 	if err := testStoreAt(root).WriteItem(item); err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestChangeTypeRejectsMissingRevisionField(t *testing.T) {
 func TestFieldHistoryHasTimeAndBeforeAfter(t *testing.T) {
 	root := newTree(t)
 	tpl := Template{Type: "card", Kind: KindDocument, Fields: []Field{{Key: "owner", Required: true, Distinguishing: true}, {Key: "number", PerRevision: true}}}
-	item := Item{ID: "A", Type: "card", Kind: KindDocument, Fields: map[string]string{"owner": "alex"}, Head: "x", Revisions: []Revision{{Digest: "x", Fields: map[string]string{"number": "1"}}}}
+	item := settled(Item{ID: "A", Type: "card", Kind: KindDocument, Fields: map[string]string{"owner": "alex"}, Head: "x", Revisions: []Revision{{Digest: "x", Fields: map[string]string{"number": "1"}}}})
 	if err := testStoreAt(root).WriteItem(item); err != nil {
 		t.Fatal(err)
 	}

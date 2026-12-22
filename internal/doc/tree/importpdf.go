@@ -349,7 +349,7 @@ func (st *Store) linked(t Template, items []Item, fields map[string]string, self
 
 func (i Item) hasRevision(ref string) bool {
 	for _, r := range i.Revisions {
-		if matchesRef(r, ref) {
+		if r.Ref() == ref {
 			return true
 		}
 	}

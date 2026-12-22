@@ -2,6 +2,7 @@ package tree
 
 import (
 	"fmt"
+	"slices"
 	"time"
 )
 
@@ -10,58 +11,6 @@ import (
 // Paper; every other snapshot of a revision is a correction of it. Only the
 // owner begins a revision. See docs/apps/doc/index.md, "Revisions and their
 // snapshots".
-
-// beginsRevision are the history actions that began a revision before
-// snapshots named their Paper: an import, and Import's adding to an Item.
-var beginsRevision = map[string]bool{
-	"import": true, "create_without_pdf": true,
-	"import_revision": true, "create_revision_without_pdf": true,
-}
-
-// papers is each snapshot's Paper: its own when it has one, else read from
-// the history — a snapshot an action that began a revision made begins one,
-// any other belongs to the revision of the snapshot HEAD named when it was
-// made — else its own ref. A record has one revision for good.
-func (i Item) papers() map[string]string {
-	m := map[string]string{}
-	if len(i.Revisions) == 0 {
-		return m
-	}
-	if i.Kind == KindRecord {
-		first := i.Revisions[0].Ref()
-		for _, r := range i.Revisions {
-			m[r.Ref()] = first
-		}
-		return m
-	}
-	for _, r := range i.Revisions {
-		if r.Paper != "" {
-			m[r.Ref()] = r.Paper
-		}
-	}
-	head := ""
-	for _, e := range i.History {
-		switch {
-		case e.Action == "make_head":
-			head = e.Digest
-		case createsRevision(e.Action) && e.Digest != "":
-			if _, ok := m[e.Digest]; !ok {
-				if p := m[head]; !beginsRevision[e.Action] && p != "" {
-					m[e.Digest] = p
-				} else {
-					m[e.Digest] = e.Digest
-				}
-			}
-			head = e.Digest
-		}
-	}
-	for _, r := range i.Revisions {
-		if _, ok := m[r.Ref()]; !ok {
-			m[r.Ref()] = r.Ref()
-		}
-	}
-	return m
-}
 
 // paper is the revision a snapshot saved with m corrects: none when the
 // owner confirmed a new one, else HEAD's.
@@ -81,26 +30,28 @@ func correcting(item Item, ref string, newRevision bool) string {
 	return item.PaperOf(ref)
 }
 
-// settlePapers writes each snapshot's Paper into it.
+// settlePapers puts every snapshot of a record in its one revision.
 func (i *Item) settlePapers() {
-	m := i.papers()
-	for n, r := range i.Revisions {
-		i.Revisions[n].Paper = m[r.Ref()]
+	if i.Kind != KindRecord {
+		return
+	}
+	for n := range i.Revisions {
+		i.Revisions[n].Paper = i.Revisions[0].ID
 	}
 }
 
 // PaperOf is the Paper of the snapshot ref.
-func (i Item) PaperOf(ref string) string { return i.papers()[ref] }
+func (i Item) PaperOf(ref string) string {
+	r, _ := i.Revision(ref)
+	return r.Paper
+}
 
 // Papers are the Item's revisions, by Paper, in the order they began.
 func (i Item) Papers() []string {
-	m := i.papers()
 	var out []string
-	seen := map[string]bool{}
 	for _, r := range i.Revisions {
-		if p := m[r.Ref()]; !seen[p] {
-			seen[p] = true
-			out = append(out, p)
+		if !slices.Contains(out, r.Paper) {
+			out = append(out, r.Paper)
 		}
 	}
 	return out
@@ -109,27 +60,18 @@ func (i Item) Papers() []string {
 // RevisionNumber is the number of the revision the snapshot ref belongs
 // to, counting from 1 in the order revisions began; 0 for none.
 func (i Item) RevisionNumber(ref string) int {
-	p := i.PaperOf(ref)
-	for n, q := range i.Papers() {
-		if q == p {
-			return n + 1
-		}
-	}
-	return 0
+	return slices.Index(i.Papers(), i.PaperOf(ref)) + 1
 }
 
 // Latest is the current snapshot of each revision: HEAD for its own, the
 // newest for every other.
 func (i Item) Latest() map[string]bool {
-	m := i.papers()
 	newest := map[string]string{}
 	for _, r := range i.Revisions {
-		newest[m[r.Ref()]] = r.Ref()
+		newest[r.Paper] = r.ID
 	}
-	if head := i.Current(); head != "" {
-		if p, ok := m[head]; ok {
-			newest[p] = head
-		}
+	if head, ok := i.Revision(i.Current()); ok {
+		newest[head.Paper] = head.ID
 	}
 	out := map[string]bool{}
 	for _, ref := range newest {
@@ -197,7 +139,6 @@ func (st *Store) changePaper(id string, ref string, now time.Time, action string
 	if _, ok := item.Revision(ref); !ok {
 		return Item{}, fmt.Errorf("unknown revision %s", ref)
 	}
-	item.settlePapers()
 	if err := change(&item, item.PaperOf(ref)); err != nil {
 		return Item{}, err
 	}

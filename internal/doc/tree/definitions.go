@@ -14,7 +14,7 @@ import (
 )
 
 // DefinitionKind describes one YAML definition. Decode and Encode are optional
-// for formats with legacy forms or text that must retain comments.
+// for formats with text that must retain comments.
 // The name differs from Kind, which is already the public Item-kind enum.
 type DefinitionKind[T any] struct {
 	Dir      string
@@ -204,7 +204,7 @@ func (s *Store) CheckDefinitionSave(dir, previous, name string) error {
 }
 
 // WriteDefinition is the shared atomic writer for definitions with domain
-// orchestration (shared rules, inheritance and legacy migration).
+// orchestration (shared rules and inheritance).
 func (s *Store) WriteDefinition(dir, name string, data []byte) error {
 	if err := definitionName(dir); err != nil {
 		return err

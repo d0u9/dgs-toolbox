@@ -213,7 +213,7 @@ func (s server) snapshotNames(w http.ResponseWriter, r *http.Request) {
 		}
 		revision := 0
 		for n, rev := range it.Revisions {
-			if rev.Ref() == f.Revision || rev.Digest == f.Revision {
+			if rev.Ref() == f.Revision {
 				revision = n + 1
 			}
 		}

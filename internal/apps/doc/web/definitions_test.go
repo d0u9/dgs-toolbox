@@ -2,6 +2,7 @@ package web
 
 import (
 	"dgs-toolbox/internal/doc/tree"
+	"dgs-toolbox/internal/doc/tree/treetest"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -17,8 +18,8 @@ func TestDefinitionRoutes(t *testing.T) {
 	h := Handler(Settings{Root: root})
 	requests := map[string]string{
 		"templates": `{"data":"# preserve comment\ntype: alice\nkind: record\nfields:\n  - key: owner\n    required: true\n  - key: country\n    type: country\n    required: true\n"}`,
-		"outlines":  `{"outline":{"name":"alice","rules":[]}}`,
-		"rules":     `{"rule":{"name":"alice","file":"{owner}.{ext}"}}`,
+		"outlines":  `{"outline":{"name":"alice","mount":[]}}`,
+		"rules":     `{"rule":{"name":"alice","folders":[]}}`,
 		"snapshots": `{"previous":"alice","snapshot":{"name":"alice","taken":"2026-10-07T00:00:00Z","files":[]}}`,
 		"cases":     `{"op":"new","name":"alice","title":"Synthetic case"}`,
 	}
@@ -66,7 +67,7 @@ func TestMetadataPartialUpdatesAndFailedWrite(t *testing.T) {
 	root := t.TempDir()
 	now := time.Date(2026, 10, 7, 0, 0, 0, 0, time.UTC)
 	must(t, tree.Init(root, now))
-	item := tree.Item{ID: "alice", Kind: tree.KindRecord, Type: "record", Notes: "keep", Tags: []string{"keep"}, Fields: map[string]string{"owner": "alice"}, Revisions: []tree.Revision{{ID: "r1"}}, Head: "r1"}
+	item := treetest.Item(tree.Item{ID: "alice", Kind: tree.KindRecord, Type: "record", Notes: "keep", Tags: []string{"keep"}, Fields: map[string]string{"owner": "alice"}, Revisions: []tree.Revision{{ID: "r1"}}, Head: "r1"})
 	must(t, testStore(t, root).WriteItem(item))
 	h := Handler(Settings{Root: root})
 	path := testStore(t, root).Sidecar(item.ID)

@@ -234,22 +234,18 @@ type Template struct {
 	// IgnoreDates are dates, YYYY-MM-DD, never suggested for a date field: a
 	// birthday printed on every page of a person's documents.
 	IgnoreDates []string `yaml:"ignore_dates,omitempty" json:"ignore_dates,omitempty"`
-	// Names are the type's names for people, by language: zh and en. A View
-	// layout writes one with {type:zh} or {type:en}.
+	// Names are the type's names for people, by language: zh and en. A
+	// name in a rule writes one with {type:zh} or {type:en}.
 	Names map[string]string `yaml:"names,omitempty" json:"names,omitempty"`
 	// Lineage is the type and those it extends, nearest first. Resolve
 	// sets it.
 	Lineage []string `yaml:"-" json:"lineage,omitempty"`
 }
 
-// ReplacesKeys are t's Replaces. Naming none, a visa shares its owner and
-// country, as before Templates could say; any other type its owner.
+// ReplacesKeys are t's Replaces. Naming none, it is its owner.
 func (t Template) ReplacesKeys() []string {
 	if len(t.Replaces) > 0 {
 		return t.Replaces
-	}
-	if t.Type == "visa" {
-		return []string{"owner", "country"}
 	}
 	return []string{"owner"}
 }

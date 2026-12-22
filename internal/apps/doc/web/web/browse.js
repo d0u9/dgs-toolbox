@@ -327,10 +327,10 @@ function expiryBadge(item) {
   return text ? el("span", { className: "badge badge-" + e.state, title: e.date || "" }, text) : null;
 }
 
-const fileOf=(item,ref)=>item?.revisions.find(r=>(r.id||r.digest)===ref);
+const fileOf=(item,ref)=>item?.revisions.find(r=>r.id===ref);
 const hasFile=(item,ref)=>!!fileOf(item,ref)?.digest;
 const hasPDF = (item, ref) => hasFile(item,ref)&&(/\.pdf$/i.test(fileOf(item,ref)?.path||"file.pdf"));
-const headOf = (item) => item.head || ((item.revisions[item.revisions.length - 1] || {}).id || (item.revisions[item.revisions.length - 1] || {}).digest);
+const headOf = (item) => item.head || "";
 const thumbURL = (item) => { const d = headOf(item); return api(`/${hasPDF(item,d)?"api/page":"api/thumbnail"}?item=${encodeURIComponent(item.id)}&digest=${d}&n=1&size=thumb&v=${d}`); };
 
 // thumb is the first page of HEAD, or the type's name where the PDF has no
@@ -692,7 +692,7 @@ function shown(item, key, value) {
   if (f && f.type === "revision") {
     const [id, ref] = (value || "").split("@");
     const other = state.items.find((i) => i.id === id);
-    const r = other && other.revisions.find((x) => (x.id || x.digest) === ref);
+    const r = other && other.revisions.find((x) => x.id === ref);
     return other ? label(state, other) + " @ " + (r ? revisionName(r, false) : ref) : value;
   }
   return f && f.type === "item" ? itemNames(state, value) : value;
@@ -736,13 +736,13 @@ function detail(item) {
   $("new-without-pdf").hidden = !state.capabilities.without_file || item.kind !== "document";
   $("new-without-pdf").href = api("/import/?no_pdf=1&into=" + encodeURIComponent(item.id));
   const papers = papersOf(item);
-  const paper = papers.findIndex((p) => p.some((r) => (r.id || r.digest) === selected.digest));
-  const correction = paper >= 0 && (papers[paper][0].id || papers[paper][0].digest) !== selected.digest;
+  const paper = papers.findIndex((p) => p.some((r) => r.id === selected.digest));
+  const correction = paper >= 0 && papers[paper][0].id !== selected.digest;
   $("detail-rev").textContent = (item.kind === "document" ? "Revision " + (paper + 1) + " of " + papers.length : "Record")
     + (correction ? " · correction" : "") + (selected.digest === item.head ? " · HEAD" : "");
   // New revision is the owner's word, asked each time; a record has none.
   $("new-revision-field").hidden = item.kind !== "document";
-  const chosen = item.revisions.find((r) => (r.id || r.digest) === selected.digest);
+  const chosen = item.revisions.find((r) => r.id === selected.digest);
   if (chosen?.lost) $("detail-rev").textContent += " · file lost";
   // Saving an older revision's fields branches from it and moves HEAD there.
   const branching = selected.digest !== headOf(item);
@@ -771,45 +771,45 @@ function detail(item) {
     say($("tags-message"), "");
   }
   // Revision tags belong to the selected snapshot, with or without a PDF.
-  const rev = item.revisions.find((r) => (r.id || r.digest) === selected.digest);
+  const rev = item.revisions.find((r) => r.id === selected.digest);
   drawOriginals(item, rev);
   $("revision-tags-form").hidden = !rev;
-  if (rev && revisionTagsOf !== item.id + (rev.id || rev.digest) + JSON.stringify(rev.tags || [])) {
-    revisionTagsOf = item.id + (rev.id || rev.digest) + JSON.stringify(rev.tags || []);
+  if (rev && revisionTagsOf !== item.id + rev.id + JSON.stringify(rev.tags || [])) {
+    revisionTagsOf = item.id + rev.id + JSON.stringify(rev.tags || []);
     revisionTags.set(rev.tags || []);
     const n = item.revisions.indexOf(rev) + 1;
-    $("revision-tags-label").textContent = "Revision " + n + "'s own" + ((rev.id || rev.digest) === item.head ? " (HEAD)" : "");
+    $("revision-tags-label").textContent = "Revision " + n + "'s own" + (rev.id === item.head ? " (HEAD)" : "");
     say($("revision-tags-message"), "");
   }
   // Newest revision first, each its corrections above the snapshot that
   // began it.
   const rows = papers.flatMap((p, n) => p.map((r, k) => ({ r, n, first: k === 0 }))).reverse();
   $("revisions").replaceChildren(...rows.map(({ r, n, first }) => {
-    const isHead = (r.id || r.digest) === item.head;
+    const isHead = r.id === item.head;
     const revisionMenu = (event) => openMenu(event, [
-      !isHead ? [{ label: "Make HEAD", onSelect: () => makeHead(item.id, (r.id || r.digest)) }] : [],
+      !isHead ? [{ label: "Make HEAD", onSelect: () => makeHead(item.id, r.id) }] : [],
       item.kind !== "document" ? [] : first
-        ? (n > 0 ? [{ label: "Make correction", title: "Make this revision a correction of the one before", onSelect: () => changePaper("correct", item.id, (r.id || r.digest)) }] : [])
-        : [{ label: "Make new revision", title: "This is a new paper: begin a revision with it", onSelect: () => changePaper("begin", item.id, (r.id || r.digest)) }],
+        ? (n > 0 ? [{ label: "Make correction", title: "Make this revision a correction of the one before", onSelect: () => changePaper("correct", item.id, r.id) }] : [])
+        : [{ label: "Make new revision", title: "This is a new paper: begin a revision with it", onSelect: () => changePaper("begin", item.id, r.id) }],
       r.digest ? [{ label: "Show PDF in Finder", onSelect: () => reveal({ item: item.id, digest: r.digest }) },
         ...(r.originals || []).map((o, n) => ({ label: "Show original " + (n + 1) + " in Finder", onSelect: () => reveal({ item: item.id, original: o.digest }) }))] : [],
       [{ label: "Delete revision…", danger: true, disabled: item.revisions.length < 2,
         title: item.revisions.length < 2 ? "Delete the Item to remove its last revision" : (r.digest ? "Move this revision's PDF to trash" : "Save this revision's metadata in trash"),
-        onSelect: () => deleteRevision(item.id, (r.id || r.digest)) }],
+        onSelect: () => deleteRevision(item.id, r.id) }],
     ]);
-    const li = el("li", { className: "rev" + (first ? "" : " correction"), onclick: () => pick(item.id, (r.id || r.digest)),
+    const li = el("li", { className: "rev" + (first ? "" : " correction"), onclick: () => pick(item.id, r.id),
       oncontextmenu: revisionMenu },
       el("div", { className: "rev-text" },
         el("span", {}, el("strong", {}, first ? "Revision " + (n + 1) : "Correction"), " · " + new Date(r.added).toLocaleDateString(), isHead ? el("span", { className: "tag" }, "HEAD") : null),
-        el("span", { className: "sub", title: (r.id || r.digest) }, r.digest ? (r.source ? r.source + " · " : "") + r.digest.slice(0, 8) : "No PDF"),
+        el("span", { className: "sub", title: r.id }, r.digest ? (r.source ? r.source + " · " : "") + r.digest.slice(0, 8) : "No PDF"),
         (r.tags || []).length ? Object.assign(tagPills(r.tags, true), { className: "tag-pills wrap rev-tags" }) : null),
       !isHead ? el("button", {
         className: "button secondary small-button", type: "button", textContent: "Make HEAD",
-        onclick: (event) => { event.stopPropagation(); makeHead(item.id, (r.id || r.digest)); },
+        onclick: (event) => { event.stopPropagation(); makeHead(item.id, r.id); },
       }) : null,
       el("button", { className: "tool", type: "button", innerHTML: iconSvg("ellipsis"), title: "Revision actions", "aria-label": "Revision actions",
         onclick: (event) => { event.stopPropagation(); revisionMenu(event); } }));
-    if (selected.digest === (r.id || r.digest)) li.classList.add("selected");
+    if (selected.digest === r.id) li.classList.add("selected");
     return li;
   }));
 }
@@ -939,7 +939,7 @@ async function changePaper(how, id, digest) {
 async function deleteRevision(id, digest) {
   const item = state.items.find((i) => i.id === id);
   if (!item || item.revisions.length < 2) return;
-  const n = item.revisions.findIndex((r) => (r.id || r.digest) === digest) + 1;
+  const n = item.revisions.findIndex((r) => r.id === digest) + 1;
   const consequence = "Its data is kept in the tree's trash. A PDF still used by another snapshot stays in place.";
   if (!confirm(`Delete revision ${n} of ${label(state, item)}?\n\n${consequence}`)) return;
   say($("head-message"), "");
@@ -1125,7 +1125,7 @@ reload().then(() => {
   const wanted = state.items.find((i) => i.id === location.hash.slice(1));
   if (wanted) {
     const requested=new URLSearchParams(location.search).get("digest");
-    pick(wanted.id,requested&&wanted.revisions.some(r=>(r.id||r.digest)===requested)?requested:was&&wanted.revisions.some(r=>(r.id||r.digest)===was.digest)?was.digest:headOf(wanted));
+    pick(wanted.id,requested&&wanted.revisions.some(r=>r.id===requested)?requested:was&&wanted.revisions.some(r=>r.id===was.digest)?was.digest:headOf(wanted));
   }
   else render();
   // ?read opens the picked Item straight in the reader, as a link from

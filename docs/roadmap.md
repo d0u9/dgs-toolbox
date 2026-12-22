@@ -71,11 +71,6 @@ has its own implementation plan.
   prints the registry in text. A test checks that the hand-written
   [Action reference](apps/capture/actions.md) names every Action. Markdown, JSON and HTML
   reports and generating the reference from the registry remain deferred.
-- **Configuration migration.** Config decoding is strict, so removing a field
-  breaks every existing config file with an `unknown field` error that does not
-  say what to delete. Removing `capture.route.destinations` broke exactly this
-  way. Either downgrade unknown fields to a warning or recognise and ignore
-  fields known to be retired.
 
 ## Configuration
 
@@ -132,11 +127,6 @@ budgets, saved presets and HEIC GPS export are not part of this first version.
 
 ### Deferred projects
 
-- **Convergence** — types that inherit, conditions as one `if` expression, a
-  rule's paths nesting: built, and in [`index.md`](apps/doc/index.md). What is left is
-  the one-off migration of the real tree. [`convergence.md`](apps/doc/convergence.md)
-  keeps the reasoning.
-
 - **Accounts on a server** — not decided. The same web pages served to several
   people, each seeing and editing only part of the Items.
   - Sign-in with accounts in a YAML file, password hashes only; HTTPS.
@@ -177,8 +167,6 @@ budgets, saved presets and HEIC GPS export are not part of this first version.
 
 ### Additional design work
 
-- Convert existing Outlines and rules. The one-off migration of the real tree
-  belongs to the operator.
 - For recorded paths, decide whether a missing required path field blocks
   import or uses a defined fallback. Defer field-derived storage and attachment
   edits and merge until their contracts are settled.

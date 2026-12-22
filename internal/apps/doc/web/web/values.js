@@ -212,7 +212,7 @@ async function rewrite(event) {
         const swap = (tags) => [...new Set((tags || []).map((t) => from.includes(t) ? to : t))];
         if ((item.tags || []).some((t) => from.includes(t))) await post("/api/items/meta", { item: item.id, tags: swap(item.tags) });
         for (const r of item.revisions) {
-          if ((r.tags || []).some((t) => from.includes(t))) await post("/api/items/meta", { item: item.id, digest: r.id || r.digest, revision_tags: swap(r.tags) });
+          if ((r.tags || []).some((t) => from.includes(t))) await post("/api/items/meta", { item: item.id, digest: r.id, revision_tags: swap(r.tags) });
         }
       } else {
         const now = currentFields(item);

@@ -154,7 +154,7 @@ type caseExportRequest struct {
 
 // casePlan is what exporting a Case into a folder would do: its Items, at
 // the revisions it takes, named by its layout. An entry whose Item is gone
-// stops it, as does anything that stops a View's export.
+// stops it, as does anything that stops an Outline's export.
 func (s server) casePlan(ctx context.Context, request caseExportRequest) (exportPlanJSON, []tree.Item, int, error) {
 	out := exportPlanJSON{Jobs: []export.JobPlan{}, Problems: []string{}}
 	if !filepath.IsAbs(request.Folder) {
@@ -179,7 +179,15 @@ func (s server) casePlan(ctx context.Context, request caseExportRequest) (export
 	if len(items) == 0 && len(missing) == 0 {
 		out.Problems = append(out.Problems, "the Case has no Items to export")
 	}
-	jobs := []export.Job{{Path: filepath.Clean(request.Folder), Views: []view.View{c.View()}}}
+	templates, err := s.documents.LoadTemplates()
+	if err != nil {
+		return out, nil, http.StatusConflict, err
+	}
+	plan, err := c.Plan(items, view.TypesOf(templates))
+	if err != nil {
+		return out, nil, http.StatusConflict, err
+	}
+	jobs := []export.Job{{Path: filepath.Clean(request.Folder), Owner: c.Owner(), Combined: view.Combine(map[string]view.Plan{c.Owner(): plan})}}
 	if out.Jobs, err = export.PlanJobs(ctx, s.documents, jobs, items); err != nil {
 		return out, nil, http.StatusConflict, err
 	}

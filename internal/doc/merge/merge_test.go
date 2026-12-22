@@ -14,6 +14,7 @@ import (
 	"dgs-toolbox/internal/doc/export"
 	"dgs-toolbox/internal/doc/outline"
 	"dgs-toolbox/internal/doc/tree"
+	"dgs-toolbox/internal/doc/tree/treetest"
 	"dgs-toolbox/internal/doc/view"
 )
 
@@ -74,13 +75,25 @@ func put(t *testing.T, root string, item tree.Item, contents ...string) tree.Ite
 		}
 		item.Revisions = append(item.Revisions, tree.Revision{Digest: d, Added: now.Format(time.RFC3339)})
 	}
-	if item.Kind == tree.KindDocument {
-		item.Head = item.Revisions[len(item.Revisions)-1].Digest
-	}
+	item = treetest.Item(item)
 	if err := testStore(t, root).WriteItem(item); err != nil {
 		t.Fatal(err)
 	}
 	return item
+}
+
+// outlineOf is an Outline of one rule, which names passports by file.
+func outlineOf(name, rule, file string) outline.Outline {
+	return outline.Outline{Name: name, Mount: []outline.Assembly{{Rule: rule}},
+		Rules: []view.View{{Name: rule, Folders: []view.Folder{{Name: "IDs", Take: view.Values{"passport"}, File: file}}}}}
+}
+
+func saveOutline(st *tree.Store, name, rule, file string) error {
+	o := outlineOf(name, rule, file)
+	if err := outline.SaveRule(st, "", o.Rules[0], now); err != nil {
+		return err
+	}
+	return outline.Save(st, "", o, now)
 }
 
 func digest(c string) string {
@@ -115,27 +128,20 @@ func TestMergeMatchesAndAdds(t *testing.T) {
 	put(t, sub, tree.Item{ID: "S1", Type: "passport", Kind: tree.KindDocument, Fields: map[string]string{"owner": "EMMA"}, Notes: "renewed in Sydney", Tags: []string{"travel"}, SharedWith: []string{"amy", "tom", "emma"}, Frequent: true, Retired: true, RetiredReason: "moved"}, "new passport")
 	put(t, sub, tree.Item{ID: "S2", Type: "bill", Kind: tree.KindRecord, Fields: map[string]string{"owner": "emma"}}, "bill 1")
 	put(t, sub, tree.Item{ID: "S3", Type: "bill", Kind: tree.KindRecord, Fields: map[string]string{"owner": "tom"}}, "bill 2")
-	if err := outline.Save(testStore(t, sub), "", outline.Outline{Name: "all", Rules: []view.View{{Name: "all", Node: view.Node{Selection: view.Head, File: "{owner}/{type}.{ext}"}}}}, time.Now()); err != nil {
+	if err := saveOutline(testStore(t, sub), "all", "all", "{owner}"); err != nil {
 		t.Fatal(err)
 	}
 
 	src := source(t, sub)
 	p := plan(t, full, src)
-	if len(p.New) != 1 || p.New[0].Item != "S3" || len(p.Changed) != 1 || p.Same != 1 || len(p.Outlines) != 1 || len(p.Conflicts) != 1 {
+	if len(p.New) != 1 || p.New[0].Item != "S3" || len(p.Changed) != 1 || p.Same != 1 || len(p.Outlines) != 1 || len(p.Conflicts) != 0 {
 		t.Fatalf("plan: %+v", p)
 	}
 	c := p.Changed[0]
 	if c.Item != "F1" || c.Head != digest("new passport") || len(c.Digests) != 1 || c.Notes != "renewed in Sydney" || len(c.Tags) != 1 || c.Tags[0] != "travel" || strings.Join(c.SharedWith, ",") != "amy" || !c.Frequent || !c.Retired || c.RetiredReason != "moved" {
 		t.Fatalf("change: %+v", c)
 	}
-	// owner differs in case only in the match, but the fields still differ.
-	if len(p.Conflicts) != 1 || p.Conflicts[0].ID != "fields:F1" {
-		t.Fatalf("conflicts: %+v", p.Conflicts)
-	}
-	if _, err := Apply(context.Background(), testStore(t, full), src, p, nil, time.Now()); err == nil {
-		t.Fatal("applied without a choice")
-	}
-	result, err := Apply(context.Background(), testStore(t, full), src, p, map[string]string{"fields:F1": Ours}, now)
+	result, err := Apply(context.Background(), testStore(t, full), src, p, nil, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +149,7 @@ func TestMergeMatchesAndAdds(t *testing.T) {
 		t.Fatalf("result: %+v", result)
 	}
 	f1, _, err := testStore(t, full).FindItem("F1")
-	if err != nil || f1.Head != digest("new passport") || len(f1.Revisions) != 2 || f1.Fields["owner"] != "emma" || f1.Notes != "renewed in Sydney" || len(f1.Tags) != 2 || f1.Tags[0] != "home" || f1.Tags[1] != "travel" {
+	if err != nil || f1.Head != digest("new passport") || len(f1.Revisions) != 2 || f1.Fields["owner"] != "EMMA" || f1.Notes != "renewed in Sydney" || len(f1.Tags) != 2 || f1.Tags[0] != "home" || f1.Tags[1] != "travel" {
 		t.Fatalf("F1: %v %+v", err, f1)
 	}
 	if strings.Join(f1.SharedWith, ",") != "amy,tom" {
@@ -183,6 +189,9 @@ func TestHeadMovedOnBothSides(t *testing.T) {
 	if len(p.Conflicts) != 1 || p.Conflicts[0].Kind != ConflictHead {
 		t.Fatalf("plan: %+v", p)
 	}
+	if _, err := Apply(context.Background(), testStore(t, full), src, p, nil, time.Now()); err == nil {
+		t.Fatal("applied without a choice")
+	}
 	if _, err := Apply(context.Background(), testStore(t, full), src, p, map[string]string{"head:F1": Theirs}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +207,7 @@ func TestHeads(t *testing.T) {
 		for _, d := range ds {
 			it.Revisions = append(it.Revisions, tree.Revision{Digest: d})
 		}
-		return it
+		return treetest.Item(it)
 	}
 	for _, c := range []struct {
 		ours, theirs tree.Item
@@ -310,9 +319,9 @@ func TestMergeRefusesDanglingReplacement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := tree.Item{ID: id, Type: "passport", Kind: tree.KindDocument, Fields: map[string]string{"owner": "alex"},
+	s := treetest.Item(tree.Item{ID: id, Type: "passport", Kind: tree.KindDocument, Fields: map[string]string{"owner": "alex"},
 		Revisions: []tree.Revision{{Digest: digest("a"), Added: now.Format(time.RFC3339)}}, Head: digest("a"),
-		SupersededBy: "20990101-ghost"}
+		SupersededBy: "20990101-ghost"})
 	p := plan(t, root, Source{Items: []tree.Item{s}, Templates: []Template{}})
 	found := false
 	for _, problem := range p.Problems {
@@ -332,8 +341,8 @@ func TestNewOutlineChangingASharedRuleIsAConflict(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	must(outline.Save(testStore(t, full), "", outline.Outline{Name: "phone", Rules: []view.View{{Name: "ids", Node: view.Node{Selection: view.Head, File: "{owner}.{ext}"}}}}, time.Now()))
-	must(outline.Save(testStore(t, sub), "", outline.Outline{Name: "kindle", Rules: []view.View{{Name: "ids", Node: view.Node{Selection: view.Head, File: "ids/{owner}.{ext}"}}}}, time.Now()))
+	must(saveOutline(testStore(t, full), "phone", "ids", "{owner}"))
+	must(saveOutline(testStore(t, sub), "kindle", "ids", "ids-{owner}"))
 	p := plan(t, full, source(t, sub))
 	if len(p.Outlines) != 0 || len(p.Conflicts) != 1 || p.Conflicts[0].ID != "outline:kindle" {
 		t.Fatalf("plan: %+v", p)
@@ -467,12 +476,10 @@ func TestChoosingTheirsForNewAndExistingOutlines(t *testing.T) {
 			if sameName {
 				name = "alice"
 			}
-			ours := outline.Outline{Name: "alice", Rules: []view.View{{Name: "ids", Node: view.Node{Selection: view.Head, File: "{owner}.{ext}"}}}}
-			theirs := outline.Outline{Name: name, Rules: []view.View{{Name: "ids", Node: view.Node{Selection: view.Head, File: "ids/{owner}.{ext}"}}}}
-			if err := outline.Save(testStore(t, full), "", ours, now); err != nil {
+			if err := saveOutline(testStore(t, full), "alice", "ids", "{owner}"); err != nil {
 				t.Fatal(err)
 			}
-			if err := outline.Save(testStore(t, sub), "", theirs, now); err != nil {
+			if err := saveOutline(testStore(t, sub), name, "ids", "ids-{owner}"); err != nil {
 				t.Fatal(err)
 			}
 			src := source(t, sub)
@@ -491,7 +498,7 @@ func TestChoosingTheirsForNewAndExistingOutlines(t *testing.T) {
 			for _, o := range outlines {
 				if o.Name == name {
 					found = true
-					if o.Rules[0].File != "ids/{owner}.{ext}" {
+					if o.Rules[0].Folders[0].File != "ids-{owner}" {
 						t.Fatalf("%+v", o)
 					}
 				}
@@ -500,5 +507,28 @@ func TestChoosingTheirsForNewAndExistingOutlines(t *testing.T) {
 				t.Fatal("chosen Outline missing")
 			}
 		})
+	}
+}
+
+// An export of an older revision alone comes back as that revision says, not
+// with the fields of the HEAD it left behind.
+func TestFromTargetWithoutHeadReadsTheRevisionItHas(t *testing.T) {
+	full := newTree(t, passport)
+	it := put(t, full, tree.Item{ID: "F1", Type: "passport", Kind: tree.KindDocument, Fields: map[string]string{"owner": "emma", "number": "new"}}, "a", "b")
+	it.Revisions[0].Fields = map[string]string{"owner": "emma", "number": "old"}
+	target := t.TempDir()
+	ep, err := export.Compute(context.Background(), target, []string{"expired"}, []view.File{{Path: "old.pdf", Item: "F1", Digest: digest("a"), Revision: 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := export.Apply(context.Background(), testStore(t, full), target, []string{"expired"}, ep, []tree.Item{it}, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	src, err := FromTarget(target, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := src.Items[0]; got.Head != digest("a") || got.Fields["number"] != "old" || got.CurrentFields()["number"] != "old" {
+		t.Fatalf("got %+v", got)
 	}
 }

@@ -232,7 +232,7 @@ func ByItem() Layout
 ```go
 package tree
 
-// Marker retains the legacy bytes when Layout is absent.
+// Marker is the content of the marker file.
 type Marker struct {
 	Version int `yaml:"version"`
 	CreatedAt string `yaml:"created_at"`
@@ -308,7 +308,7 @@ func (s *Store) WriteItem(item Item) error
 
 ## In place
 
-Doc 2.0: a large change, developed on its own branch.
+Doc 2.0.
 
 Its aim is in [Doc 2.0](v2.md#aim).
 
@@ -475,14 +475,13 @@ revisions:
 
 See the [Doc backlog](../../roadmap.md#doc).
 
-### Independent Outline format and file sizes
+### Choosing at init, and file sizes
 
 At init, `--layout=in-place` selects recorded paths; omitting it selects by
-Item. `--outlines=paths|folders` selects Doc 1 rules or folder skeletons independently,
-with paths as the default. The page's Initialize form offers both settings. The
-marker omits default choices, preserving the original marker bytes.
+Item. The page's Initialize form offers the same choice. The marker omits the
+default.
 
 Revisions and retained originals may record `size` in bytes beside `digest`.
 Imports write it; field corrections preserve it; recording changed content
-writes its new size. Moved-file lookup hashes only matching-size candidates.
-Old sidecars without a size retain the complete-search fallback.
+writes its new size. Moved-file lookup hashes only matching-size candidates,
+so a file without a recorded size is reported missing, not moved.

@@ -118,10 +118,9 @@ type sourceFileJSON struct {
 }
 
 type stateJSON struct {
-	Capabilities   tree.Capabilities `json:"capabilities"`
-	OutlineVersion int               `json:"outlines"`
-	KeepOriginal   bool              `json:"keepOriginal"`
-	Root           string            `json:"root"`
+	Capabilities tree.Capabilities `json:"capabilities"`
+	KeepOriginal bool              `json:"keepOriginal"`
+	Root         string            `json:"root"`
 	// Name is the tree's name in doc.trees, empty for --root or the working
 	// directory.
 	Name string `json:"name"`
@@ -239,10 +238,6 @@ func Handler(settings Settings) http.Handler {
 		mux.Handle("GET /"+page, http.RedirectHandler("/"+page+"/", http.StatusFound))
 		mux.Handle("GET /"+page+"/", http.StripPrefix("/"+page+"/", pageHandler(serve, page+".html")))
 	}
-	// Views and Targets became Outlines.
-	for _, page := range []string{"views", "targets"} {
-		mux.Handle("GET /"+page+"/", http.RedirectHandler("/outlines/", http.StatusFound))
-	}
 	mux.Handle("GET /{$}", http.RedirectHandler("/browse/", http.StatusFound))
 	mux.Handle("GET /", serve)
 	return webui.Guard(mux, false)
@@ -294,8 +289,6 @@ func (s server) api() http.Handler {
 	mux.HandleFunc("POST /api/items/delete", s.deleteItem)
 	mux.HandleFunc("POST /api/outlines/group", s.outlineGroup)
 	mux.HandleFunc("POST /api/outlines/explain", s.outlineExplain)
-	mux.HandleFunc("POST /api/rules/layout", s.ruleLayout)
-	mux.HandleFunc("POST /api/rules/if", s.ruleIf)
 	mux.HandleFunc("POST /api/snapshots/take", s.snapshotTake)
 	mux.HandleFunc("POST /api/snapshots/names", s.snapshotNames)
 	mux.HandleFunc("POST /api/export/plan", s.exportPlan)
@@ -330,7 +323,6 @@ func (s server) state(w http.ResponseWriter, _ *http.Request) {
 	if err := s.requireTree(); err == nil {
 		out.Tree = true
 		out.Capabilities = s.documents.Capabilities()
-		out.OutlineVersion = s.documents.OutlineVersion()
 		if out.Templates, err = s.templates(); err != nil {
 			problems = append(problems, err.Error())
 			out.Templates = []tree.Template{}

@@ -1,7 +1,10 @@
 # Convergence
 
 **State: built.** The design is in [`index.md`](index.md); this keeps how it
-was reached. The Rules page draws children as nested if blocks.
+was reached. Section 3, rules as nested paths, was replaced by the folders of
+[Doc 2.0](v2.md#outlines). Section 1 stands. Section 2 stands but for its
+syntax: conditions are written with `==`, `!=`, `~`, `in`, `has()`, `&&`, `||`
+and `!`, as [Rules](index.md#rules) describes.
 
 The model has grown one feature at a time: a rule gained `query`, `exclude`,
 `query_types`, `exclude_types`, `skip`, then `layouts` with `when`. Templates
@@ -185,8 +188,6 @@ children:
   - if: type is translation        # left out: no path
   - path: other                    # else
 ```
-
-Open: how the Rules page edits nested children. Decided when section 3 is built.
 
 ## Migration
 

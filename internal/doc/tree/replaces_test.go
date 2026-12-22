@@ -7,7 +7,7 @@ import (
 )
 
 // A Template's replaces names what a replacing Item shares with the old one;
-// left out, a licence needs only its owner and a visa keeps owner and country.
+// left out, it shares its owner.
 func TestReplacesByTemplate(t *testing.T) {
 	s := inPlaceStore(t)
 	licence := "type: licence\nkind: document\nfields:\n  - key: owner\n    required: true\n  - key: country\n    type: country\n"
@@ -17,7 +17,7 @@ func TestReplacesByTemplate(t *testing.T) {
 		}
 	}
 	write("licence.yaml", licence)
-	write("visa.yaml", strings.Replace(licence, "licence", "visa", 1))
+	write("visa.yaml", strings.Replace(licence, "licence", "visa", 1)+"replaces: [owner, country]\n")
 	for _, it := range []Item{
 		{ID: "LICENCE", Type: "licence", Kind: KindDocument, Fields: map[string]string{"owner": "alice", "country": "CN"}},
 		{ID: "VISA", Type: "visa", Kind: KindDocument, Fields: map[string]string{"owner": "alice", "country": "AU"}},

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"dgs-toolbox/internal/doc/tree"
+	"dgs-toolbox/internal/doc/tree/treetest"
 )
 
 func newTree(t *testing.T, ids ...string) string {
@@ -24,8 +25,8 @@ func newTree(t *testing.T, ids ...string) string {
 
 func write(t *testing.T, root, id, value string) {
 	t.Helper()
-	item := tree.Item{ID: id, Type: "bill", Kind: "record", Fields: map[string]string{"issuer": value},
-		Revisions: []tree.Revision{{ID: "r1", Added: "2026-01-01"}}}
+	item := treetest.Item(tree.Item{ID: id, Type: "bill", Kind: "record", Fields: map[string]string{"issuer": value},
+		Revisions: []tree.Revision{{ID: "r1", Added: "2026-01-01"}}})
 	if err := testStore(t, root).WriteItem(item); err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +135,7 @@ func TestInPlaceCacheRebuildPreservesPaths(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	item := tree.Item{ID: "alice", Type: "id_card", Revisions: []tree.Revision{{Digest: "digest", Path: "Books/card.pdf"}}}
+	item := treetest.Item(tree.Item{ID: "alice", Type: "id_card", Revisions: []tree.Revision{{Digest: "digest", Path: "Books/card.pdf"}}})
 	if err := st.WriteItem(item); err != nil {
 		t.Fatal(err)
 	}

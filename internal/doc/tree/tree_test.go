@@ -321,7 +321,7 @@ func TestTrashMovesTheItem(t *testing.T) {
 	if err := Init(root, now); err != nil {
 		t.Fatal(err)
 	}
-	item := Item{ID: "A", Type: "id_card", Kind: KindRecord, Revisions: []Revision{{Digest: "d"}}}
+	item := settled(Item{ID: "A", Type: "id_card", Kind: KindRecord, Revisions: []Revision{{Digest: "d"}}})
 	if err := os.MkdirAll(filepath.Dir(testStoreAt(root).Sidecar("A")), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -348,7 +348,7 @@ func TestTrashMovesTheItem(t *testing.T) {
 
 func TestTrashRevisionMovesPDFAndUpdatesHead(t *testing.T) {
 	root := newTree(t)
-	item := Item{ID: "A", Type: "card", Kind: KindDocument, Head: "new", Revisions: []Revision{{Digest: "old"}, {Digest: "new"}}}
+	item := settled(Item{ID: "A", Type: "card", Kind: KindDocument, Head: "new", Revisions: []Revision{{Digest: "old"}, {Digest: "new"}}})
 	if err := testStoreAt(root).WriteItem(item); err != nil {
 		t.Fatal(err)
 	}
@@ -469,17 +469,6 @@ func TestRecordExportsWritesEachItemOnce(t *testing.T) {
 	}
 }
 
-func TestInsertByTimeKeepsHistoryOrdered(t *testing.T) {
-	history := []HistoryEvent{{At: "2026-01-01T00:00:00Z", Action: "a"}, {At: "2026-03-01T00:00:00Z", Action: "c"}}
-	got := insertByTime(history, HistoryEvent{At: "2026-02-01T10:00:00+10:00", Action: "b"})
-	if len(got) != 3 || got[1].Action != "b" {
-		t.Fatalf("got %+v", got)
-	}
-	if got = insertByTime(got, HistoryEvent{At: "bad", Action: "z"}); got[3].Action != "z" {
-		t.Fatalf("unreadable time not last: %+v", got)
-	}
-}
-
 func TestSetFrequentRecordsOnlyChanges(t *testing.T) {
 	root := newTree(t)
 	if err := testStoreAt(root).WriteItem(Item{ID: "A", Type: "card", Kind: KindDocument}); err != nil {
@@ -494,15 +483,6 @@ func TestSetFrequentRecordsOnlyChanges(t *testing.T) {
 	item, _, _ := testStoreAt(root).FindItem("A")
 	if item.Frequent || len(item.History) != 2 || item.History[0].Action != "mark_frequent" || item.History[1].Action != "unmark_frequent" {
 		t.Fatalf("item: %+v", item)
-	}
-}
-
-func TestTimelineAddsImportsOlderSidecarsLack(t *testing.T) {
-	item := Item{ID: "A", Revisions: []Revision{{Digest: "x", Added: "2026-01-01T00:00:00Z"}, {Digest: "y", Added: "2026-03-01T00:00:00Z"}},
-		History: []HistoryEvent{{At: "2026-02-01T00:00:00Z", Action: "edit_notes"}, {At: "2026-03-01T00:00:00Z", Action: "import_revision", Digest: "y"}}}
-	got := Timeline(item)
-	if len(got) != 3 || got[0].Action != "import" || got[0].Digest != "x" || got[1].Action != "edit_notes" {
-		t.Fatalf("timeline: %+v", got)
 	}
 }
 
@@ -550,7 +530,7 @@ func TestSetRetiredKeepsReasonAndHistory(t *testing.T) {
 
 func TestSetSharedWith(t *testing.T) {
 	root := newTree(t)
-	if err := testStoreAt(root).WriteItem(Item{ID: "A", Type: "letter", Kind: KindRecord, Fields: map[string]string{"owner": "alex"}}); err != nil {
+	if err := testStoreAt(root).WriteItem(settled(Item{ID: "A", Type: "letter", Kind: KindRecord, Fields: map[string]string{"owner": "alex"}, Revisions: []Revision{{Digest: "d"}}})); err != nil {
 		t.Fatal(err)
 	}
 	at := time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC)
@@ -577,8 +557,8 @@ func TestSetSharedWith(t *testing.T) {
 
 func TestRevisionTagsAreTheRevisionsOwn(t *testing.T) {
 	root := newTree(t)
-	item := Item{ID: "A", Type: "card", Kind: KindDocument, Tags: []string{"home"}, Head: "y",
-		Revisions: []Revision{{Digest: "x"}, {Digest: "y"}}}
+	item := settled(Item{ID: "A", Type: "card", Kind: KindDocument, Tags: []string{"home"}, Head: "y",
+		Revisions: []Revision{{Digest: "x"}, {Digest: "y"}}})
 	if err := testStoreAt(root).WriteItem(item); err != nil {
 		t.Fatal(err)
 	}
@@ -589,9 +569,6 @@ func TestRevisionTagsAreTheRevisionsOwn(t *testing.T) {
 	}
 	if strings.Join(got.Tags, ",") != "home" || strings.Join(got.Revisions[0].Tags, ",") != "reissued,home" || len(got.Revisions[1].Tags) != 0 {
 		t.Fatalf("tags: %+v", got)
-	}
-	if strings.Join(got.TagsAt("x"), ",") != "home,reissued" || strings.Join(got.TagsAt("y"), ",") != "home" {
-		t.Fatalf("TagsAt: %v %v", got.TagsAt("x"), got.TagsAt("y"))
 	}
 	if len(got.History) != 1 || got.History[0].Action != "edit_revision_tags" || got.History[0].Digest != "x" {
 		t.Fatalf("history: %+v", got.History)

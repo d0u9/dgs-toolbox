@@ -5,10 +5,11 @@ import (
 	"testing"
 
 	"dgs-toolbox/internal/doc/tree"
+	"dgs-toolbox/internal/doc/tree/treetest"
 )
 
 func item(id, typ string, fields map[string]string) tree.Item {
-	return tree.Item{ID: id, Type: typ, Fields: fields, Revisions: []tree.Revision{{Digest: id + "d"}}}
+	return treetest.Item(tree.Item{ID: id, Type: typ, Fields: fields, Revisions: []tree.Revision{{Digest: id + "d"}}})
 }
 
 func TestHolds(t *testing.T) {

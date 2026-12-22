@@ -2,6 +2,7 @@ package tree_test
 
 import (
 	"dgs-toolbox/internal/doc/tree"
+	"dgs-toolbox/internal/doc/tree/treetest"
 	"os"
 	"testing"
 	"time"
@@ -13,12 +14,12 @@ func TestVisaSupersession(t *testing.T) {
 	if err := tree.Init(root, now); err != nil {
 		t.Fatal(err)
 	}
-	visa := "type: visa\nkind: record\nfields:\n  - key: owner\n    required: true\n  - key: country\n    type: country\n"
+	visa := "type: visa\nkind: record\nfields:\n  - key: owner\n    required: true\n  - key: country\n    type: country\nreplaces: [owner, country]\n"
 	if err := os.WriteFile(testStore(t, root).TemplatePath("visa"), []byte(visa), 0600); err != nil {
 		t.Fatal(err)
 	}
 	put := func(id, owner, country string) tree.Item {
-		it := tree.Item{ID: id, Type: "visa", Kind: tree.KindRecord, Fields: map[string]string{"owner": owner, "country": country}, Revisions: []tree.Revision{{ID: "snapshot-" + id, Snapshot: true, Fields: map[string]string{"number": id}}}}
+		it := treetest.Item(tree.Item{ID: id, Type: "visa", Kind: tree.KindRecord, Fields: map[string]string{"owner": owner, "country": country}, Revisions: []tree.Revision{{ID: "snapshot-" + id, Fields: map[string]string{"number": id}}}})
 		if err := testStore(t, root).WriteItem(it); err != nil {
 			t.Fatal(err)
 		}

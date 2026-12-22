@@ -13,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"dgs-toolbox/internal/doc/expr"
 	"dgs-toolbox/internal/doc/tree"
 )
 
@@ -21,7 +20,7 @@ import (
 // when it is a span.
 const DateField = "date"
 
-// File is one PDF a View places.
+// File is one PDF placed.
 type File struct {
 	Number     int    `json:"number,omitempty"`
 	NumberName string `json:"numberName,omitempty"`
@@ -30,10 +29,10 @@ type File struct {
 	Digest     string `json:"digest"`
 	// Revision counts from 1, in the order the Item's revisions were added.
 	Revision int `json:"revision"`
-	// View is the View that placed the file, set when Views are combined.
+	// View is the rule or Snapshot that placed the file, set when combined;
+	// an export sets the Outline or Case instead.
 	View string `json:"view,omitempty"`
-	// Node is the rule node that placed it: "" for the rule, 2.1 for its
-	// second child's first.
+	// Node is the folder that placed it.
 	Node string `json:"node,omitempty"`
 }
 
@@ -45,13 +44,6 @@ type Missing struct {
 	Keys     []string `json:"keys"`
 	// Fields are the Item fields that, filled in, supply Keys.
 	Fields []string `json:"fields"`
-	// Unordered are the orders the Item has a name for that the order
-	// does not list: order to name. UnorderedAt is the node each order
-	// is in: "" for the rule, 2.1 for its second child's first.
-	Unordered   map[string]string `json:"unordered,omitempty"`
-	UnorderedAt map[string]string `json:"unorderedAt,omitempty"`
-	// Node is the rule node that would place it, as File's.
-	Node string `json:"node,omitempty"`
 }
 
 // Clash is a path more than one PDF would land on.
@@ -60,7 +52,7 @@ type Clash struct {
 	Files []File `json:"files"`
 }
 
-// Plan is where a View puts every PDF it selects. It is complete — an export
+// Plan is where a rule puts every PDF it selects. It is complete — an export
 // may write it — only when Missing and Clashes are both empty.
 type Plan struct {
 	Files   []File    `json:"files"`
@@ -202,17 +194,14 @@ func KeysOf(item tree.Item, revision int) map[string]string {
 	return keys
 }
 
-// Follow adds, for each key whose value links to another Item — an Item ID,
+// FollowAt adds, for each key whose value links to another Item — an Item ID,
 // or <item-id>@<revision> — that Item's keys under the key's name:
 // original.level is the level of the revision original names, and an Item
-// ID alone stands for its current revision; of several IDs, the first is
-// followed, as FollowAt can change. A link to an Item not in items
-// adds nothing, so a layout using it finds the key missing.
-func Follow(keys map[string]string, items map[string]tree.Item) { FollowAt(keys, items, "") }
-
-// FollowAt is Follow, except that a key linking several Items, one of them
-// at, follows at: inside a folder made per anchor, a ticket about two trips
-// takes about.* from the trip whose folder it is in.
+// ID alone stands for its current revision. A link to an Item not in items
+// adds nothing, so a layout using it finds the key missing. Of several IDs,
+// at is followed when it is one of them, else the first: inside a folder made
+// per anchor, a ticket about two trips takes about.* from the trip whose
+// folder it is in.
 func FollowAt(keys map[string]string, items map[string]tree.Item, at string) {
 	for key, value := range maps.Clone(keys) {
 		id, ref, ok := tree.SplitRevisionLink(value)
@@ -234,7 +223,7 @@ func FollowAt(keys map[string]string, items map[string]tree.Item, at string) {
 			ref = linked.Current()
 		}
 		for i, rev := range linked.Revisions {
-			if rev.Ref() != ref && !(rev.ID == "" && rev.Digest == ref) {
+			if rev.Ref() != ref {
 				continue
 			}
 			for k, v := range KeysOf(linked, i+1) {
@@ -242,29 +231,6 @@ func FollowAt(keys map[string]string, items map[string]tree.Item, at string) {
 			}
 		}
 	}
-}
-
-// Inherit gives keys, for each key they lack, the value a link field's
-// Item has, as Follow added it: with links [original], a translation
-// without a level takes original.level. The first link having it wins.
-func Inherit(keys map[string]string, links []string) { inherit(keys, links) }
-
-// inherit is Inherit, returning each key it gave and the link it came by.
-func inherit(keys map[string]string, links []string) map[string]string {
-	from := map[string]string{}
-	for _, link := range links {
-		for k, v := range maps.Clone(keys) {
-			base, ok := strings.CutPrefix(k, link+".")
-			if !ok || strings.Contains(base, ".") {
-				continue
-			}
-			if _, has := keys[base]; !has {
-				keys[base] = v
-				from[base] = link
-			}
-		}
-	}
-	return from
 }
 
 // FieldsFor is the Item fields that supply keys, in order and once each:
@@ -279,10 +245,8 @@ func FieldsFor(keys []string) []string {
 		}
 		// original.level is filled by the field original.
 		k, _, _ = strings.Cut(k, ".")
-		if strings.HasPrefix(k, "type:") || strings.Contains(k, "|") || strings.HasPrefix(k, "{") {
-			// A type's name comes from its Template, and alternatives and
-			// a braced order key such as {about.address} name an order,
-			// not an Item field.
+		if strings.HasPrefix(k, "type:") {
+			// A type's name comes from its Template, not an Item field.
 			continue
 		}
 		if !seen[k] {
@@ -364,247 +328,66 @@ func (t Types) Field(typ, key string) (tree.Field, bool) {
 	return tree.Field{}, false
 }
 
-// Build computes v's plan over items. Items are taken in ID order and a
-// document's revisions in the order they were added, so the same state always
-// gives the same plan, numbering included. Paths are compared ignoring case,
-// as the file systems a Target usually lives on do.
-func Build(v View, items []tree.Item, types Types) (Plan, error) {
-	if v.Folders != nil {
-		r, err := BuildFolders(v.Folders, items, types, v.Defaults, nil, "", map[string]bool{}, map[string]map[int]string{}, time.Now())
-		return r.Plan, err
-	}
-	plan, _, err := build(v, items, types, "")
-	return plan, err
+// Build computes the plan of the rule v alone, as it stands at now.
+func Build(v View, items []tree.Item, types Types, now time.Time) (Plan, error) {
+	built, err := BuildFolders(v.Folders, items, types, v.Defaults, nil, "", map[string]bool{}, map[string]map[int]string{}, now)
+	return built.Plan, err
 }
 
-// build is Build, also explaining each revision with a PDF of the Item
-// watch as it goes: what it asked, what it chose, and what it wrote.
-func build(v View, items []tree.Item, types Types, watch string) (Plan, []Explanation, error) {
-	if err := v.Validate(); err != nil {
-		return Plan{}, nil, err
+// BuildNamed names HEAD of each Item by one layout, which numbers nothing:
+// PDFs landing on one path are told apart by _01, _02. Items are taken in
+// ID order, so the same state gives the same names.
+func BuildNamed(layout string, items []tree.Item, types Types) (Plan, error) {
+	parsed, err := ParseName(layout)
+	if err != nil {
+		return Plan{}, err
 	}
-	layouts := map[string]Layout{}
-	conditions := map[string]expr.Expr{}
-	_ = v.walk(func(_ string, n Node, layout string, _ []Node) error {
-		if layout != "" {
-			layouts[layout], _ = Parse(layout)
-		}
-		if n.If != "" {
-			conditions[n.If] = expr.MustParse(n.If)
-		}
-		return nil
-	})
-	// meets reports whether e meets n's If, and the person it was asked
-	// as when only an Item shared with them does, with the env that held.
-	meets := func(n Node, e env) (bool, string, env) {
-		if n.If == "" {
-			return true, "", e
-		}
-		if conditions[n.If].Eval(e) {
-			return true, "", e
-		}
-		if !v.Shared || n.If != v.If {
-			return false, "", e
-		}
-		for _, person := range e.item.SharedWith {
-			shared := e
-			shared.keys = maps.Clone(e.keys)
-			shared.keys["owner"] = person
-			if conditions[n.If].Eval(shared) {
-				return true, person, shared
-			}
-		}
-		return false, "", e
-	}
-	check := func(n Node, e env) *expr.Check {
-		if n.If == "" {
-			return nil
-		}
-		c := expr.Explain(conditions[n.If], e)
-		return &c
-	}
-	var explained []*Explanation
-	sorted := append([]tree.Item(nil), items...)
-	sort.Slice(sorted, func(i, j int) bool { return sorted[i].ID < sorted[j].ID })
-
 	byID := make(map[string]tree.Item, len(items))
 	for _, item := range items {
 		byID[item.ID] = item
 	}
+	sorted := slices.Clone(items)
+	sort.Slice(sorted, func(i, j int) bool { return sorted[i].ID < sorted[j].ID })
 	plan := Plan{Files: []File{}, Missing: []Missing{}, Clashes: []Clash{}}
 	var placed []File
-	next := &nextNumbers{orders: map[string]*nextOrder{}}
+	landed := map[string]int{}
 	for _, item := range sorted {
-		current := item.Current()
-		latest := item.Latest()
-		for i, rev := range item.Revisions {
-			if rev.Digest == "" {
-				continue
-			}
-			var x *Explanation
-			if item.ID == watch {
-				x = &Explanation{Rule: v.Name, Item: item.ID, Digest: rev.Digest, Revision: i + 1}
-				explained = append(explained, x)
-			}
-			// An earlier snapshot of a revision is a correction made since.
-			if !latest[rev.Ref()] {
-				if x != nil {
-					x.Result = NotLatest
-				}
-				continue
-			}
-			keys := KeysOf(item, i+1)
-			for lang, name := range types.Names(keys["type"]) {
-				keys["type:"+lang] = name
-			}
-			types.nameValues(keys)
-			Follow(keys, byID)
-			for k, t := range maps.Clone(keys) {
-				// original.type:zh, the linked Item's type in a language.
-				if strings.HasSuffix(k, ".type") {
-					for lang, name := range types.Names(t) {
-						keys[k+":"+lang] = name
-					}
-				}
-			}
-			inherited := inherit(keys, v.Inherit)
-			e := env{keys: keys, tags: item.TagsAt(rev.Ref()), item: item, types: types}
-			ok, as, held := meets(v.Node, e)
-			if x != nil {
-				x.If, x.SharedAs = check(v.Node, held), as
-			}
-			if !ok {
-				if x != nil {
-					x.Result = NotSelected
-				}
-				continue
-			}
-			// Down the first child met at each level, keeping the path,
-			// file and default the deepest node sets.
-			node, path, file, fallback := v.Node, []string{}, v.File, v.Default
-			scopes := []scope{{v.Node, ""}}
-			if v.Path != "" {
-				path = append(path, strings.Trim(v.Path, "/"))
-			}
-			out, where := false, ""
-			for {
-				next := -1
-				for c, child := range node.Children {
-					ok, as, held := meets(child, e)
-					if x != nil {
-						x.Branches = append(x.Branches, Branch{Where: where + strconv.Itoa(c+1), If: check(child, held), SharedAs: as, Took: ok})
-					}
-					if ok {
-						next = c
-						break
-					}
-				}
-				if next < 0 {
-					break
-				}
-				node, where = node.Children[next], where+strconv.Itoa(next+1)+"."
-				scopes = append(scopes, scope{node, strings.TrimSuffix(where, ".")})
-				if node.Out() {
-					out = true
-					break
-				}
-				if node.Path != "" {
-					path = append(path, strings.Trim(node.Path, "/"))
-				}
-				if node.File != "" {
-					file = node.File
-				}
-				if node.Default != nil {
-					fallback = node.Default
-				}
-			}
-			if out {
-				if x != nil {
-					x.Result = LeftOut
-				}
-				continue
-			}
-			// The deepest node that says which revisions it places decides.
-			selection := v.Selection
-			for _, sc := range scopes {
-				if sc.Node.Selection != "" {
-					selection = sc.Node.Selection
-				}
-			}
-			if selection == Head && rev.Ref() != current {
-				if x != nil {
-					x.Result = NotHead
-				}
-				continue
-			}
-			layout := strings.Join(append(path, file), "/")
-			nodes := make([]Node, len(scopes))
-			for i, sc := range scopes {
-				nodes[i] = sc.Node
-			}
-			r := renderer{keys: keys, fallback: fallback, scopes: scopes, writers: counterWriters(nodes), next: next}
-			if x != nil {
-				r.record, r.from, x.Layout = true, inherited, layout
-			}
-			name := r.render(layouts[layout])
-			if x != nil {
-				x.Steps = r.steps
-			}
-			if len(r.lacking) > 0 || len(r.unordered) > 0 {
-				plan.Missing = append(plan.Missing, Missing{Item: item.ID, Digest: rev.Ref(), Revision: i + 1, Keys: r.lacking, Fields: FieldsFor(r.lacking), Unordered: r.unordered, UnorderedAt: r.unorderedAt, Node: strings.TrimSuffix(where, ".")})
-				if x != nil {
-					x.Result, x.Lacking = Lacking, slices.Clone(r.lacking)
-					for _, order := range slices.Sorted(maps.Keys(r.unordered)) {
-						x.Lacking = append(x.Lacking, "a number for "+r.unordered[order]+" in order "+order)
-					}
-				}
-				continue
-			}
-			if x != nil {
-				x.Result, x.placed = Placed, len(placed)
-			}
-			placed = append(placed, File{Path: name, Item: item.ID, Digest: rev.Digest, Revision: i + 1, Node: strings.TrimSuffix(where, ".")})
+		n := slices.IndexFunc(item.Revisions, func(r tree.Revision) bool { return r.Ref() == item.Current() })
+		if n < 0 || item.Revisions[n].Digest == "" {
+			continue
 		}
-	}
-
-	// Names numbered after their lists get their numbers now that all are met.
-	next.settle()
-	for i := range placed {
-		placed[i].Path = next.fill(placed[i].Path)
-	}
-	for _, x := range explained {
-		fillSteps(x.Steps, next)
-	}
-
-	groups := map[string][]int{}
-	var order []string
-	for i, f := range placed {
-		k := strings.ToLower(f.Path)
-		if _, ok := groups[k]; !ok {
-			order = append(order, k)
+		digest := item.Revisions[n].Digest
+		name, lacking := parsed.render(types.keysOf(item, n+1, byID, ""))
+		if len(lacking) > 0 {
+			plan.Missing = append(plan.Missing, Missing{Item: item.ID, Digest: digest, Revision: n + 1, Keys: lacking, Fields: FieldsFor(lacking)})
+			continue
 		}
-		groups[k] = append(groups[k], i)
-	}
-	if v.Dedupe == DedupeNumber {
-		for _, k := range order {
-			for n, i := range groups[k][1:] {
-				placed[i].Path = numbered(placed[i].Path, n+1)
-			}
+		key := strings.ToLower(name)
+		if landed[key] > 0 {
+			name = numbered(name, landed[key])
 		}
-	}
-	out := make([]Explanation, 0, len(explained))
-	for _, x := range explained {
-		if x.Result == Placed {
-			x.Path = placed[x.placed].Path
-		}
+		landed[key]++
+		placed = append(placed, File{Path: name, Item: item.ID, Digest: digest, Revision: n + 1})
 	}
 	plan.Files, plan.Clashes = separate(placed)
 	sort.Slice(plan.Files, func(i, j int) bool { return plan.Files[i].Path < plan.Files[j].Path })
-	for _, x := range explained {
-		x.clashIn(plan.Clashes)
-		out = append(out, *x)
+	return plan, nil
+}
+
+// keysOf is KeysOf with the links followed, a link naming anchor among
+// others following it, and type and select values in each language.
+func (t Types) keysOf(item tree.Item, revision int, items map[string]tree.Item, anchor string) map[string]string {
+	keys := KeysOf(item, revision)
+	FollowAt(keys, items, anchor)
+	for key, typ := range maps.Clone(keys) {
+		if isType(key) {
+			for lang, name := range t.Names(typ) {
+				keys[key+":"+lang] = name
+			}
+		}
 	}
-	return plan, out, nil
+	t.nameValues(keys)
+	return keys
 }
 
 // separate splits files into those with a path of their own and the
@@ -657,19 +440,17 @@ func separate(files []File) ([]File, []Clash) {
 	return kept, clashes
 }
 
-// Combined is several Views planned into one Target together.
+// Combined is several parts, rules and Snapshots, planned into one tree.
 type Combined struct {
-	// Plans are each View's own plan, by View name, their files marked with
-	// the View.
+	// Plans are each part's own plan, by its name, their files marked with it.
 	Plans map[string]Plan `json:"plans"`
-	// Files are every View's files that have a path of their own.
+	// Files are every part's files that have a path of their own.
 	Files []File `json:"files"`
-	// Clashes are paths wanted by files of different Views.
+	// Clashes are paths wanted by files of different parts.
 	Clashes []Clash `json:"clashes"`
 }
 
-// Complete reports whether every View is complete and no two Views want
-// one path.
+// Complete reports whether every part is complete and no two want one path.
 func (c Combined) Complete() bool {
 	for _, p := range c.Plans {
 		if !p.Complete() {
@@ -679,233 +460,87 @@ func (c Combined) Complete() bool {
 	return len(c.Clashes) == 0
 }
 
-// Combine plans views into one Target: each is built alone, then their files
-// are put together and checked against each other as Build checks one View.
-func Combine(views []View, items []tree.Item, types Types) (Combined, error) {
-	return CombineWith(views, nil, items, types)
-}
-
-// CombineWith is Combine with fixed files beside the views', each already
-// at its path and marked with what placed it, checked against them alike.
-func CombineWith(views []View, fixed []File, items []tree.Item, types Types) (Combined, error) {
-	out := Combined{Plans: map[string]Plan{}, Files: []File{}, Clashes: []Clash{}}
-	all := append([]File{}, fixed...)
-	for _, v := range views {
-		p, err := Build(v, items, types)
-		if err != nil {
-			return out, fmt.Errorf("view %s: %w", v.Name, err)
-		}
-		for _, list := range [][]File{p.Files} {
-			for i := range list {
-				list[i].View = v.Name
-			}
+// Combine puts plans, by name, into one tree: their files are marked with
+// the plan they are from and checked against each other.
+func Combine(plans map[string]Plan) Combined {
+	out := Combined{Plans: plans, Files: []File{}, Clashes: []Clash{}}
+	var all []File
+	for _, name := range slices.Sorted(maps.Keys(plans)) {
+		p := plans[name]
+		for i := range p.Files {
+			p.Files[i].View = name
 		}
 		for i := range p.Clashes {
 			for j := range p.Clashes[i].Files {
-				p.Clashes[i].Files[j].View = v.Name
+				p.Clashes[i].Files[j].View = name
 			}
 		}
-		out.Plans[v.Name] = p
 		all = append(all, p.Files...)
 	}
 	out.Files, out.Clashes = separate(all)
 	sort.Slice(out.Files, func(i, j int) bool { return out.Files[i].Path < out.Files[j].Path })
-	return out, nil
+	return out
 }
 
-// render fills a layout that numbers nothing from keys. It returns the
-// keys it lacked, when there is no default to stand in for them.
-func render(layout Layout, keys map[string]string, fallback *string) (string, []string) {
-	r := renderer{keys: keys, fallback: fallback}
-	return r.render(layout), r.lacking
-}
-
-// scope is a node a {#} may take its order from, and where it is: "" for
-// the rule, 2.1 for its second child's first.
-type scope struct {
-	Node
-	at string
-}
-
-// order is the nearest of r's scopes to list the order c numbers, the
-// deepest first, no higher than orderFloor allows.
-func (r *renderer) order(c Part) (scope, bool) {
-	for i := len(r.scopes) - 1; i >= orderFloor(c, r.writers); i-- {
-		if r.scopes[i].lists(c.Of) {
-			return r.scopes[i], true
+// render fills the layout from keys. It returns the keys it lacked.
+func (l Layout) render(keys map[string]string) (string, []string) {
+	var lacking []string
+	lack := func(key string) {
+		if !slices.Contains(lacking, key) {
+			lacking = append(lacking, key)
 		}
 	}
-	return scope{}, false
-}
-
-// render fills layout from r's keys, keeping in r what it lacked.
-func (r *renderer) render(layout Layout) string {
-	segments := make([]string, len(layout))
-	for s, parts := range layout {
-		segments[s], _ = r.name(parts, false)
-		if segments[s] == "" && allGroups(parts) {
+	segments := make([]string, len(l))
+	for s, parts := range l {
+		name, absent := renderParts(parts, keys)
+		segments[s] = name
+		for _, key := range absent {
+			lack(key)
+		}
+		if name == "" && allGroups(parts) {
 			// Only groups, all left out: the folder would vanish and the
 			// path change without anyone asking, so it is lacking.
 			for _, part := range parts {
 				for _, p := range part.Group {
 					if p.Key != "" {
-						r.lack(p.choices()[0].Key)
+						lack(p.Key)
 						break
 					}
 				}
 			}
 		}
 	}
-	return strings.Join(segments, "/")
+	return strings.Join(segments, "/"), lacking
 }
 
-// renderer is one render's keys, orders, and what it found lacking.
-type renderer struct {
-	keys     map[string]string
-	fallback *string
-	// scopes are the nodes from the rule down to the one placing, where
-	// each {#} looks for its order, and writers the place among them of
-	// the node that wrote each {#}.
-	scopes  []scope
-	writers []int
-	// next gathers the names orders number on after their lists, for the
-	// whole plan, to be numbered once every Item is placed.
-	next    *nextNumbers
-	lacking []string
-	// unordered is an order the name it made is not in, to the name, and
-	// unorderedAt the node each order is in.
-	unordered   map[string]string
-	unorderedAt map[string]string
-	// record keeps in steps what each part wrote; from is the keys
-	// Inherit gave, by the link they came by.
-	record bool
-	from   map[string]string
-	steps  []Step
-}
-
-func (r *renderer) lack(key string) {
-	if !contains(r.lacking, key) {
-		r.lacking = append(r.lacking, key)
-	}
-}
-
-// name writes one folder or file name, or a group's inside. A key the
-// Item lacks is lacking, or written as the default; in a group it is
-// returned as absent instead, and the group is left out.
-func (r *renderer) name(parts []Part, group bool) (string, []string) {
-	pieces := make([]string, len(parts))
-	steps := make([]*Step, len(parts))
+// renderParts writes one folder or file name, or a group's inside, and
+// returns the keys the Item lacks. A group lacking one is left out.
+func renderParts(parts []Part, keys map[string]string) (string, []string) {
+	var name strings.Builder
 	var absent []string
-	counter, short := -1, len(r.lacking)
-	for i, part := range parts {
+	for _, part := range parts {
 		switch {
-		case part.Counter:
-			counter = i
 		case len(part.Group) > 0:
-			outer := r.steps
-			r.steps = nil
-			text, missing := r.name(part.Group, true)
-			inner := r.steps
-			r.steps = outer
-			if len(missing) == 0 && part.Folder {
-				pieces[i] = "/" + text
-			} else if len(missing) == 0 {
-				pieces[i] = text
+			text, missing := renderParts(part.Group, keys)
+			if len(missing) > 0 {
+				continue
 			}
-			steps[i] = &Step{Value: pieces[i], Left: missing, Inner: inner}
+			if part.Folder {
+				name.WriteByte('/')
+			}
+			name.WriteString(text)
 		case part.Key == "":
-			pieces[i] = part.Text
+			name.WriteString(part.Text)
 		default:
-			choice, value, ok := pick(part, r.keys)
-			step := &Step{Key: choice.Key, From: r.from[choice.Key]}
-			steps[i] = step
+			choice, value, ok := pick(part, keys)
 			if !ok {
-				step.Lacking = true
-				if group {
-					absent = append(absent, choice.Key)
-					continue
-				}
-				if r.fallback == nil {
-					r.lack(choice.Key)
-					continue
-				}
-				value, step.Lacking, step.Default = *r.fallback, false, true
+				absent = append(absent, choice.Key)
+				continue
 			}
-			pieces[i] = Clean(value)
-			step.Value = pieces[i]
-			if value != pieces[i] {
-				step.Raw = value
-			}
+			name.WriteString(Clean(value))
 		}
 	}
-	if counter >= 0 {
-		c := parts[counter]
-		s, _ := r.order(c)
-		step := &Step{Order: c.Of, OrderAt: s.at, Skipped: true}
-		steps[counter] = step
-		if len(absent) == 0 && len(r.lacking) == short {
-			name := strings.Join(pieces[c.From:c.To], "")
-			step.Name, step.Skipped = name, false
-			if n := place(s.Order[c.Of], name); n > 0 {
-				step.Place = n
-				numbers := Numbered(s.Order[c.Of], s.Numbers[c.Of], s.Unnumbered[c.Of])
-				if numbers[n-1] == Unnumbered {
-					step.Unnumbered = true
-					// No number, nor the text straight after it: 物业发票.pdf.
-					if counter+1 < c.From {
-						pieces[counter+1] = ""
-					}
-				} else if s.Unlisted[c.Of] == UnlistedNext {
-					// Its width waits for the names numbered after it.
-					pieces[counter] = r.next.token(s, c.Of, numbers[n-1], "")
-					step.Value = pieces[counter]
-				} else {
-					widest := slices.Max(numbers)
-					if unlisted, ok := UnlistedNumber(s.Unlisted[c.Of]); ok {
-						widest = max(widest, unlisted)
-					}
-					pieces[counter] = padTo(numbers[n-1], widest)
-					step.Value = pieces[counter]
-				}
-			} else if s.Unlisted[c.Of] == UnlistedNext {
-				// Not listed: numbered after the list once every name is known.
-				step.Next = true
-				pieces[counter] = r.next.token(s, c.Of, 0, name)
-				step.Value = pieces[counter]
-			} else if number, ok := UnlistedNumber(s.Unlisted[c.Of]); ok && s.Unlisted[c.Of] != "" {
-				// Not listed, and the order says what such names get.
-				if number == Unnumbered {
-					step.Unnumbered = true
-					if counter+1 < c.From {
-						pieces[counter+1] = ""
-					}
-				} else {
-					numbers := Numbered(s.Order[c.Of], s.Numbers[c.Of], s.Unnumbered[c.Of])
-					widest := number
-					if len(numbers) > 0 {
-						widest = max(number, slices.Max(numbers))
-					}
-					pieces[counter] = padTo(number, widest)
-					step.Value = pieces[counter]
-				}
-			} else {
-				step.Unordered = true
-				if r.unordered == nil {
-					r.unordered, r.unorderedAt = map[string]string{}, map[string]string{}
-				}
-				r.unordered[c.Of], r.unorderedAt[c.Of] = name, s.at
-			}
-		}
-	}
-	if r.record {
-		for i, s := range steps {
-			if s != nil {
-				s.Part = parts[i].String()
-				r.steps = append(r.steps, *s)
-			}
-		}
-	}
-	return strings.Join(pieces, ""), absent
+	return name.String(), absent
 }
 
 // allGroups reports whether every part is a group.
@@ -937,6 +572,7 @@ func pick(part Part, keys map[string]string) (choice Part, value string, ok bool
 		if span && (start == "" || end == "") {
 			// A span open at one end is written as the day it has.
 			value, span = start+end, false
+			start = value
 		}
 		switch {
 		case c.Format == DateCompact && span:
@@ -1002,161 +638,28 @@ func numbered(p string, n int) string {
 	if ext == file {
 		ext = ""
 	}
-	return dir + strings.TrimSuffix(file, ext) + "_" + pad(n) + ext
+	return dir + strings.TrimSuffix(file, ext) + fmt.Sprintf("_%02d", n) + ext
 }
 
-func pad(n int) string { return padTo(n, 0) }
-
-// padTo writes n with at least two digits, and as many as count has.
-func padTo(n, largest int) string {
-	width := max(2, len(strconv.Itoa(largest)))
-	s := strconv.Itoa(n)
-	for len(s) < width {
-		s = "0" + s
-	}
-	return s
-}
-
-// Unnumbered is the number Numbered gives a name {#} leaves unnumbered.
-const Unnumbered = -1
-
-// nextNumbers is, per order that numbers names on after its list, the
-// numbers its list gives and the names not listed, to number once a plan
-// has met them all. A {#} writes a token in their place until then.
-type nextNumbers struct {
-	orders map[string]*nextOrder
-}
-
-type nextOrder struct {
-	last   int // the largest number the list gives, or start less one
-	widest int
-	names  []string
-}
-
-// token stands for a number of the order c.Of in scope s: number for a
-// listed name, or the number name gets after the list.
-func (x *nextNumbers) token(s scope, of string, number int, name string) string {
-	key := s.at + "\x01" + of
-	o, ok := x.orders[key]
-	if !ok {
-		o = &nextOrder{last: 0}
-		if start, ok := s.Numbers[of][NumberStart]; ok {
-			o.last = start - 1
-		}
-		for _, n := range Numbered(s.Order[of], s.Numbers[of], s.Unnumbered[of]) {
-			o.last = max(o.last, n)
-		}
-		o.widest = o.last
-		x.orders[key] = o
-	}
-	if name == "" {
-		return fmt.Sprintf("\x00%s\x00#%d\x00", key, number)
-	}
-	if place(o.names, name) == 0 {
-		o.names = append(o.names, name)
-	}
-	return "\x00" + key + "\x00" + name + "\x00"
-}
-
-var nextToken = regexp.MustCompile("\x00([^\x00]*)\x00([^\x00]*)\x00")
-
-// fill numbers the names met after their lists, in the order of their
-// names, and writes every token as its number, padded as wide as the
-// largest its order gives.
-func (x *nextNumbers) fill(s string) string {
-	return nextToken.ReplaceAllStringFunc(s, func(t string) string {
-		m := nextToken.FindStringSubmatch(t)
-		o := x.orders[m[1]]
-		if o == nil {
-			return t
-		}
-		if n, ok := strings.CutPrefix(m[2], "#"); ok {
-			number, _ := strconv.Atoi(n)
-			return padTo(number, o.widest)
-		}
-		return padTo(o.last+place(o.names, m[2]), o.widest)
-	})
-}
-
-// fillSteps writes the numbers of steps that wrote tokens.
-func fillSteps(steps []Step, next *nextNumbers) {
-	for i := range steps {
-		steps[i].Value = next.fill(steps[i].Value)
-		fillSteps(steps[i].Inner, next)
-	}
-}
-
-// settle sorts each order's names and finds its widest number.
-func (x *nextNumbers) settle() {
-	for _, o := range x.orders {
-		slices.SortFunc(o.names, func(a, b string) int { return strings.Compare(strings.ToLower(a), strings.ToLower(b)) })
-		o.widest = max(o.widest, o.last+len(o.names))
-	}
-}
-
-// Numbered is the number {#} writes for each name of order: the next
-// after the one before, counting from 1, unless set gives the name its
-// own, from which the names after it count on. A name skip lists is
-// Unnumbered and takes no number.
-func Numbered(order []string, set map[string]int, skip []string) []int {
-	out := make([]int, len(order))
-	n := 0
-	if start, ok := set[NumberStart]; ok {
-		n = start - 1
-	}
-	for i, name := range order {
-		if place(skip, name) > 0 {
-			out[i] = Unnumbered
-			continue
-		}
-		n++
-		for named, m := range set {
-			if named != NumberStart && sameValue(named, name) {
-				n = m
-				break
-			}
-		}
-		out[i] = n
-	}
-	return out
-}
-
-// place is value's position in order, counting from 1, or 0 when it is not
-// there.
-func place(order []string, value string) int {
-	for i, v := range order {
-		if sameValue(v, value) {
-			return i + 1
-		}
-	}
-	return 0
-}
-
-func contains(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
-}
-
-// Name renders layout for one revision of item, counting from 1, as Build
-// would for a rule with no default: the path, and the keys the Item lacks.
-// A layout for one PDF numbers nothing, so {#} is refused.
+// Name renders layout for one revision of item, counting from 1: the
+// path, and the keys the Item lacks.
 func Name(layout string, item tree.Item, revision int, types Types) (string, []string, error) {
-	parsed, err := Parse(layout)
+	parsed, err := ParseName(layout)
 	if err != nil {
 		return "", nil, err
 	}
-	if len(parsed.Counters()) > 0 {
-		return "", nil, fmt.Errorf("layout %q: {#} numbers a rule's PDFs, not one PDF's name", layout)
-	}
-	keys := KeysOf(item, revision)
-	for lang, name := range types.Names(keys["type"]) {
-		keys["type:"+lang] = name
-	}
-	types.nameValues(keys)
-	name, lacking := render(parsed, keys, nil)
+	name, lacking := parsed.render(types.keysOf(item, revision, nil, ""))
 	return name, lacking, nil
+}
+
+// ParseName parses a layout for one PDF, which numbers nothing.
+func ParseName(layout string) (Layout, error) {
+	parsed, err := Parse(layout)
+	if err != nil {
+		return nil, err
+	}
+	if len(parsed.Counters()) > 0 {
+		return nil, fmt.Errorf("layout %q: {#} numbers a rule's PDFs, not one PDF's name", layout)
+	}
+	return parsed, nil
 }

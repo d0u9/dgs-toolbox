@@ -58,19 +58,11 @@ const (
 	ItemsDir     = "items"
 )
 
-// Outline formats a marker names: Doc 1 rules built from path templates, or
-// folder skeletons.
-const (
-	OutlinesPaths   = "paths"
-	OutlinesFolders = "folders"
-)
-
 // Marker is the content of the marker file.
 type Marker struct {
 	Version   int     `yaml:"version"`
 	CreatedAt string  `yaml:"created_at"`
 	Layout    *string `yaml:"layout,omitempty"`
-	Outlines  string  `yaml:"outlines,omitempty"`
 }
 
 // ErrNotATree is returned when the marker is missing. Nothing writes into a
@@ -98,7 +90,6 @@ func readMarker(root string) (Marker, error) {
 		Version   int       `yaml:"version"`
 		CreatedAt string    `yaml:"created_at"`
 		Layout    yaml.Node `yaml:"layout"`
-		Outlines  yaml.Node `yaml:"outlines"`
 	}
 	if err := yaml.Unmarshal(data, &raw); err != nil {
 		return Marker{}, fmt.Errorf("%s: %w", path, err)
@@ -109,21 +100,6 @@ func readMarker(root string) (Marker, error) {
 		marker.Layout = &name
 		if raw.Layout.Kind == yaml.ScalarNode && raw.Layout.Tag == "!!str" {
 			*marker.Layout = raw.Layout.Value
-		}
-	}
-	if raw.Outlines.Kind != 0 {
-		// 1 and 2 are the names early in-place trees were written with.
-		v, tag := raw.Outlines.Value, raw.Outlines.Tag
-		if raw.Outlines.Kind != yaml.ScalarNode {
-			v = ""
-		}
-		switch {
-		case tag == "!!str" && v == OutlinesFolders, tag == "!!int" && v == "2":
-			marker.Outlines = OutlinesFolders
-		case tag == "!!str" && v == OutlinesPaths, tag == "!!int" && v == "1":
-			marker.Outlines = OutlinesPaths
-		default:
-			return Marker{}, fmt.Errorf("outlines must be %s or %s", OutlinesPaths, OutlinesFolders)
 		}
 	}
 	if marker.Version > MarkerVersion {
@@ -142,9 +118,6 @@ func (st *Store) Require() error {
 		var selected layout.Selection
 		selected, err = selectLayout(marker)
 		if err == nil {
-			if st.OutlineVersion() != outlineVersion(marker) {
-				return fmt.Errorf("tree Outline version changed after opening; reopen the tree")
-			}
 			if st.layout.Name != selected.Name {
 				return fmt.Errorf("tree layout changed after opening; reopen the tree")
 			}
@@ -161,18 +134,7 @@ func Init(root string, now time.Time, report ...func(string)) error {
 // InitWithLayout creates a tree with a layout selected once at initialization.
 // Empty selects by-Item; in-place is the only other supported layout.
 func InitWithLayout(root string, now time.Time, name string, report ...func(string)) error {
-	return InitWithOptions(root, now, name, 1, report...)
-}
-
-// InitWithOptions chooses storage and Outline format independently.
-func InitWithOptions(root string, now time.Time, name string, outlines int, report ...func(string)) error {
-	if outlines != 1 && outlines != 2 {
-		return fmt.Errorf("outlines must be 1 or 2")
-	}
 	marker := Marker{Version: MarkerVersion, CreatedAt: now.Format(time.RFC3339)}
-	if outlines == 2 {
-		marker.Outlines = OutlinesFolders
-	}
 	if name != "" {
 		marker.Layout = &name
 	}

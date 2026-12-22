@@ -8,17 +8,18 @@ import (
 	"time"
 
 	"dgs-toolbox/internal/doc/tree"
+	"dgs-toolbox/internal/doc/tree/treetest"
 	"dgs-toolbox/internal/doc/view"
 )
 
 var now = time.Date(2026, 9, 25, 10, 0, 0, 0, time.UTC)
 
 func items() []tree.Item {
-	return []tree.Item{
+	return treetest.Items([]tree.Item{
 		{ID: "A", Type: "passport", Kind: tree.Kind("document"), Head: "a1", Revisions: []tree.Revision{{Digest: "a1"}, {Digest: "a2"}}},
 		{ID: "B", Type: "bill", Kind: tree.Kind("record"), Revisions: []tree.Revision{{Digest: "b1"}}},
 		{ID: "C", Type: "bill", Kind: tree.Kind("record"), Revisions: []tree.Revision{{Digest: "c1"}}},
-	}
+	})
 }
 
 func TestNeedsAreMetAsTheyComeIn(t *testing.T) {
@@ -93,7 +94,7 @@ func TestTheDefaultViewNumbersOneType(t *testing.T) {
 	_ = c.Add("C", "", now)
 	_ = c.Add("A", "", now)
 	found, _ := c.Items(items())
-	plan, err := view.Build(c.View(), found, view.Types{})
+	plan, err := c.Plan(found, view.Types{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,6 +104,18 @@ func TestTheDefaultViewNumbersOneType(t *testing.T) {
 	}
 	if !plan.Complete() || strings.Join(paths, " ") != "bill.pdf bill_01.pdf passport.pdf" {
 		t.Fatalf("paths %v, plan %+v", paths, plan)
+	}
+}
+
+func TestLayoutNamesOnePDF(t *testing.T) {
+	c, _ := New("x", "", now)
+	c.Layout = "{type}-{id}.{ext}"
+	if err := c.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	c.Layout = "{#}-{type}.{ext}"
+	if c.Validate() == nil {
+		t.Fatal("a layout with {#} passed")
 	}
 }
 

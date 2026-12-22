@@ -234,9 +234,7 @@ func (st *Store) AddRevisionWithMetadata(ctx context.Context, id string, source 
 }
 
 // SetHead points HEAD at one of an Item's revisions, which is how a revision
-// added by mistake is stepped back from. Nothing is removed. A document always
-// has HEAD; a record has one once it holds a snapshot, and a legacy record
-// without one is refused.
+// added by mistake is stepped back from. Nothing is removed.
 func (st *Store) SetHead(id string, digest string, now time.Time) (Item, error) {
 	if err := st.Require(); err != nil {
 		return Item{}, err
@@ -244,9 +242,6 @@ func (st *Store) SetHead(id string, digest string, now time.Time) (Item, error) 
 	item, items, err := st.FindItem(id)
 	if err != nil {
 		return Item{}, err
-	}
-	if item.Kind != KindDocument && item.Head == "" {
-		return Item{}, fmt.Errorf("%s %s is a record: records have no HEAD", item.Type, item.ID)
 	}
 	for _, r := range item.Revisions {
 		if r.Ref() == digest {
@@ -257,10 +252,8 @@ func (st *Store) SetHead(id string, digest string, now time.Time) (Item, error) 
 				return Item{}, err
 			}
 			item.Head = digest
-			if r.Snapshot {
-				item.Type = r.Type
-				item.Fields = maps.Clone(r.Fields)
-			}
+			item.Type = r.Type
+			item.Fields = maps.Clone(r.Fields)
 			item.History = append(item.History, HistoryEvent{At: now.Format(time.RFC3339), Action: "make_head", Digest: digest})
 			return item, st.WriteItem(item)
 		}
@@ -295,9 +288,7 @@ func (st *Store) TrashRevision(id string, digest string, now time.Time) (Item, s
 				return Item{}, "", err
 			}
 			r, _ := remaining.Revision(remaining.Head)
-			if r.Snapshot {
-				remaining.Type, remaining.Fields = r.Type, maps.Clone(r.Fields)
-			}
+			remaining.Type, remaining.Fields = r.Type, maps.Clone(r.Fields)
 		}
 		remaining.History = append(remaining.History, HistoryEvent{At: now.Format(time.RFC3339), Action: "delete_revision", Digest: digest})
 		to, err := st.trashInPlace(item, &remaining, now)
@@ -429,24 +420,12 @@ func (st *Store) TrashRevision(id string, digest string, now time.Time) (Item, s
 		}
 		moved = append(moved, [2]string{path, trashed})
 	}
-	imported := false
-	for _, event := range item.History {
-		if createsRevision(event.Action) && event.Digest == digest {
-			imported = true
-			break
-		}
-	}
-	if !imported && item.Revisions[at].Added != "" {
-		item.History = insertByTime(item.History, HistoryEvent{At: item.Revisions[at].Added, Action: "import", Digest: digest})
-	}
 	item.Revisions = append(item.Revisions[:at], item.Revisions[at+1:]...)
 	if item.Head == digest {
 		item.Head = item.Revisions[len(item.Revisions)-1].Ref()
 		last := item.Revisions[len(item.Revisions)-1]
-		if last.Snapshot {
-			item.Fields = maps.Clone(last.Fields)
-			item.Type = last.Type
-		}
+		item.Fields = maps.Clone(last.Fields)
+		item.Type = last.Type
 	}
 	item.History = append(item.History, HistoryEvent{At: now.Format(time.RFC3339), Action: "delete_revision", Digest: digest})
 	if err := st.WriteItem(item); err != nil {
@@ -526,16 +505,6 @@ func (st *Store) SetFieldsAs(id string, digest string, template Template, given 
 	}
 	return item, st.WriteItem(item)
 }
-
-// revisionActions are the history actions whose Digest names the revision
-// they created. Any new action that creates a snapshot belongs here.
-var revisionActions = map[string]bool{
-	"import": true, "import_revision": true, "create_without_pdf": true,
-	"create_revision_without_pdf": true, "attach_pdf": true, "edit_fields": true,
-	"change_type": true, "file_changed": true,
-}
-
-func createsRevision(action string) bool { return revisionActions[action] }
 
 // taken is the document, other than except, that already has fields'
 // distinguishing values.

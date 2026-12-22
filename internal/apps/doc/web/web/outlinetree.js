@@ -29,12 +29,8 @@ export function findFile(node, path) {
   return folder ? folder.files.find((f) => f.path === path) || null : null;
 }
 
-// missingWhy says what a PDF a rule cannot place lacks: keys, or a number
-// in an order that does not list its name.
-const missingWhy = (m) => [
-  m.keys?.length ? "lacks " + m.keys.join(", ") : "",
-  ...Object.entries(m.unordered || {}).map(([k, v]) => "has no number for " + v + " in order " + k + (m.unorderedAt?.[k] ? " (children " + m.unorderedAt[k] + ")" : "")),
-].filter(Boolean).join("; ");
+// missingWhy says what a PDF a rule cannot place lacks.
+const missingWhy = (m) => "lacks " + m.keys.join(", ");
 
 // unplaced is every PDF the grouping's rules select but cannot place: each
 // lacking a key, or wanting a path another PDF wants too; and each of its
@@ -51,7 +47,7 @@ export function unplaced(grouping) {
   return out;
 }
 
-// whyText is the text of the server's explanations of how an Outline
+// whyText is the text of the server's explanations of where an Outline
 // places file's Item: those of the rule and revision that placed file, or
 // every one when file was not placed, such as a PDF Not placed.
 export function whyText(all, file) {

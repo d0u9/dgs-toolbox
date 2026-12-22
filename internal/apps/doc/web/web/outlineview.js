@@ -29,6 +29,9 @@ export function outlineView({ state, preview, onLeave, explain }) {
   resizable($("view-info"), "dgs-doc-view-info", { fallback: 320, min: 220 });
 
   const item = (f) => state().items.find((i) => i.id === f.item);
+  // revision is the revision a file of the tree is; its digest is the PDF's,
+  // which several revisions may share.
+  const revision = (i, f) => i && i.revisions[f.revision - 1];
   const isFolder = (path) => path === "" || path.endsWith("/");
   const folderOf = (path) => (isFolder(path) ? path.slice(0, -1) : "");
   const base = (path) => path.replace(/\/$/, "").split("/").pop();
@@ -83,7 +86,8 @@ export function outlineView({ state, preview, onLeave, explain }) {
         el("p", { className: "muted" }, node ? node.count + (node.count === 1 ? " PDF" : " PDFs") + (node.snapshot ? " · the Snapshot " + node.snapshot + ", fixed as it was taken" : "") : ""));
     }
     const i = item(file);
-    const fields = i ? fieldsAt(i, file.digest) : {};
+    const ref = revision(i, file)?.id;
+    const fields = i ? fieldsAt(i, ref) : {};
     const t = i && state().templates.find((x) => x.type === i.type);
     const order = t ? t.fields.map((f) => f.key) : Object.keys(fields);
     const keys = [...order, ...Object.keys(fields).filter((k) => !order.includes(k))].filter((k) => fields[k]);
@@ -91,9 +95,10 @@ export function outlineView({ state, preview, onLeave, explain }) {
       const f = t && t.fields.find((x) => x.key === k);
       return f && f.type === "item" ? itemNames(state(), fields[k]) : fields[k];
     };
-    const tags = i ? tagsAt(i, file.digest) : [];
+    const tags = i ? tagsAt(i, ref) : [];
     const when = added(i, file);
-    $("view-info").replaceChildren(
+    // replaceChildren would write a null part as text.
+    $("view-info").replaceChildren(...[
       el("h3", {}, i ? label(state(), i) : file.item),
       el("p", { className: "view-meta" }, el("span", { className: "mono" }, i ? i.type : ""), " ", expiry(i),
         file.revision > 1 ? el("span", { className: "muted" }, " revision " + file.revision) : null),
@@ -104,19 +109,18 @@ export function outlineView({ state, preview, onLeave, explain }) {
       tags.length ? el("p", { className: "view-tags" }, tagPills(tags, true)) : null,
       el("dl", { className: "view-fields" }, ...keys.flatMap((k) => [el("dt", {}, k), el("dd", {}, value(k))])),
       when ? el("p", { className: "muted" }, "Added " + when) : null,
-      whyHere(file));
+      whyHere(file)].filter(Boolean));
   }
 
   // originals lists the images file's PDF was made from, kept beside it.
   function originals(i, file) {
-    const r = i && i.revisions.find((x) => (x.id || x.digest) === file.digest || x.digest === file.digest);
+    const r = revision(i, file);
     if (!r || !(r.originals || []).length) return null;
     return el("div", { className: "view-originals" }, el("h4", {}, "Original images"), originalsList(i.id, r.originals));
   }
 
-  // whyHere is what placed file where it is: the rule's conditions, the
-  // branch taken and what each key wrote, as the server explains it. It is
-  // asked for only while open.
+  // whyHere is what placed file where it is, as the server explains it. It
+  // is asked for only while open.
   function whyHere(file) {
     const body = el("pre", { className: "view-why-text" });
     const box = el("details", { className: "view-why" }, el("summary", {}, "Why here"), body);
@@ -142,7 +146,7 @@ export function outlineView({ state, preview, onLeave, explain }) {
     return text ? el("span", { className: "badge badge-" + e.state }, text) : null;
   }
   function added(i, f) {
-    const r = i && i.revisions.find((x) => (x.id || x.digest) === f.digest || x.digest === f.digest);
+    const r = revision(i, f);
     return r && r.added ? new Date(r.added).toLocaleDateString() : "";
   }
 

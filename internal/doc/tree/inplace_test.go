@@ -54,7 +54,7 @@ func TestInPlaceReadAndSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	original := Original{Digest: imageDigest, Extension: ".jpg", Path: "Books/page.jpg"}
-	item := Item{ID: "alice", Type: "id_card", Kind: KindDocument, Fields: map[string]string{"owner": "alice"}, Revisions: []Revision{{Digest: digest, Path: norm.NFD.String(name), Originals: []Original{original}}}}
+	item := settled(Item{ID: "alice", Type: "id_card", Kind: KindDocument, Fields: map[string]string{"owner": "alice"}, Revisions: []Revision{{Digest: digest, Path: norm.NFD.String(name), Originals: []Original{original}}}})
 	if err := s.WriteItem(item); err != nil {
 		t.Fatal(err)
 	}
@@ -127,12 +127,12 @@ func TestInPlaceReadAndSnapshot(t *testing.T) {
 func TestInPlaceRejectsUnsafeAndConflictingPaths(t *testing.T) {
 	s := inPlaceStore(t)
 	for _, name := range []string{"", ".", "ITEMS/card.pdf", "../outside.pdf", "/absolute.pdf", "a/../b.pdf", "a\\b.pdf", MarkerName, "items/a.pdf", "trash/a.pdf", "templates/a.pdf", "outlines/a.pdf", "rules/a.pdf", "snapshots/a.pdf", "cases/a.pdf"} {
-		item := Item{ID: "alice", Revisions: []Revision{{Digest: "digest", Path: name}}}
+		item := settled(Item{ID: "alice", Revisions: []Revision{{Digest: "digest", Path: name}}})
 		if err := s.WriteItem(item); err == nil {
 			t.Fatalf("accepted %q", name)
 		}
 	}
-	item := Item{ID: "alice", Revisions: []Revision{{Digest: "digest", Path: "a.pdf"}, {Digest: "digest", Path: "b.pdf"}}}
+	item := settled(Item{ID: "alice", Revisions: []Revision{{Digest: "digest", Path: "a.pdf"}, {Digest: "digest", Path: "b.pdf"}}})
 	data, _ := yaml.Marshal(item)
 	if err := os.WriteFile(s.Sidecar(item.ID), data, 0600); err != nil {
 		t.Fatal(err)

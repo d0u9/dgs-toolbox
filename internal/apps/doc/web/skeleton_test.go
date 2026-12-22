@@ -13,7 +13,7 @@ import (
 
 func TestInPlaceMediaAndSkeletonAPIPlansPersistedPins(t *testing.T) {
 	root := t.TempDir()
-	must(t, tree.InitWithOptions(root, time.Unix(0, 0), "in-place", 2))
+	must(t, tree.InitWithLayout(root, time.Unix(0, 0), "in-place"))
 	source := t.TempDir()
 	write(t, filepath.Join(source, "clip.wav"), "synthetic audio bytes")
 	h := Handler(Settings{Root: root, CacheDir: t.TempDir()})
@@ -78,27 +78,22 @@ func TestInPlaceMediaAndSkeletonAPIPlansPersistedPins(t *testing.T) {
 	}
 }
 
-func TestInitAPIOffersIndependentStorageAndOutlineChoices(t *testing.T) {
+func TestInitAPIOffersStorageChoices(t *testing.T) {
 	for _, storage := range []string{"", "in-place"} {
-		for _, version := range []int{1, 2} {
-			root := t.TempDir()
-			h := Handler(Settings{Root: root, CacheDir: t.TempDir()})
-			body, _ := json.Marshal(map[string]any{"layout": storage, "outlines": version})
-			rec := do(h, "POST", "/api/init", string(body))
-			if rec.Code != http.StatusOK {
-				t.Fatal(rec.Code, rec.Body.String())
-			}
-			st, err := tree.Open(root)
-			if err != nil || st.OutlineVersion() != version {
-				t.Fatal(st, err)
-			}
-			s := state(t, h)
-			if !s.Tree || s.OutlineVersion != version || s.Capabilities.ImportFolder != (storage == "in-place") {
-				t.Fatal(s)
-			}
-			if rec := do(h, "POST", "/api/init", string(body)); rec.Code == http.StatusOK {
-				t.Fatal("existing marker overwritten")
-			}
+		root := t.TempDir()
+		h := Handler(Settings{Root: root, CacheDir: t.TempDir()})
+		body, _ := json.Marshal(map[string]any{"layout": storage})
+		if rec := do(h, "POST", "/api/init", string(body)); rec.Code != http.StatusOK {
+			t.Fatal(rec.Code, rec.Body.String())
+		}
+		if _, err := tree.Open(root); err != nil {
+			t.Fatal(err)
+		}
+		if s := state(t, h); !s.Tree || s.Capabilities.ImportFolder != (storage == "in-place") {
+			t.Fatal(s)
+		}
+		if rec := do(h, "POST", "/api/init", string(body)); rec.Code == http.StatusOK {
+			t.Fatal("existing marker overwritten")
 		}
 	}
 }

@@ -1,8 +1,8 @@
-// Package export writes Views' plans into a Target folder and keeps it up to
-// date. The Target's manifest, dgs-export.json, records every file an export
-// wrote and the View that placed it; only those are ever replaced or removed,
-// only by an export of that View, and a file that no longer reads back to the
-// digest recorded for it is left alone. Files are
+// Package export writes plans into a Target folder and keeps it up to date.
+// The Target's manifest, dgs-export.json, records every file an export wrote
+// and its view: the Outline or Case exported. Only those files are ever
+// replaced or removed, only by an export of that view, and a file that no
+// longer reads back to the digest recorded for it is left alone. Files are
 // published with verifiedcopy: under their final name only once read back.
 package export
 
@@ -29,17 +29,13 @@ import (
 // ManifestName is the manifest's file name at the Target root.
 const ManifestName = "dgs-export.json"
 
-// Version is the manifest format this package writes. Version 1, one View
-// per Target, is still read: its files belong to that View.
+// Version is the manifest format this package writes.
 const Version = 2
 
 // Entry is one file an export wrote.
-// The optional stable-ID fields preserve identity and field ownership when a
-// formerly attachment-free revision is imported from a Target.
+// RevisionID, RevisionType and RevisionFields rebuild the snapshot when the Target is imported into a tree.
 type Entry struct {
-	Snapshot       bool              `json:"snapshot,omitempty"`
 	RevisionType   string            `json:"revision_type,omitempty"`
-	ItemFields     map[string]string `json:"item_fields,omitempty"`
 	RevisionFields map[string]string `json:"revision_fields,omitempty"`
 	RevisionID     string            `json:"revision_id,omitempty"`
 	Path           string            `json:"path"`
@@ -48,23 +44,18 @@ type Entry struct {
 	Type           string            `json:"type"`
 	Kind           string            `json:"kind"`
 	Revision       int               `json:"revision"`
-	// View is the View that placed the file.
+	// View is the Outline's name, or the Case's Owner, the file is from.
 	View string `json:"view"`
 	// Head is set on the revision that was the document's HEAD.
 	Head bool `json:"head,omitempty"`
-	// Fields are the Item's fields, as this revision has them, when it was
-	// exported, so the Target can be imported back into a tree.
-	Fields map[string]string `json:"fields"`
 }
 
 // Manifest is what dgs-export.json holds.
 type Manifest struct {
 	Version int `json:"version"`
-	// Views are the Views whose files the Target holds.
+	// Views are the views whose files the Target holds.
 	Views []string `json:"views"`
 	Files []Entry  `json:"files"`
-	// View is version 1's one View; reading moves it onto the files.
-	View string `json:"view,omitempty"`
 }
 
 // Action is one file of a plan.
@@ -139,17 +130,7 @@ func ReadManifest(target string) (Manifest, error) {
 	if err := json.Unmarshal(data, &m); err != nil {
 		return Manifest{}, fmt.Errorf("%s: %w", ManifestName, err)
 	}
-	switch m.Version {
-	case 1:
-		for i := range m.Files {
-			m.Files[i].View = m.View
-		}
-		if m.View != "" {
-			m.Views = []string{m.View}
-		}
-		m.Version, m.View = Version, ""
-	case Version:
-	default:
+	if m.Version != Version {
 		return Manifest{}, fmt.Errorf("%s: version %d, not %d", ManifestName, m.Version, Version)
 	}
 	return m, nil
@@ -157,7 +138,7 @@ func ReadManifest(target string) (Manifest, error) {
 
 // Compute is what exporting views' files into target would do. Every file
 // the manifest records for them is read and hashed, so a file changed by hand
-// is found. Files other Views wrote there are theirs: never removed, and a
+// is found. Files other views wrote there are theirs: never removed, and a
 // wanted path one of them holds is blocked.
 func Compute(ctx context.Context, target string, views []string, files []view.File) (Plan, error) {
 	plan := Plan{Add: []Action{}, Replace: []Action{}, Remove: []Action{}, Keep: []Action{}, Left: []Action{}, Blocked: []Action{}}
@@ -193,7 +174,7 @@ func Compute(ctx context.Context, target string, views []string, files []view.Fi
 			continue
 		}
 		if e, ok := others[strings.ToLower(f.Path)]; ok {
-			a.Reason = "the View " + e.View + " exported a file there"
+			a.Reason = e.View + " exported a file there"
 			plan.Blocked = append(plan.Blocked, a)
 			continue
 		}
@@ -305,7 +286,7 @@ func readerWith(ctx context.Context, r io.Reader) io.Reader { return ctxReader{c
 // A removal whose path, or a folder of it, differs from a new file's only in
 // case goes first: a case-insensitive filesystem holds both under one name.
 // The manifest is rewritten at the end with every file the Target
-// then holds for those Views, and the other Views' entries as they were;
+// then holds for those views, and the other views' entries as they were;
 // also when Apply stops early, so what was done is recorded. Progress, when
 // set, is called after each file. Published, when set, is called for each
 // file written, after it is in place.
@@ -374,10 +355,9 @@ func Apply(ctx context.Context, st *tree.Store, target string, views []string, p
 			revision = byDigest(it, a.Digest)
 		}
 		ref := revision.Ref()
-		return Entry{Snapshot: revision.Snapshot, RevisionType: revision.Type, ItemFields: it.Fields, RevisionFields: revision.Fields, RevisionID: revision.ID,
+		return Entry{RevisionType: revision.Type, RevisionFields: revision.Fields, RevisionID: revision.ID,
 			Path: a.Path, Digest: a.Digest, Item: a.Item, Type: it.Type, Kind: string(it.Kind), Revision: a.Revision, View: a.View,
-			Head: it.Current() == ref, Fields: it.FieldsAt(ref)}
-
+			Head: it.Current() == ref}
 	}
 	var done []Entry
 	for _, a := range plan.Keep {

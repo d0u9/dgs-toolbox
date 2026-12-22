@@ -72,14 +72,8 @@ func ValidateFolders(folders []Folder) error {
 			if layout == "" {
 				continue
 			}
-			parsed, err := Parse(layout)
-			if err != nil {
+			if _, err := Parse(layout); err != nil {
 				return err
-			}
-			for _, counter := range parsed.Counters() {
-				if counter.Label != "" || strings.Contains(layout, "{/#}") {
-					return fmt.Errorf("folders support only {#} numbering")
-				}
 			}
 		}
 		if err := f.Defaults.Validate(); err != nil {
@@ -134,16 +128,9 @@ func BuildFolders(folders []Folder, items []tree.Item, types Types, defaults Def
 			pinned[id] = folder
 		}
 	}
-	// keysOf is an Item's keys at revision n, its links followed; inside a
-	// folder made per anchor, a link naming that anchor among others
-	// follows it.
+	// keysOf is an Item's keys at revision n, always with a name.
 	keysOf := func(item tree.Item, n int, anchor string) map[string]string {
-		keys := KeysOf(item, n)
-		FollowAt(keys, byID, anchor)
-		for lang, name := range types.Names(keys["type"]) {
-			keys["type:"+lang] = name
-		}
-		types.nameValues(keys)
+		keys := types.keysOf(item, n, byID, anchor)
 		keys["name"] = cmp.Or(keys["name"], keys["type:zh"], keys["type"])
 		return keys
 	}
@@ -152,8 +139,8 @@ func BuildFolders(folders []Folder, items []tree.Item, types Types, defaults Def
 		if err != nil {
 			return "", nil, err
 		}
-		name, lacking := render(parsed, keys, nil)
-		if !tree.Inside(name) {
+		name, lacking := parsed.render(keys)
+		if len(lacking) == 0 && !tree.Inside(name) {
 			return "", nil, fmt.Errorf("folder/file name is not a relative path")
 		}
 		return name, lacking, nil

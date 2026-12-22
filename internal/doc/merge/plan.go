@@ -49,7 +49,6 @@ type Change struct {
 
 // Conflict kinds.
 const (
-	ConflictFields   = "fields"
 	ConflictHead     = "head"
 	ConflictTemplate = "template"
 	ConflictOutline  = "outline"
@@ -141,13 +140,12 @@ func Compute(st *tree.Store, src Source) (Plan, error) {
 		// A new Outline using a rule this tree has differently would change
 		// that rule for every Outline here using it: the owner chooses.
 		if mine == nil {
-			ours := outline.Outline{Name: v.Name, About: v.About, Folder: v.Folder, Rules: []view.View{}}
-			for _, r := range v.Rules {
-				have, ok := rules[r.Name]
-				if !ok {
-					have = r
+			ours := v
+			ours.Rules = slices.Clone(v.Rules)
+			for i, r := range ours.Rules {
+				if have, ok := rules[r.Name]; ok {
+					ours.Rules[i] = have
 				}
-				ours.Rules = append(ours.Rules, have)
 			}
 			if !reflect.DeepEqual(ours, v) {
 				mine = &ours
@@ -223,27 +221,15 @@ func Compute(st *tree.Store, src Source) (Plan, error) {
 					if existing.Ref() != r.Ref() {
 						continue
 					}
-					if r.ID != "" && (!maps.Equal(m.FieldsAt(existing.Ref()), s.FieldsAt(r.Ref())) || !slices.Equal(existing.Tags, r.Tags) ||
-						(existing.Digest != "" && r.Digest != "" && existing.Digest != r.Digest)) {
+					if !maps.Equal(existing.Fields, r.Fields) || !slices.Equal(existing.Tags, r.Tags) || existing.Digest != r.Digest {
 						plan.Problems = append(plan.Problems, fmt.Sprintf("revision %s of %s differs; reconcile its fields, tags or attachment before merging", r.Ref(), s.ID))
 					} else if len(existing.Originals) > 0 && len(r.Originals) > 0 && !slices.EqualFunc(existing.Originals, r.Originals, func(a, b tree.Original) bool { return a.Digest == b.Digest }) {
 						plan.Problems = append(plan.Problems, fmt.Sprintf("revision %s of %s has different archived originals; reconcile before merging", r.Ref(), s.ID))
 					} else if (len(existing.Originals) == 0 && len(r.Originals) > 0) || missingSourceDigests(existing, r) {
 						c.Digests = append(c.Digests, r.Ref())
-					} else if existing.Digest == "" && r.Digest != "" && !r.Snapshot && r.ID != "" {
-						c.Digests = append(c.Digests, r.Ref())
 					}
 				}
 			}
-		}
-		if s.Kind == tree.KindRecord && len(c.Digests) > 0 && !hasDigest(m, c.Digests[0]) && !s.Revisions[len(s.Revisions)-1].Snapshot {
-			plan.Problems = append(plan.Problems, fmt.Sprintf("record %s %s holds another PDF here", s.Type, s.ID))
-			continue
-		}
-		mHead, _ := m.Revision(m.Current())
-		sHead, _ := s.Revision(s.Current())
-		if !maps.Equal(m.Fields, s.Fields) && !(mHead.Snapshot && sHead.Snapshot) {
-			plan.Conflicts = append(plan.Conflicts, Conflict{ID: "fields:" + m.ID, Kind: ConflictFields, Item: m.ID, From: s.ID, Type: s.Type, Ours: m.Fields, Theirs: s.Fields})
 		}
 		if s.Kind == tree.KindDocument || s.Head != "" {
 			head, conflict := heads(m, s)
@@ -420,6 +406,9 @@ func Apply(ctx context.Context, st *tree.Store, src Source, plan Plan, choices m
 		if exists {
 			previous = name
 		}
+		if err := saveRules(st, srcOutlines[name].Rules, now); err != nil {
+			return result, err
+		}
 		if err := outline.Save(st, previous, srcOutlines[name], now); err != nil {
 			return result, err
 		}
@@ -543,7 +532,7 @@ func Apply(ctx context.Context, st *tree.Store, src Source, plan Plan, choices m
 		}
 	}
 	for _, c := range plan.Conflicts {
-		if chosen[c.ID] != Theirs || (c.Kind != ConflictFields && c.Kind != ConflictHead) {
+		if chosen[c.ID] != Theirs || c.Kind != ConflictHead {
 			continue
 		}
 		it, err := load(c.Item)
@@ -551,20 +540,7 @@ func Apply(ctx context.Context, st *tree.Store, src Source, plan Plan, choices m
 			return result, err
 		}
 		order = append(order, c.Item)
-		s := srcItems[c.From]
-		if c.Kind == ConflictFields {
-			for key, value := range s.Fields {
-				if it.Fields[key] != value {
-					change(c.Item, key, it.Fields[key], value)
-				}
-			}
-			for key, value := range it.Fields {
-				if _, ok := s.Fields[key]; !ok {
-					change(c.Item, key, value, "")
-				}
-			}
-			it.Fields = maps.Clone(s.Fields)
-		} else if head := s.Current(); head != it.Head {
+		if head := srcItems[c.From].Current(); head != it.Head {
 			change(c.Item, "head", it.Head, head)
 			it.Head = head
 		}
@@ -578,7 +554,7 @@ func Apply(ctx context.Context, st *tree.Store, src Source, plan Plan, choices m
 			touched[id].History = append(touched[id].History,
 				tree.HistoryEvent{At: now.Format(time.RFC3339), Action: "merge", Changes: changes[id]})
 		}
-		if head, ok := touched[id].Revision(touched[id].Current()); ok && head.Snapshot {
+		if head, ok := touched[id].Revision(touched[id].Current()); ok {
 			touched[id].Type = head.Type
 			touched[id].Fields = maps.Clone(head.Fields)
 		}
@@ -588,6 +564,24 @@ func Apply(ctx context.Context, st *tree.Store, src Source, plan Plan, choices m
 		result.Items++
 	}
 	return result, nil
+}
+
+// saveRules writes each of rules, replacing the tree's rule of its name.
+func saveRules(st *tree.Store, rules []view.View, now time.Time) error {
+	for _, r := range rules {
+		previous := ""
+		exists, err := st.DefinitionExists(outline.RulesDir, r.Name)
+		if err != nil {
+			return err
+		}
+		if exists {
+			previous = r.Name
+		}
+		if err := outline.SaveRule(st, previous, r, now); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // copyPDF copies a revision in unless the tree already keeps it there.

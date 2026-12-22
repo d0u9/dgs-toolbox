@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"dgs-toolbox/internal/doc/tree"
+	"dgs-toolbox/internal/doc/tree/treetest"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -29,7 +30,7 @@ func sharedCheckTree(t testing.TB, count int) *tree.Store {
 		t.Fatal(err)
 	}
 	for i := 0; i < count; i++ {
-		item := tree.Item{ID: fmt.Sprintf("ITEM-%04d", i), Type: "id_card", Kind: tree.KindDocument, Head: digest, Revisions: []tree.Revision{{Digest: digest, Path: "shared.pdf"}}}
+		item := treetest.Hashed(tree.Item{ID: fmt.Sprintf("ITEM-%04d", i), Type: "id_card", Kind: tree.KindDocument, Revisions: []tree.Revision{{Digest: digest, Path: "shared.pdf"}}})
 		if err := st.WriteItem(item); err != nil {
 			t.Fatal(err)
 		}

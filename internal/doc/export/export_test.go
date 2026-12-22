@@ -9,9 +9,12 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"dgs-toolbox/internal/doc/outline"
+	"dgs-toolbox/internal/doc/snapshot"
 	"dgs-toolbox/internal/doc/tree"
+	"dgs-toolbox/internal/doc/tree/treetest"
 	"dgs-toolbox/internal/doc/view"
 )
 
@@ -66,7 +69,10 @@ func TestExportIsIncremental(t *testing.T) {
 	root, target := t.TempDir(), t.TempDir()
 	a1 := stored(t, root, "A", "passport one")
 	b1 := stored(t, root, "B", "licence")
-	items := []tree.Item{{ID: "A", Type: "passport", Fields: map[string]string{"owner": "emma"}}, {ID: "B", Type: "licence"}}
+	items := treetest.Items([]tree.Item{
+		{ID: "A", Type: "passport", Fields: map[string]string{"owner": "emma"}, Revisions: []tree.Revision{{Digest: a1}}},
+		{ID: "B", Type: "licence", Revisions: []tree.Revision{{Digest: b1}}},
+	})
 
 	plan := export(t, root, target, []view.File{
 		{Path: "emma/passport.pdf", Item: "A", Digest: a1, Revision: 1},
@@ -76,7 +82,7 @@ func TestExportIsIncremental(t *testing.T) {
 		t.Fatalf("first export: %+v", plan)
 	}
 	m, err := ReadManifest(target)
-	if err != nil || len(m.Files) != 2 || m.Files[1].Fields["owner"] != "emma" {
+	if err != nil || len(m.Files) != 2 || m.Files[1].RevisionFields["owner"] != "emma" {
 		t.Fatalf("manifest: %v %+v", err, m)
 	}
 
@@ -236,37 +242,32 @@ func TestViewsShareATarget(t *testing.T) {
 	}
 }
 
-func TestVersionOneManifestIsRead(t *testing.T) {
+func TestAnotherManifestVersionIsRefused(t *testing.T) {
 	target := t.TempDir()
-	old := `{"version": 1, "view": "important", "files": [{"path": "a.pdf", "digest": "d", "item": "A", "type": "t", "kind": "record", "revision": 1, "fields": {}}]}`
-	if err := os.WriteFile(filepath.Join(target, ManifestName), []byte(old), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(target, ManifestName), []byte(`{"version": 1, "files": []}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	m, err := ReadManifest(target)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if m.Version != Version || len(m.Views) != 1 || m.Views[0] != "important" || m.Files[0].View != "important" {
-		t.Fatalf("manifest %+v", m)
+	if _, err := ReadManifest(target); err == nil {
+		t.Fatal("another manifest version was read")
 	}
 }
 
 func TestJobsAreOutlinesWithAFolder(t *testing.T) {
-	rule := []view.View{{Name: "ids"}}
+	mount := []outline.Assembly{{Rule: "ids"}}
 	outlines := []outline.Outline{
-		{Name: "google", Folder: "/g", Rules: []view.View{{Name: "ids"}, {Name: "bills"}}},
-		{Name: "icloud", Folder: "~/i", Rules: rule},
-		{Name: "browse", Rules: rule},
-		{Name: "empty", Folder: "/e"},
+		{Name: "google", Folder: "/g", Mount: mount},
+		{Name: "icloud", Folder: "~/i", Mount: mount},
+		{Name: "browse", Mount: mount},
+		{Name: "empty", Folder: "/e", Mount: []outline.Assembly{}},
 	}
-	jobs, problems := Jobs(FromOutlines(outlines, nil, nil), nil, "/home", nil)
-	if len(problems) != 0 || len(jobs) != 2 || jobs[0].Name != "google" || len(jobs[0].Views) != 2 || jobs[1].Path != "/home/i" {
+	jobs, problems := Jobs(outlines, nil, nil, "/home", nil)
+	if len(problems) != 0 || len(jobs) != 2 || jobs[0].Name() != "google" || jobs[1].Path != "/home/i" {
 		t.Fatalf("jobs %+v %v", jobs, problems)
 	}
-	if jobs, _ = Jobs(FromOutlines(outlines, nil, nil), map[string]string{"browse": "/b"}, "/home", []string{"browse"}); len(jobs) != 1 || jobs[0].Path != "/b" {
+	if jobs, _ = Jobs(outlines, nil, map[string]string{"browse": "/b"}, "/home", []string{"browse"}); len(jobs) != 1 || jobs[0].Path != "/b" {
 		t.Fatalf("chosen %+v", jobs)
 	}
-	_, problems = Jobs(FromOutlines(outlines, nil, nil), nil, "/home", []string{"browse", "empty", "gone"})
+	_, problems = Jobs(outlines, nil, nil, "/home", []string{"browse", "empty", "gone"})
 	if len(problems) != 3 || !strings.Contains(problems[0], "choose a folder") {
 		t.Fatalf("problems %v", problems)
 	}
@@ -275,15 +276,19 @@ func TestJobsAreOutlinesWithAFolder(t *testing.T) {
 func TestPlanJobsChecksEverythingFirst(t *testing.T) {
 	root, out := t.TempDir(), t.TempDir()
 	a := stored(t, root, "A", "passport")
-	items := []tree.Item{{ID: "A", Type: "id_card", Kind: tree.KindRecord, Fields: map[string]string{"owner": "emma"},
-		Revisions: []tree.Revision{{Digest: a}}}}
-	ids := view.View{Name: "ids", Node: view.Node{Selection: view.Head, File: "{owner}/{type}.{ext}"}}
-	same := view.View{Name: "same", Node: view.Node{Selection: view.Head, File: "{owner}/id_card.{ext}"}}
+	b := stored(t, root, "B", "licence")
+	items := treetest.Items([]tree.Item{
+		{ID: "A", Type: "id_card", Kind: tree.KindRecord, Fields: map[string]string{"owner": "emma"}, Revisions: []tree.Revision{{Digest: a}}},
+		{ID: "B", Type: "licence", Kind: tree.KindRecord, Fields: map[string]string{"owner": "emma"}, Revisions: []tree.Revision{{Digest: b}}},
+	})
+	rule := func(name, take string) view.View {
+		return view.View{Name: name, Folders: []view.Folder{{Name: "IDs", Take: view.Values{take}, File: "{owner}"}}}
+	}
+	both := outline.Outline{Name: "google", Mount: []outline.Assembly{{Rule: "ids"}, {Rule: "same"}}, Rules: []view.View{rule("ids", "id_card"), rule("same", "licence")}}
+	one := outline.Outline{Name: "inner", Mount: both.Mount[:1], Rules: both.Rules[:1]}
 	google := filepath.Join(out, "google")
-	nested := filepath.Join(google, "inner")
 	plans, err := PlanJobs(context.Background(), testStore(t, root), []Job{
-		{Name: "google", Path: google, Views: []view.View{ids, same}},
-		{Name: "inner", Path: nested, Views: []view.View{ids}},
+		{Outline: &both, Path: google}, {Outline: &one, Path: filepath.Join(google, "inner")},
 	}, items)
 	if err != nil {
 		t.Fatal(err)
@@ -291,9 +296,42 @@ func TestPlanJobsChecksEverythingFirst(t *testing.T) {
 	if plans[0].Ready() || len(plans[0].Combined.Clashes) != 1 || len(plans[0].Problems) != 1 || len(plans[1].Problems) != 1 {
 		t.Fatalf("plans %+v", plans)
 	}
-	plans, _ = PlanJobs(context.Background(), testStore(t, root), []Job{{Name: "google", Path: google, Views: []view.View{ids}}}, items)
-	if !plans[0].Ready() || len(plans[0].Plan.Add) != 1 || plans[0].Plan.Add[0].View != "ids" {
+	plans, _ = PlanJobs(context.Background(), testStore(t, root), []Job{{Outline: &one, Path: google}}, items)
+	if !plans[0].Ready() || len(plans[0].Plan.Add) != 1 || plans[0].Plan.Add[0].View != "inner" {
 		t.Fatalf("plan %+v", plans[0])
+	}
+	// Files planned already, as a Case's are, belong to the job's Owner.
+	plan := view.Plan{Files: []view.File{{Path: "card.pdf", Item: "A", Digest: a, Revision: 1}}}
+	plans, err = PlanJobs(context.Background(), testStore(t, root), []Job{{Owner: "case-lease", Combined: view.Combine(map[string]view.Plan{"case-lease": plan}), Path: google}}, items)
+	if err != nil || !plans[0].Ready() || plans[0].Views[0] != "case-lease" || plans[0].Plan.Add[0].View != "case-lease" {
+		t.Fatalf("planned files %+v %v", plans, err)
+	}
+}
+
+func TestPlanJobsRefusesASnapshotsLostFile(t *testing.T) {
+	root, target := t.TempDir(), filepath.Join(t.TempDir(), "out")
+	if err := tree.Init(root, time.Unix(0, 0)); err != nil {
+		t.Fatal(err)
+	}
+	a := stored(t, root, "A", "passport")
+	items := treetest.Items([]tree.Item{{ID: "A", Type: "id_card", Kind: tree.KindRecord, Revisions: []tree.Revision{{Digest: a}}}})
+	file := snapshot.File{Path: "card.pdf", Item: "A", Revision: a}
+	o := outline.Outline{Name: "phone", Mount: []outline.Assembly{{Snapshot: "visa"}}}
+	for _, c := range []struct {
+		files []snapshot.File
+		ready bool
+	}{
+		{[]snapshot.File{file}, true},
+		{[]snapshot.File{file, {Path: "gone.pdf", Item: "B", Revision: "b"}}, false},
+	} {
+		fixed := []snapshot.Snapshot{{Name: "visa", Taken: "2026-01-01T00:00:00Z", Files: c.files}}
+		plans, err := PlanJobs(context.Background(), testStore(t, root), []Job{{Outline: &o, Fixed: fixed, Path: target}}, items)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if plans[0].Ready() != c.ready || !c.ready && (len(plans[0].Plan.Add) != 0 || !strings.Contains(plans[0].Problems[0], "gone.pdf")) {
+			t.Fatalf("ready %v, plan %+v", c.ready, plans[0])
+		}
 	}
 }
 
@@ -311,11 +349,11 @@ func TestAgainstOthers(t *testing.T) {
 // Snapshots may share one PDF; a manifest entry found only by digest names
 // HEAD when HEAD holds that PDF, never merely the first holder.
 func TestByDigestPrefersHead(t *testing.T) {
-	it := tree.Item{Revisions: []tree.Revision{
-		{ID: "a", Snapshot: true, Digest: "pdf"},
-		{ID: "b", Snapshot: true, Digest: "pdf"},
-		{ID: "c", Snapshot: true, Digest: "pdf"},
-	}, Head: "b"}
+	it := treetest.Item(tree.Item{Revisions: []tree.Revision{
+		{ID: "a", Digest: "pdf"},
+		{ID: "b", Digest: "pdf"},
+		{ID: "c", Digest: "pdf"},
+	}, Head: "b"})
 	if got := byDigest(it, "pdf").Ref(); got != "b" {
 		t.Fatalf("got %s, want HEAD b", got)
 	}

@@ -26,12 +26,12 @@ const (
 // DefaultFormat is used when a field names none.
 const DefaultFormat = Chinese
 
-// Formats are the accepted Formats.
-var Formats = []Format{Chinese, English, Alpha2, Alpha3}
+// formats are the accepted Formats.
+var formats = []Format{Chinese, English, Alpha2, Alpha3}
 
 // Valid reports whether f is a Format.
 func (f Format) Valid() bool {
-	for _, x := range Formats {
+	for _, x := range formats {
 		if f == x {
 			return true
 		}
@@ -104,6 +104,3 @@ func Normalize(s string, f Format) (string, bool) {
 	}
 	return c.In(f), true
 }
-
-// All is every country, in table order.
-func All() []Country { return append([]Country(nil), all...) }

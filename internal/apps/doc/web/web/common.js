@@ -118,15 +118,15 @@ export const templateOf = (state, type) => state.templates.find((t) => t.type ==
 
 // An Item is named by its type and its distinguishing fields — what makes it
 // the one it is.
-// fieldsAt is an Item's fields as one revision has them: its own, with the
-// revision's per_revision values over them.
+// fieldsAt is an Item's fields as the revision named has them; without that
+// revision, as the Item has them now.
 export function fieldsAt(item, digest) {
-  const rev = (item.revisions || []).find((r) => (r.id || r.digest) === digest);
-  return rev?.snapshot ? { ...(rev.fields || {}) } : { ...item.fields, ...((rev && rev.fields) || {}) };
+  const rev = (item.revisions || []).find((r) => r.id === digest);
+  return { ...(rev ? rev.fields : item.fields) };
 }
 
 // currentFields is fieldsAt the revision that stands for the Item.
-export const currentFields = (item) => fieldsAt(item, item.head || (item.revisions.length ? (item.revisions[item.revisions.length - 1].id || item.revisions[item.revisions.length - 1].digest) : ""));
+export const currentFields = (item) => fieldsAt(item, item.head);
 
 // tagPills is a run of tags shown, not edited, as the shared pills from
 // /ui/tags.css: on one line cut at the holder's edge, or wrapping when wrap.
@@ -449,12 +449,12 @@ export function inputFor(field, value, placeholder, state, self, type, country =
     const fill = (keep) => {
       const item = items.find((i) => i.id === pickItem.value) || all.find((i) => i.id === pickItem.value);
       const revs = item ? [...item.revisions].reverse() : [];
-      const head = item && (item.head || (revs[0] && (revs[0].id || revs[0].digest)));
+      const head = item && (item.head || (revs[0] && revs[0].id));
       pickRevision.replaceChildren(...revs.map((r) => {
-        const rid = r.id || r.digest;
+        const rid = r.id;
         return el("option", { value: rid, selected: rid === (keep || head) }, revisionName(r, rid === head));
       }));
-      if (keep && !revs.some((r) => (r.id || r.digest) === keep)) pickRevision.append(el("option", { value: keep, selected: true }, keep));
+      if (keep && !revs.some((r) => r.id === keep)) pickRevision.append(el("option", { value: keep, selected: true }, keep));
       pickRevision.hidden = !withRevision || !item;
     };
     const set = () => {
@@ -717,7 +717,7 @@ function countriesOf(state) {
 export function papersOf(item) {
   const out = new Map();
   for (const r of item.revisions) {
-    const p = r.paper || r.id || r.digest;
+    const p = r.paper || r.id;
     if (!out.has(p)) out.set(p, []);
     out.get(p).push(r);
   }
@@ -726,7 +726,7 @@ export function papersOf(item) {
 
 // revisionName is a revision as a picker lists it: when it was added, its
 // ID's start, and HEAD when it is.
-export const revisionName = (r, head) => (r.added || "").slice(0, 10) + " · " + (r.id || r.digest).slice(0, 8) + (head ? " · HEAD" : "");
+export const revisionName = (r, head) => (r.added || "").slice(0, 10) + " · " + r.id.slice(0, 8) + (head ? " · HEAD" : "");
 
 export const fieldsOf = (container) => Object.fromEntries(
   [...container.querySelectorAll(".field-input")].map((input) => [input.name, input.value]));
@@ -734,7 +734,7 @@ export const fieldsOf = (container) => Object.fromEntries(
 // tagsAt is the tags a revision has: the Item's, which hold for every
 // revision, and the revision's own.
 export function tagsAt(item, digest) {
-  const own = (item.revisions.find((r) => (r.id || r.digest) === digest) || {}).tags || [];
+  const own = (item.revisions.find((r) => r.id === digest) || {}).tags || [];
   return [...new Set([...(item.tags || []), ...own])].sort();
 }
 
@@ -754,9 +754,8 @@ export function tagUses(items) {
 export function frame(state) {
   if (!state.tree && $("banner") && !$("init-form")) {
     const storage=el("select",{id:"init-layout"},el("option",{value:"",textContent:"By Item"}),el("option",{value:"in-place",textContent:"In place"}));
-    const outlines=el("select",{id:"init-outlines"},el("option",{value:"1",textContent:"Doc 1 rules"}),el("option",{value:"2",textContent:"Folder skeletons"}));
-    const form=el("form",{id:"init-form"},el("label",{},"Storage ",storage),el("label",{}," Outlines ",outlines),el("button",{type:"submit",textContent:"Initialize tree"}),el("span",{id:"init-message"}));
-    form.onsubmit=async e=>{e.preventDefault();try{await post("/api/init",{layout:storage.value,outlines:Number(outlines.value)});location.reload();}catch(error){say($("init-message"),error.message,true);}};
+    const form=el("form",{id:"init-form"},el("label",{},"Storage ",storage),el("button",{type:"submit",textContent:"Initialize tree"}),el("span",{id:"init-message"}));
+    form.onsubmit=async e=>{e.preventDefault();try{await post("/api/init",{layout:storage.value});location.reload();}catch(error){say($("init-message"),error.message,true);}};
     $("banner").replaceChildren(el("strong",{},"Initialize this folder"),form);
   }
 
@@ -803,16 +802,6 @@ export function planNodes(state, answer) {
   const list = (title, rows, open) => rows.length ? el("details", { open: open || rows.length <= 12 },
     el("summary", {}, title + " (" + rows.length + ")"), el("ul", {}, ...rows)) : null;
   const line = (...parts) => el("li", {}, ...parts);
-  // A name the Item has but its rule's order does not is fixed in the
-  // order, not in the Item.
-  const missingWhy = (m, path) => {
-    const unordered = m.unordered || {};
-    const absent = m.keys || [];
-    return [
-      ...(absent.length ? [" lacks ", path(absent.join(", "))] : []),
-      ...Object.entries(unordered).flatMap(([k, v], i) => [absent.length || i ? "; " : " ", "has no number for ", path(v), " in the order ", path(k + (m.unorderedAt?.[k] ? " (children " + m.unorderedAt[k] + ")" : ""))]),
-    ];
-  };
   const path = (p) => el("span", { className: "mono" }, p);
   const out = [];
   if (answer.problems.length) out.push(el("div", { className: "problem" }, el("strong", {}, "The run"),
@@ -822,7 +811,7 @@ export function planNodes(state, answer) {
     for (const p of j.problems) issues.push(line(p));
     for (const [view, p] of Object.entries(j.combined.plans)) {
       for (const m of p.missing) issues.push(line(el("strong", {}, view), ": ", el("a", { href: api("/browse/") + "#" + m.item }, name(m.item)),
-        ...missingWhy(m, path)));
+        " lacks ", path(m.keys.join(", "))));
       for (const c of p.clashes) issues.push(line(el("strong", {}, view), ": ", path(c.path), " is wanted by " + c.files.length + " PDFs"));
     }
     for (const c of j.combined.clashes) issues.push(line(path(c.path), " is wanted by ",
@@ -845,8 +834,7 @@ export function planNodes(state, answer) {
 }
 
 // An Outline is exported to the folder last chosen for it in this browser,
-// else its own folder. The choice is per tree and per Outline; the key is
-// the one Targets had, so a Target's choice holds for the Outline it became.
+// else its own folder. The choice is per tree and per Outline.
 const targetKey = (state, name) => "dgs-doc-target:" + (state.name || "") + ":" + name;
 export function outlineFolder(state, t) {
   let chosen = "";
@@ -950,7 +938,7 @@ export function nameTree(node, entries, { selected = "", onPick, unsaved = "", c
 // then its rules and Snapshots.
 export const outlineTitle = (o) => [o.about,
   o.rules.length ? "rules: " + o.rules.map((r) => r.name).join(", ") : "no rule",
-  (o.snapshots || []).length ? "Snapshots: " + o.snapshots.map((m) => m.name).join(", ") : ""];
+  o.mount.some((m) => m.snapshot) ? "Snapshots: " + o.mount.filter((m) => m.snapshot).map((m) => m.snapshot).join(", ") : ""];
 
 export function say(node, text, error) {
   node.className = error ? "message error" : "message";
