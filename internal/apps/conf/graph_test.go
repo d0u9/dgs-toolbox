@@ -298,3 +298,48 @@ instances:
 		t.Errorf("host = %+v, want nas on internet", host)
 	}
 }
+
+// A container with an address of its own on a network shows it: in the graph
+// beside its container networks, in its detail with the MAC and name, and the
+// node with the device that leads there.
+func TestInspect_ContainerOnANetwork(t *testing.T) {
+	root := buildInspectRoot(t)
+	writeFile(t, filepath.Join(root, "naming.yaml"), "domain: example.com\nzones: {vdev: {}}\ncontainer_zone: vdev\n")
+	writeFile(t, filepath.Join(root, "nodes", "srv.yaml"), `
+id: srv
+host: srv
+runtime: docker
+containers: [{name: apps, subnet: 172.28.0.0/24}]
+uplinks: {internet: lan0}
+instances:
+  - id: ss-srv
+    service: ssserver
+    networks: {internet: {ip: 203.0.113.21, mac: "02:00:00:00:00:21"}}
+    ports:
+      main: {port: 38250, self: [psk.main]}
+      alt: {port: 49217, self: [psk.alt]}
+`)
+	l := newInspectModel(root, "").l
+	for _, grp := range buildGraph(l, "test").Groups {
+		if grp.ID == "srv/ss-srv" && grp.Detail != "docker · internet 203.0.113.21" {
+			t.Errorf("process box detail = %q", grp.Detail)
+		}
+	}
+	for _, tt := range []struct {
+		kind, id string
+		wants    []string
+	}{
+		{"inst", "srv/ss-srv", []string{"internet 203.0.113.21", "02:00:00:00:00:21", "ss-srv.vdev.example.com"}},
+		{"node", "srv", []string{"uplinks", "lan0"}},
+	} {
+		got, err := renderDetail(l, tt.kind, tt.id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range tt.wants {
+			if !strings.Contains(got, want) {
+				t.Errorf("%s detail lacks %q:\n%s", tt.kind, want, got)
+			}
+		}
+	}
+}

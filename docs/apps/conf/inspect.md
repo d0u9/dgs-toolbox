@@ -243,7 +243,9 @@ otherwise hidden result. Network areas share the colors of their corresponding
 filter swatches, including across hosts. Ports and Details keep the process
 contents in its first joined network and show references in further networks,
 with fixed membership addresses on lines. A container network nothing joins
-has no area.
+has no area. A container that is itself a member of a network shows its address
+there in its title; Inspect's instance detail adds its MAC and DNS name, and the
+node detail lists the node's uplinks.
 
 **Every line says which network it runs over,** and the page lists the
 networks as switches: each network in `networks.yaml`, in preference order,

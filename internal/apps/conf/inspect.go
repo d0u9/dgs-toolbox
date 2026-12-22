@@ -1154,7 +1154,7 @@ func renderNodeDetail(l InspectData, id string) (string, error) {
 		field("reaches", strings.Join(n.Reaches, ", ")),
 		field("export", n.Export),
 	)
-	line(&b, field("networks", pairsInline(n.Networks)))
+	line(&b, field("networks", pairsInline(n.Networks)), field("uplinks", pairsInline(n.Uplinks)))
 	if n.Host != "" {
 		line(&b, field("host", n.Host), field("source", inventory.HostSource(n.Host)))
 		if a, ok := l.Inv.AttachedByKey(n.Host); ok {
@@ -1259,6 +1259,9 @@ func textInstanceDetail(l InspectData, id, service, node, user string, inst inve
 		runtime = inst.RuntimeOr()
 	}
 	line(&b, fields(service, where, field("runs in", runtime), field("container networks", containerLabel(inst))))
+	for _, join := range networkLines(l, id) {
+		line(&b, join)
+	}
 
 	var portParts []string
 	for _, name := range sortedPortNames(ports) {
@@ -1657,6 +1660,25 @@ func portsHandingOut(ports inventory.Ports, name, key string) []string {
 		}
 	}
 	sort.Strings(out)
+	return out
+}
+
+// networkLines is one line per network the container of instance or process
+// id is itself a member of: its address, MAC and DNS name there.
+func networkLines(l InspectData, id string) []string {
+	p, node, ok := l.Resolved.Program(id, resolve.IncludeBroken)
+	if !ok {
+		return nil
+	}
+	owner := id
+	if inst, _, ok := l.Resolved.Instance(id, resolve.IncludeBroken); ok {
+		owner = node.RunsAs(*inst)
+	}
+	var out []string
+	for _, network := range slices.Sorted(maps.Keys(p.Networks)) {
+		join := p.Networks[network]
+		out = append(out, fields(field("on network", network+" "+join.IP), field("MAC", join.MAC), field("name", l.Inv.Naming.ContainerName(owner))))
+	}
 	return out
 }
 

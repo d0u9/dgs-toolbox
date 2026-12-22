@@ -6,7 +6,9 @@ package conf
 
 import (
 	"fmt"
+	"maps"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -333,7 +335,8 @@ func containersOf(l InspectData, nodeID string, inst inventory.Program) []invent
 
 // joinedLabels says, for a process box, what its container box does not: a
 // fixed address on the network it sits in, and every further network it
-// joins, with its address there when fixed.
+// joins, with its address there when fixed; then its address on each network
+// it is itself a member of.
 func joinedLabels(inst inventory.Program, joined []inventory.ContainerNetwork) []string {
 	var out []string
 	for i, c := range joined {
@@ -346,6 +349,9 @@ func joinedLabels(inst inventory.Program, joined []inventory.ContainerNetwork) [
 		case i > 0:
 			out = append(out, c.Name)
 		}
+	}
+	for _, network := range slices.Sorted(maps.Keys(inst.Networks)) {
+		out = append(out, network+" "+inst.Networks[network].IP)
 	}
 	return out
 }
