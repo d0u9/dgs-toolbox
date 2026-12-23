@@ -627,20 +627,8 @@ person. Those go to a folder or an archive.
 
 ## Configuration keys
 
-These keys are the design's. They belong in `docs/configuration/conf.md` and in
-the index table there, written in the change that implements them, per the rule
-in [`AGENTS.md`](../../../AGENTS.md). They are listed here so the design reads on
-its own, and are not yet a reference.
-
-| Key | Meaning | Default |
-| --- | --- | --- |
-| `conf.root` | The directory holding `services/` and the inventory. | empty — the page opens with no root and asks for one |
-| `conf.secrets` | The root of the secrets tree. | empty — an instance needing a secret refuses to render |
-| `conf.export.dir` | Where the destination form opens, for a folder or an archive. | empty — the home directory |
-
-Paths follow the rules in
-[`configuration/index.md`](../../configuration/index.md): `~`, `$NAME`, absolute
-after expansion.
+`conf.root`, `conf.secrets` and `conf.export.dir` are in the
+[configuration reference](../../configuration/conf.md).
 
 ## Refreshing external changes
 

@@ -1,9 +1,8 @@
 # Who owns what
 
-Before writing a helper, a loop or a type, find what you need in this table
-and use its owner. A fact has one owner; a caller never computes it again
-from a local copy. When what you need has no row and a second caller needs
-it, add the row in the same change: name the owner first, then write it there.
+The ownership table of [AGENTS.md](../AGENTS.md): look here before writing a helper,
+a loop or a type. When a second caller needs something with no row, add the row and
+its owner in the same change, before the code.
 
 Every `owner` cell names a Go package and an exported name in it, or a file
 under `internal/webui/assets/`. `TestOwnershipTable` in
