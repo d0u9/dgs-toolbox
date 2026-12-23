@@ -132,6 +132,10 @@ func TestPagesUseDeclaredTokens(t *testing.T) {
 		if d.IsDir() && path == filepath.Join(root, "internal", "plugins", "bundled") {
 			return filepath.SkipDir
 		}
+		// A worktree is the checkout of another branch.
+		if d.IsDir() && path == filepath.Join(root, ".claude", "worktrees") {
+			return filepath.SkipDir
+		}
 		if d.IsDir() || filepath.Ext(path) != ".css" || strings.Contains(path, "vendor") {
 			return nil
 		}
