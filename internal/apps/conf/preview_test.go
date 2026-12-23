@@ -24,6 +24,7 @@ auth: per-principal
 	writeFile(t, filepath.Join(root, "services", "quicproxy", "defaults.yaml"), "listen: :443\n")
 	writeFile(t, filepath.Join(root, "nodes", "srv.yaml"), `
 id: srv
+platform: linux/amd64
 host: srv
 instances:
   - id: u-node-group-10

@@ -8,6 +8,8 @@
 # answer reads top to bottom.
 
 id: sfo1
+# What the machine is, for the bundles built for it.
+platform: linux/amd64
 
 host: sfo1
 

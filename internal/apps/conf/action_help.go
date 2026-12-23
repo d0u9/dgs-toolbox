@@ -60,7 +60,7 @@ Examples:
 The argument is one instance's export directory, holding its manifest.
 Reads only the export, not conf.root or conf.secrets.
 --to is required. A bundle already there is rebuilt; another bundle is refused.
---platform defaults to the manifest's, else this machine's os/arch.
+--platform defaults to the node's; a host bundle needs one of the two.
 --bin bundles a local program instead of downloading a release.
 --download build fetches the release or builds a source into the bundle.
 --go-toolchain selects a Go SDK executable for a Go source.

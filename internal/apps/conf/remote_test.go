@@ -211,6 +211,7 @@ func TestExportBundle_SeveralOnOneNode(t *testing.T) {
 	root, secrets := buildExportableRoot(t)
 	writeFile(t, filepath.Join(root, "nodes", "srv.yaml"), `id: srv
 host: srv
+platform: linux/amd64
 instances:
   - {id: u-node-group-10, service: quicproxy, ports: {main: 443}}
   - {id: second, service: quicproxy, ports: {main: 9443}}

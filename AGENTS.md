@@ -233,6 +233,11 @@ part of the project depend on that platform is.
 ### Scope
 
 - Go, Cobra, Bubble Tea; Bubbles and Lip Gloss when useful.
+- **Supported platforms.** macOS is the platform `dgs` supports. Linux and Windows
+  builds are released without that promise: a feature missing or broken there is
+  considered when a user asks for it. This sets which adapters exist, not how shared
+  code is written, and does not cover the machines Conf's bundles are for: rhumb
+  decides those.
 - **No concrete service.** Tests exercise `dgs`, never the deployment of a specific
   service. Definitions a user deploys are read through `conf.services`. Nothing in
   `examples/` or tests is embedded in the binary. Invented MAC addresses start

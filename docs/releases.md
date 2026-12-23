@@ -10,6 +10,11 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
+`dgs` mainly supports macOS. The Linux and Windows builds are published as they
+are: they are not fully tested, some features are missing, and a bug may keep
+them from working at all. Open an issue if you need one of them; support is
+considered on request.
+
 Release assets cover Linux amd64/arm64, Windows amd64, and macOS Intel/Apple
 Silicon. Each platform has a standalone `dgs_<version>_<os>_<arch>` binary
 (`.exe` on Windows), plus a `.tar.gz` or `.zip` containing only `dgs`.
