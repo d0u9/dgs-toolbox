@@ -588,10 +588,9 @@ line prints. A successful export clears the marks.
 ### Deployment bundles
 
 Bundle writes, for each instance with a manifest, what `rhumb deploy build`
-makes of its export: `ctl`, `compose.yaml`, `mnt/` and the manifest. Bundles use
-`<service>/<instance>/` for a single node and `<node>/<service>/<instance>/`
-across nodes, regardless of the number of instances, as on the command line.
-Copying one to its
+makes of its export: `ctl`, `compose.yaml`, `mnt/` and the manifest. Each goes
+where the command line puts it, by the rule under
+[CLI exports](#remote-cli-exports). Copying one to its
 machine and running `./ctl install` there deploys it; no `rhumb` is needed
 beside `dgs`. A script runs `./ctl install --yes`, which approves what `ctl`
 would ask about, except what can lose data.
@@ -675,9 +674,20 @@ dgs conf artifact export node:host-a tools --to host-a:~/out
 dgs conf artifact export node:host-a tools --zip host-a:~/tools.zip
 ```
 
-For local and remote bundle exports, paths within a node always use
-`<service>/<instance>/`. Exports covering multiple nodes also include the
-`<node>/` prefix. Changing the selection does not move previous exports.
+Every export, local or remote, directory or ZIP, writes under its destination:
+
+| Export | Path |
+| --- | --- |
+| `conf export` | `files/<service>/<instance>/` |
+| `conf export --bundle` | `bundles/<service>/<instance>/` |
+| `conf artifact export` | `artifacts/<artifact>/` |
+
+An export covering several nodes adds `<node>/` after the first directory. A node
+with only one bundle, or only one artifact, in the inventory leaves out that name:
+its contents go directly under `bundles/` or `artifacts/`. One destination can
+hold all three, but separate exports of different nodes can write to the same
+paths: give each node its own destination. `conf bundle` writes one bundle to exactly the
+directory `--to` names. Changing the selection does not move previous exports.
 
 Use a trusted account and private destination. Exports can contain plaintext
 credentials. The SSH host key must already be trusted. Install rsync on both ends
@@ -726,9 +736,9 @@ dgs conf artifact export node:host-a tools --zip ./tools.zip
 Use one exact node and artifact name, and a directory or archive.
 Existing directories are reused. Confirm replacements or use `--overwrite --yes`.
 Unrelated files, including previously exported files no longer selected, remain.
-Directory exports write into `<artifact>/` under the destination. ZIP entries retain
-`host-a/tools/`. The command uses the generator root
-and rhumb's node artifact manifest. Keep source files and values non-sensitive.
+Directory and ZIP exports hold the artifact under `artifacts/<artifact>/`,
+or directly under `artifacts/` when it is the node's only one. The command uses
+the generator root and rhumb's node artifact manifest. Keep source files and values non-sensitive.
 To include an existing user export, declare it on the receiving node:
 
 ```yaml
@@ -739,8 +749,8 @@ artifacts:
 ```
 
 Only this binding needs `conf.secrets`. Select exactly one personal export
-or one for this node. The rendered file goes to `private/token.json` under `--to`
-with mode `0600`. It is never passed to artifact templates. Both directory
+or one for this node. The rendered file goes to `artifacts/private/token.json`
+under `--to` with mode `0600`. It is never passed to artifact templates. Both directory
 and ZIP outputs contain plaintext. Use a fresh directory after removing
 credentials from the binding.
 

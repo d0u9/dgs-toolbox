@@ -47,7 +47,7 @@ func TestExportAction_BundleRefusedWritesNothing(t *testing.T) {
 	if entries, _ := os.ReadDir(dest); len(entries) != 0 {
 		t.Fatalf("refused export wrote %v", entries)
 	}
-	if _, err := os.Stat(filepath.Join(dest, "srv")); err == nil {
+	if _, err := os.Stat(filepath.Join(dest, "bundles")); err == nil {
 		t.Fatal("refused export wrote a bundle")
 	}
 }

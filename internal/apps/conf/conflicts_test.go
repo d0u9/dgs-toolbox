@@ -174,7 +174,7 @@ instances:
 	if err := exportAction(strings.NewReader(""), &report, io.Discard, []string{"*"}, confFlags("export", map[string]any{"to": destination, "yes": true}), cfg); err != nil {
 		t.Fatalf("Export: %v\n%s", err, &report)
 	}
-	data, err := os.ReadFile(filepath.Join(destination, "node-1", "example", "app-a", bundle.ManifestFile))
+	data, err := os.ReadFile(filepath.Join(destination, "files", "example", "app-a", bundle.ManifestFile))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,11 +247,11 @@ func TestMigrationApplyPreservesContainerManifest(t *testing.T) {
 			if err := exportAction(strings.NewReader(""), &report, io.Discard, []string{"*"}, confFlags("export", map[string]any{"to": destination, "yes": true}), cfg); err != nil {
 				t.Fatalf("Export after apply: %v\n%s", err, &report)
 			}
-			targets, err := os.ReadDir(filepath.Join(destination, tc.toNode, "example"))
+			targets, err := os.ReadDir(filepath.Join(destination, "files", "example"))
 			if err != nil || len(targets) != 1 || targets[0].Name() != tc.target {
 				t.Fatalf("exported targets = %v, err = %v", targets, err)
 			}
-			data, err := os.ReadFile(filepath.Join(destination, tc.toNode, "example", tc.target, bundle.ManifestFile))
+			data, err := os.ReadFile(filepath.Join(destination, "files", "example", tc.target, bundle.ManifestFile))
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -38,7 +38,7 @@ func TestConfArtifact(t *testing.T) {
 	if out, err := runDGS(t, "conf", "artifact", "export", "node:host-a", "tools", "--root", root, "--to", dest, "--yes"); err != nil {
 		t.Fatal(out, err)
 	}
-	target := filepath.Join(dest, "tools", "note.txt")
+	target := filepath.Join(dest, "artifacts", "note.txt")
 	if err := os.WriteFile(target, []byte("old"), 0600); err != nil {
 		t.Fatal(err)
 	}

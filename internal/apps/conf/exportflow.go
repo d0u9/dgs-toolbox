@@ -463,7 +463,7 @@ func (m *InspectModel) showExport() {
 		flow.err = err
 		return
 	}
-	files, err := m.renderer().RenderAll(flow.instances)
+	files, err := m.renderer().ExportFiles(flow.instances)
 	if err != nil {
 		flow.err = err
 		return
@@ -557,6 +557,7 @@ func (m *InspectModel) planExport() {
 		m.confirmBundles(files)
 		return
 	}
+	files = engine.FileExport.Place(m.l, files)
 	var existing []string
 	if flow.zip {
 		if _, err := os.Lstat(flow.where); err == nil {

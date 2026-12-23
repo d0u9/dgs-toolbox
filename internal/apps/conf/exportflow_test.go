@@ -150,7 +150,7 @@ func TestInspectExport_Folder(t *testing.T) {
 	if m.export != nil || len(m.marked) != 0 {
 		t.Fatalf("export still open or marks kept: %+v", m.export)
 	}
-	if _, err := os.Stat(filepath.Join(dest, "srv", "quicproxy", "u-node-group-10", "config.yaml")); err != nil {
+	if _, err := os.Stat(filepath.Join(dest, "files", "quicproxy", "u-node-group-10", "config.yaml")); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(m.Status().Center, "exported") {
@@ -166,8 +166,8 @@ func TestInspectExport_ZipIntoDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer r.Close()
-	if len(r.File) != 2 || r.File[0].Name != "srv/quicproxy/u-node-group-10/config.yaml" ||
-		r.File[1].Name != "srv/quicproxy/u-node-group-10/"+bundle.ManifestFile {
+	if len(r.File) != 2 || r.File[0].Name != "files/quicproxy/u-node-group-10/config.yaml" ||
+		r.File[1].Name != "files/quicproxy/u-node-group-10/"+bundle.ManifestFile {
 		t.Fatalf("zip holds %v", r.File)
 	}
 }
@@ -431,7 +431,7 @@ func TestInspectExport_BundleMatchesCommandLine(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, dest := range []string{page, command} {
-		if _, err := os.Stat(filepath.Join(dest, "quicproxy", "u-node-group-10", deploy.IdentityFile)); err != nil {
+		if _, err := os.Stat(filepath.Join(dest, "bundles", deploy.IdentityFile)); err != nil {
 			t.Error(err)
 		}
 	}

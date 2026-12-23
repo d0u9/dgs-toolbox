@@ -37,9 +37,11 @@ Use dgs conf --targets to discover targets and configure conf.root/secrets.
 --to selects a directory (default conf.export.dir) or - for stdout;
 --format yaml bundles stdout documents. --zip selects a ZIP destination.
 --bundle builds, under --to, one deploy bundle per matched instance with a
-manifest, at <service>/<instance>/ for one node, whatever the number of
-bundles, or <node>/<service>/<instance>/ across nodes. --download build fetches
-releases into the bundle or builds a declared source with --go-toolchain.
+manifest. Files go to files/<service>/<instance>/, bundles to
+bundles/<service>/<instance>/; several nodes add <node>/ after the first part.
+A node with only one bundle has it directly under bundles/.
+--download build fetches releases into the bundle or builds a declared source
+with --go-toolchain.
 For releases, install leaves the download to ctl on the machine.
 --asset name=path replaces a declared release asset with a local archive; repeat for different names.
 --services (default conf.services) names the directory of deploy definitions.
@@ -52,8 +54,8 @@ This renders configuration; it does not copy bundles or run deployment scripts.`
 	"bundle": `Build the deploy bundle for one exported instance, as rhumb deploy build does.
 
 Examples:
-  dgs conf bundle /path/to/export/node-1/example-web/node-1-example-web --to /path/to/bundle
-  dgs conf bundle /path/to/export/node-1/example-share/node-1-example-share --to /path/to/bundle --platform linux/arm64
+  dgs conf bundle /path/to/export/files/example-web/node-1-example-web --to /path/to/bundle
+  dgs conf bundle /path/to/export/files/example-share/node-1-example-share --to /path/to/bundle --platform linux/arm64
 
 The argument is one instance's export directory, holding its manifest.
 Reads only the export, not conf.root or conf.secrets.
@@ -146,7 +148,8 @@ Invalid inventory is refused before any reservation rows are printed.
 It does not configure or contact a router.`,
 }
 
-const artifactHelp = `Write one node artifact. Explicit exports include plaintext credentials.
+const artifactHelp = `Write one node artifact to artifacts/<name>/, or to artifacts/ when it is the
+node's only one. Explicit exports include plaintext credentials.
 Only bindings with exports require conf.secrets.
 Existing directories are reused. Confirm replacements or use --overwrite --yes.
 

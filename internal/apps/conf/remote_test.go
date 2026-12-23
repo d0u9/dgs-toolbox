@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -69,10 +70,10 @@ func TestRemoteArtifact(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkRemoteCalls(t, 1)
-	if data, err := os.ReadFile(filepath.Join(home, "one two/tools/parts/9")); err != nil || string(data) != "part" {
+	if data, err := os.ReadFile(filepath.Join(home, "one two/artifacts/parts/9")); err != nil || string(data) != "part" {
 		t.Fatal("nested artifact", err)
 	}
-	file := filepath.Join(home, "one two/tools/input")
+	file := filepath.Join(home, "one two/artifacts/input")
 	writeFile(t, file, "old")
 	if err := run("to", "one two", false); err == nil || !strings.Contains(err.Error(), "--overwrite") {
 		t.Fatal(err)
@@ -94,7 +95,7 @@ func TestRemoteArtifact(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer z.Close()
-	if len(z.File) != 11 || z.File[0].Name != "host-a/tools/input" {
+	if len(z.File) != 11 || z.File[0].Name != "artifacts/input" {
 		t.Fatal("wrong archive")
 	}
 }
@@ -107,7 +108,7 @@ func TestRemoteFolder(t *testing.T) {
 	if err := exportAction(nil, &out, io.Discard, []string{"node:srv"}, flags, g); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(home, "out/srv")); err != nil {
+	if _, err := os.Stat(filepath.Join(home, "out/files")); err != nil {
 		t.Fatal(err)
 	}
 	if err := exportAction(nil, &out, io.Discard, []string{"node:srv"}, flags, g); err == nil || !strings.Contains(err.Error(), "--overwrite") {
@@ -193,7 +194,7 @@ func TestRemoteExportBundle(t *testing.T) {
 	if err := run(false, ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(home, "out/quicproxy/u-node-group-10/ctl")); err != nil {
+	if _, err := os.Stat(filepath.Join(home, "out/bundles/ctl")); err != nil {
 		t.Fatal(err)
 	}
 	if err := run(false, ""); err == nil || !strings.Contains(err.Error(), "--overwrite") {
@@ -201,6 +202,42 @@ func TestRemoteExportBundle(t *testing.T) {
 	}
 	if err := run(true, ""); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A node with several bundles keeps each one's name, also when only one of
+// them is selected, so that one never lands among the others.
+func TestExportBundle_SeveralOnOneNode(t *testing.T) {
+	root, secrets := buildExportableRoot(t)
+	writeFile(t, filepath.Join(root, "nodes", "srv.yaml"), `id: srv
+host: srv
+instances:
+  - {id: u-node-group-10, service: quicproxy, ports: {main: 443}}
+  - {id: second, service: quicproxy, ports: {main: 9443}}
+`)
+	g := configFor(root, secrets)
+	services := t.TempDir()
+	writeFile(t, filepath.Join(services, "quicproxy.yaml"), "binary: {name: demo, path: /opt/example/demo}\ncommand: ['{bin}/demo']\n")
+	confsettings.Part.Update(&g, func(c *confsettings.Conf) { c.Services = services })
+	for selector, want := range map[string][]string{
+		"node:srv":            {"second", "u-node-group-10"},
+		"instance:srv/second": {"second"},
+	} {
+		dest := t.TempDir()
+		flags := confFlags("export", map[string]any{"bundle": true, "to": dest, "yes": true})
+		if err := exportAction(nil, io.Discard, io.Discard, []string{selector}, flags, g); err != nil {
+			t.Fatal(selector, err)
+		}
+		got, err := filepath.Glob(filepath.Join(dest, "bundles", "quicproxy", "*", deploy.IdentityFile))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := range got {
+			got[i] = filepath.Base(filepath.Dir(got[i]))
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: bundles = %v, want %v", selector, got, want)
+		}
 	}
 }
 
@@ -333,7 +370,7 @@ func TestRemoteBundleKeepsForeignFiles(t *testing.T) {
 	services := t.TempDir()
 	writeFile(t, filepath.Join(services, "quicproxy.yaml"), "binary: {name: demo, path: /opt/example/demo}\ncommand: ['{bin}/demo']\n")
 	confsettings.Part.Update(&g, func(c *confsettings.Conf) { c.Services = services })
-	foreign := filepath.Join(home, "out/quicproxy/u-node-group-10/manifest.yaml")
+	foreign := filepath.Join(home, "out/bundles/manifest.yaml")
 	writeFile(t, foreign, "mine")
 	flags := confFlags("export", map[string]any{"to": "host-a:out", "bundle": true, "yes": true, "overwrite": true})
 	if err := exportAction(nil, io.Discard, io.Discard, []string{"node:srv"}, flags, g); err == nil {

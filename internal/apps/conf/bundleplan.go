@@ -46,7 +46,7 @@ func PlanBundles(r engine.Renderer, instances []string, files []engine.File, tar
 		return bundlePlan{}, err
 	}
 	p := bundlePlan{renderer: r, instances: instances, where: where, opt: opt}
-	for i, dir := range engine.NodeExportDestinations(sources) {
+	for i, dir := range engine.BundleExport.Destinations(r.Data, sources) {
 		p.bundles = append(p.bundles, plannedBundle{sources[i], dir, described[sources[i]]})
 	}
 	p.Plan, err = target.Plan(p.dirs(), deploy.IdentityFile, deploy.HostManagedFile)
@@ -97,7 +97,11 @@ func (p bundlePlan) write(ctx context.Context, root string, opt deploy.Options) 
 		return nil, err
 	}
 	defer os.RemoveAll(tmp)
-	if err := rcli.ExportFolder(p.renderer, p.instances, tmp, false); err != nil {
+	files, err := p.renderer.RenderAll(p.instances)
+	if err != nil {
+		return nil, err
+	}
+	if err := rcli.LocalTarget(tmp).WriteFiles(ctx, files, false); err != nil {
 		return nil, err
 	}
 	if err := ctx.Err(); err != nil {
