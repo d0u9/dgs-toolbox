@@ -155,8 +155,7 @@ func SaveGroup(root string, draft GroupDraft, hosts []string) (string, error) {
 	return file, writeJSON(filepath.Join(root, GroupsDir), draft.Name, groupFile{Hosts: hosts})
 }
 
-// RenameGroup keeps the file bytes intact. A different name is linked first
-// so an existing target is never overwritten. Case-only changes use rename.
+// RenameGroup keeps the file bytes intact and never replaces an existing file.
 func RenameGroup(root string, draft GroupDraft, name string) (string, error) {
 	if name == draft.Name {
 		return "", errors.New("that is already its name")
@@ -170,25 +169,8 @@ func RenameGroup(root string, draft GroupDraft, name string) (string, error) {
 	from := filepath.Join(root, GroupsDir, draft.Name+FileSuffix)
 	file := filepath.Join(GroupsDir, name+FileSuffix)
 	to := filepath.Join(root, file)
-	if err := os.Link(from, to); err != nil {
-		if strings.EqualFold(draft.Name, name) && errors.Is(err, os.ErrExist) {
-			source, sourceErr := os.Lstat(from)
-			target, targetErr := os.Lstat(to)
-			if sourceErr == nil && targetErr == nil && os.SameFile(source, target) {
-				return file, os.Rename(from, to)
-			}
-		}
+	if err := atomicfile.Move(from, to); err != nil {
 		return "", err
-	}
-	data, err := os.ReadFile(from)
-	if err == nil && !bytes.Equal(data, draft.original) {
-		err = errors.New("group changed outside this form")
-	}
-	if err != nil {
-		return file, fmt.Errorf("new name %s exists, but the old name was kept: %w", file, err)
-	}
-	if err := os.Remove(from); err != nil {
-		return file, fmt.Errorf("new name %s exists, but removing the old name failed: %w", file, err)
 	}
 	return file, nil
 }

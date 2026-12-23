@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	dgsapp "dgs-toolbox/internal/app"
+	"dgs-toolbox/internal/atomicfile"
 	"dgs-toolbox/internal/buildinfo"
 	"dgs-toolbox/internal/config"
 
@@ -36,7 +37,7 @@ func NewRootCommand(apps []dgsapp.App, run dgsapp.Runner) *cobra.Command {
 				if len(args) == 1 {
 					destination = args[0]
 				}
-				written, skipped, err := registry.ExportDefault(destination)
+				written, skipped, err := registry.ExportDefault(destination, createConfigFile)
 				for _, path := range written {
 					fmt.Fprintf(command.OutOrStdout(), "Wrote %s\n", path)
 				}
@@ -58,6 +59,11 @@ func NewRootCommand(apps []dgsapp.App, run dgsapp.Runner) *cobra.Command {
 		root.AddCommand(newAppCommand(app, run, commandConfig{registry: registry, path: &configPath}))
 	}
 	return root
+}
+
+// createConfigFile is the config.Create of --export-config.
+func createConfigFile(path string, data []byte) error {
+	return atomicfile.Create(path, data, 0o755, atomicfile.Options{Mode: 0o600, Durability: atomicfile.Truth})
 }
 
 func newAppCommand(app dgsapp.App, run dgsapp.Runner, cfg commandConfig) *cobra.Command {

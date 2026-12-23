@@ -351,44 +351,18 @@ func (st *Store) TrashRevision(id string, digest string, now time.Time) (Item, s
 	if err != nil {
 		return Item{}, "", err
 	}
-	file, err := os.OpenFile(metadataPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
-	if err != nil {
+	if err := atomicfile.Create(metadataPath, data, 0, atomicfile.Options{Mode: 0o600, Durability: atomicfile.Truth}); err != nil {
 		return Item{}, "", err
 	}
-	_, err = file.Write(data)
-	if err == nil {
-		err = file.Sync()
-	}
-	closeErr := file.Close()
-	if err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		_ = os.Remove(metadataPath)
-		return Item{}, "", err
-	}
+	// moved are the files taken to the trash, to put back if the sidecar
+	// cannot be written.
+	var moved []trashedFile
 	if hasPDF {
 		if err := atomicfile.Move(from, to); err != nil {
 			_ = os.Remove(metadataPath)
 			return Item{}, "", err
 		}
-	}
-	// moved are the originals taken to the trash, to put back if the
-	// sidecar cannot be written.
-	var moved [][2]string
-	putBack := func() error {
-		var errs error
-		for _, m := range moved {
-			if err := os.Rename(m[1], m[0]); err != nil {
-				errs = errors.Join(errs, fmt.Errorf("restore original: %w", err))
-			}
-		}
-		if hasPDF {
-			if err := os.Rename(to, from); err != nil {
-				errs = errors.Join(errs, fmt.Errorf("restore PDF: %w", err))
-			}
-		}
-		return errs
+		moved = append(moved, trashedFile{from: from, to: to})
 	}
 	// An original goes with its revision unless another revision keeps it.
 	for n, original := range item.Revisions[at].Originals {
@@ -406,19 +380,13 @@ func (st *Store) TrashRevision(id string, digest string, now time.Time) (Item, s
 		err := error(nil)
 		if path == "" {
 			err = fmt.Errorf("invalid original image reference")
-		} else if _, statErr := os.Lstat(trashed); !os.IsNotExist(statErr) {
-			err = fmt.Errorf("original image trash destination is taken")
 		} else {
-			err = os.Rename(path, trashed)
+			err = atomicfile.Move(path, trashed)
 		}
 		if err != nil {
-			if undo := putBack(); undo != nil {
-				err = errors.Join(err, undo)
-			}
-			_ = os.Remove(metadataPath)
-			return Item{}, "", err
+			return Item{}, "", undoTrash(err, moved, metadataPath)
 		}
-		moved = append(moved, [2]string{path, trashed})
+		moved = append(moved, trashedFile{from: path, to: trashed})
 	}
 	item.Revisions = append(item.Revisions[:at], item.Revisions[at+1:]...)
 	if item.Head == digest {
@@ -429,13 +397,30 @@ func (st *Store) TrashRevision(id string, digest string, now time.Time) (Item, s
 	}
 	item.History = append(item.History, HistoryEvent{At: now.Format(time.RFC3339), Action: "delete_revision", Digest: digest})
 	if err := st.WriteItem(item); err != nil {
-		if undo := putBack(); undo != nil {
-			return Item{}, "", errors.Join(err, undo)
-		}
-		_ = os.Remove(metadataPath)
-		return Item{}, "", err
+		return Item{}, "", undoTrash(err, moved, metadataPath)
 	}
 	return item, to, nil
+}
+
+// trashedFile is a file moved from its place in the tree to the trash.
+type trashedFile struct{ from, to string }
+
+// undoTrash puts moved back after cause stopped a deletion, and returns cause
+// with whatever could not be put back. A file whose place was taken meanwhile
+// stays in the trash, and so does record, which says what it is; once
+// everything is back, record is removed.
+func undoTrash(cause error, moved []trashedFile, record string) error {
+	var failed error
+	for _, m := range moved {
+		if err := atomicfile.Move(m.to, m.from); err != nil {
+			failed = errors.Join(failed, fmt.Errorf("restore %s: %w", m.from, err))
+		}
+	}
+	if failed != nil {
+		return errors.Join(cause, failed)
+	}
+	_ = os.Remove(record)
+	return cause
 }
 
 // SetFields creates a snapshot from the selected revision with validated

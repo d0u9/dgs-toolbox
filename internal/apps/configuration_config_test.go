@@ -6,6 +6,7 @@ import (
 	credsettings "dgs-toolbox/internal/apps/cred/settings"
 	geosettings "dgs-toolbox/internal/apps/geo/settings"
 	photosettings "dgs-toolbox/internal/apps/photo/settings"
+	"dgs-toolbox/internal/atomicfile"
 	"dgs-toolbox/internal/config"
 	"errors"
 	"os"
@@ -175,7 +176,10 @@ func TestConfigNamesADirectoryNotAFile(t *testing.T) {
 
 func TestExportDefaultWritesEveryPartWithoutOverwrite(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "nested")
-	written, skipped, err := registry().ExportDefault(dir)
+	create := func(path string, data []byte) error {
+		return atomicfile.Create(path, data, 0o755, atomicfile.Options{Mode: 0o600, Durability: atomicfile.Truth})
+	}
+	written, skipped, err := registry().ExportDefault(dir, create)
 	if err != nil || len(skipped) != 0 || len(written) != len(registry()) {
 		t.Fatalf("written=%v skipped=%v err=%v", written, skipped, err)
 	}
@@ -200,7 +204,7 @@ func TestExportDefaultWritesEveryPartWithoutOverwrite(t *testing.T) {
 	if err := os.WriteFile(doc, []byte(`{"trees": {}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	written, skipped, err = registry().ExportDefault(dir)
+	written, skipped, err = registry().ExportDefault(dir, create)
 	if err != nil || len(written) != 0 || len(skipped) != len(registry()) {
 		t.Fatalf("second export: written=%v skipped=%v err=%v", written, skipped, err)
 	}

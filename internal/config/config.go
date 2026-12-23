@@ -193,11 +193,16 @@ func ExpandAll(fields map[string]*string) error {
 	return nil
 }
 
+// Create writes a new private file and its directory, and answers os.ErrExist
+// for a path that is taken. The caller supplies it, so this package writes
+// nothing itself.
+type Create func(path string, data []byte) error
+
 // ExportDefault writes every part's complete default file under dir, the
 // working directory when it is empty. A file that already exists is left as it
 // is and reported as skipped, so exporting into a configuration in use only
 // adds what it lacks.
-func (registry Registry) ExportDefault(dir string) (written, skipped []string, err error) {
+func (registry Registry) ExportDefault(dir string, create Create) (written, skipped []string, err error) {
 	if dir == "" {
 		if dir, err = os.Getwd(); err != nil {
 			return nil, nil, err
@@ -205,7 +210,7 @@ func (registry Registry) ExportDefault(dir string) (written, skipped []string, e
 	}
 	for _, p := range registry {
 		path := registry.path(p, dir)
-		ok, err := writeNew(path, p.defaults())
+		ok, err := writeNew(path, p.defaults(), create)
 		if err != nil {
 			return written, skipped, err
 		}
@@ -218,40 +223,19 @@ func (registry Registry) ExportDefault(dir string) (written, skipped []string, e
 	return written, skipped, nil
 }
 
-// writeNew writes value as indented JSON to path unless a file is there
-// already, which it reports as false rather than as an error.
-func writeNew(path string, value any) (bool, error) {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return false, fmt.Errorf("create config directory: %w", err)
-	}
+// writeNew has create write value as indented JSON to path. A file already
+// there is reported as false rather than as an error.
+func writeNew(path string, value any, create Create) (bool, error) {
 	data, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
 		return false, fmt.Errorf("encode default config: %w", err)
 	}
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	err = create(path, append(data, '\n'))
 	if errors.Is(err, os.ErrExist) {
 		return false, nil
 	}
 	if err != nil {
 		return false, fmt.Errorf("create config %s: %w", path, err)
 	}
-	removeIncomplete := true
-	defer func() {
-		if removeIncomplete {
-			_ = os.Remove(path)
-		}
-	}()
-	if _, err := file.Write(append(data, '\n')); err != nil {
-		_ = file.Close()
-		return false, fmt.Errorf("write config %s: %w", path, err)
-	}
-	if err := file.Sync(); err != nil {
-		_ = file.Close()
-		return false, fmt.Errorf("sync config %s: %w", path, err)
-	}
-	if err := file.Close(); err != nil {
-		return false, fmt.Errorf("close config %s: %w", path, err)
-	}
-	removeIncomplete = false
 	return true, nil
 }

@@ -96,7 +96,7 @@ func Cached(ctx context.Context, sources []string, dir string) (string, error) {
 		return "", err
 	}
 	sum := sha256.Sum256(output)
-	if err := os.WriteFile(path+".sha256", []byte(hex.EncodeToString(sum[:])), 0600); err != nil {
+	if err := atomicfile.Write(path+".sha256", []byte(hex.EncodeToString(sum[:])), atomicfile.Options{Durability: atomicfile.Cache}); err != nil {
 		return "", err
 	}
 	return path, nil

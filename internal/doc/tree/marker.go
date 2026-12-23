@@ -200,7 +200,7 @@ func InitWithLayout(root string, now time.Time, name string, report ...func(stri
 	if selected.LockExample {
 		example = strings.Replace(example, "type: id_card\n", "type: id_card\nlocked: true              # changed identity papers must be restored, not revised\n", 1)
 	}
-	if err := os.WriteFile(filepath.Join(templates, "id_card.yaml"), []byte(example), 0o644); err != nil {
+	if err := atomicfile.Create(filepath.Join(templates, "id_card.yaml"), []byte(example), 0, atomicfile.Options{Mode: 0o644, Durability: atomicfile.Truth}); err != nil {
 		return err
 	}
 	for _, notify := range report {

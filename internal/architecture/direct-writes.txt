@@ -1,0 +1,13 @@
+internal/apps/capture/mockcapture/mockcapture.go write
+internal/apps/geo/gpx/history.go writeDisk
+internal/cred/publish/stream.go Stream
+internal/cred/seal/seal.go writePartFormat
+internal/desktop/trash.go trashInto
+internal/doc/pdfpage/pdfpage_darwin.go quiet
+internal/doc/tree/imageimport.go Store.prepareInput
+internal/logging/owned.go openOwned
+internal/photoencode/engine.go Encode
+internal/verifiedcopy/many.go targetCopy.create
+internal/verifiedcopy/publish.go CheckPublication
+internal/verifiedcopy/publish.go takeLock
+internal/verifiedcopy/verifiedcopy.go syncMetadata

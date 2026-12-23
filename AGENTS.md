@@ -315,9 +315,9 @@ From the bottom up; a layer imports only layers above it in this list.
 
 - **Ownership table.** [docs/architecture.md](docs/architecture.md): every fact and side
   effect with its owner.
-- **Files.** `internal/config` reads the configuration, a domain the files of its own
-  format, and `internal/logging` alone writes the diagnostic log. Every write goes
-  through an owner in the table.
+- **Files.** `internal/config` reads the configuration and writes nothing; a domain
+  reads the files of its own format; `internal/logging` alone writes the diagnostic
+  log. Every write goes through an owner in the table.
 - **Rhumb's models** are asked, not scanned: a new question adds a method in `../rhumb`.
 
 **Models to copy** when a shared pattern applies:
@@ -403,6 +403,7 @@ Do not install or deploy just to test.
 | `TestProcessGate` | External programs start only in `internal/processgate` |
 | `TestOwnershipTable` | Every owner in docs/architecture.md exists |
 | `TestWritesNameTheirDurability` | Every write through `atomicfile` says whether its file can be rebuilt |
+| `TestDirectWritesAreListed` | Files are created, written, moved and linked through `os` only in `atomicfile` and the functions in [direct-writes.txt](internal/architecture/direct-writes.txt): owners of a side effect and writers of staged files |
 | `TestLoggingBoundaries` | Diagnostic calls, owners of standard error, and handler construction |
 | `TestFunctionLength` | 80 lines, but for the shrinking list below |
 | `TestDocumentNamesEveryAction`, `TestActionsDocumentNamesEveryAction` | The Action documents are complete |
@@ -416,7 +417,9 @@ By review, since no test sees them:
 - Asking a read model, state in a value, kinds behind one interface: a loop, a package
   variable or a `switch` is often right; only intent tells.
 - The storage policy: a guard sees that a write states its durability, not where its path
-  resolves, nor a write that goes around `atomicfile`.
+  resolves.
+- Deleting files, making directories, and writes through an `os.Root` or a system call:
+  the guard of direct writes does not see them.
 - The import directions between the other layers, and that no shared mechanism beyond
   those four names an app.
 - That a domain package serves no page.
@@ -434,8 +437,4 @@ By review, since no test sees them:
   elsewhere.
 - Scripts and templates under `internal/plugins/bundled/obsidian` hold their Chinese
   prompts and notices in code, not in locale catalogs.
-- Some final files are written or moved with `os` directly: the first configuration
-  file in `config`; the example Template, the trash record, and the move of an original
-  to the trash and back in `doc/tree`; the checksum in `doc/imagepdf`; the rename of a
-  group in `cred/recipients`.
 - Served pages keep their text in HTML and JavaScript, not in locale catalogs.

@@ -210,6 +210,55 @@ func TestWritesNameTheirDurability(t *testing.T) {
 	}
 }
 
+// TestDirectWritesAreListed fails where a function outside atomicfile creates,
+// writes, moves or links a file through package os and direct-writes.txt does
+// not list it. The list holds owners of a side effect and writers of staged
+// files; anything else goes through atomicfile.
+func TestDirectWritesAreListed(t *testing.T) {
+	allowed := readAllowlist(t, "direct-writes.txt")
+	for _, root := range []string{"cmd", "internal"} {
+		err := fs.WalkDir(os.DirFS(repoRoot), root, func(path string, entry fs.DirEntry, err error) error {
+			if err != nil || entry.IsDir() || filepath.Ext(path) != ".go" || strings.HasSuffix(path, "_test.go") || strings.HasPrefix(path, "internal/atomicfile/") {
+				return err
+			}
+			return checkDirectWrites(t, allowed, path)
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	checkUnusedAllowances(t, allowed)
+}
+
+func checkDirectWrites(t *testing.T, allowed map[string]bool, path string) error {
+	positions := token.NewFileSet()
+	source, err := parser.ParseFile(positions, filepath.Join(repoRoot, path), nil, parser.SkipObjectResolution)
+	if err != nil {
+		return err
+	}
+	for _, declaration := range source.Decls {
+		key := path + " declaration"
+		if function, ok := declaration.(*ast.FuncDecl); ok {
+			key = path + " " + functionName(t, positions, function)
+		}
+		ast.Inspect(declaration, func(node ast.Node) bool {
+			selector, ok := node.(*ast.SelectorExpr)
+			if ok && fmt.Sprint(selector.X) == "os" && directWrites[selector.Sel.Name] && !useAllowance(allowed, key) {
+				t.Errorf("%s: %s uses os.%s; write through internal/atomicfile", positions.Position(selector.Pos()), key, selector.Sel.Name)
+			}
+			return true
+		})
+	}
+	return nil
+}
+
+// directWrites are the functions of package os that give a file its bytes or
+// its name.
+var directWrites = map[string]bool{
+	"WriteFile": true, "Create": true, "CreateTemp": true, "OpenFile": true,
+	"Rename": true, "Link": true, "Symlink": true, "CopyFS": true,
+}
+
 func isOptionsType(expression ast.Expr) bool {
 	selector, ok := expression.(*ast.SelectorExpr)
 	return ok && fmt.Sprint(selector.X) == "atomicfile" && selector.Sel.Name == "Options"
