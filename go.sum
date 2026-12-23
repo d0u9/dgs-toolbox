@@ -39,8 +39,8 @@ github.com/clipperhouse/stringish v0.1.1/go.mod h1:v/WhFtE1q0ovMta2+m+UbpZ+2/HEX
 github.com/clipperhouse/uax29/v2 v2.7.0 h1:+gs4oBZ2gPfVrKPthwbMzWZDaAFPGYK72F0NJv2v7Vk=
 github.com/clipperhouse/uax29/v2 v2.7.0/go.mod h1:EFJ2TJMRUaplDxHKj1qAEhCtQPW2tJSwu5BF98AuoVM=
 github.com/cpuguy83/go-md2man/v2 v2.0.6/go.mod h1:oOW0eioCTA6cOiMLiUPZOpcVxMig6NIQQ7OS05n1F4g=
-github.com/d0u9/rhumb v0.4.1-0.20261223151810-ffa6e575e649 h1:LRNMuFq80R/hqF0jhUCzWK2RxSZi3vtiiDTDgOsCV7I=
-github.com/d0u9/rhumb v0.4.1-0.20261223151810-ffa6e575e649/go.mod h1:HcycOWdhQ11ryfKHoFtnM22mI1dea+K9djXKnYs9kfE=
+github.com/d0u9/rhumb v0.4.1-0.20261223152449-0bd88ac98dc5 h1:jt0CqgzYdm1ExqQ2uwk1qbSiq8Ou5qB4p+KS6lqDjH4=
+github.com/d0u9/rhumb v0.4.1-0.20261223152449-0bd88ac98dc5/go.mod h1:HcycOWdhQ11ryfKHoFtnM22mI1dea+K9djXKnYs9kfE=
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
