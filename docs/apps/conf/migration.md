@@ -249,6 +249,12 @@ old and new nodes. They include unchanged workloads. Back up named volumes
 and writable external mounts separately. Recreate read-only dependencies.
 Check live Docker mounts (including anonymous volumes) and symlink targets
 on the host. The report reads declarations and cannot inspect live storage.
+
+Below the warnings, "External by design" lists the paths a service or instance
+declares external: files placed on the machine, mounts, and those of a
+service's own compose file. They are no warnings, but they do not move with the
+instance's directory, so provide them on the machine it runs on.
+
 Stop services, then move each instance's whole directory: `mnt/`, and `ctl`
 with its records beside it.
 
