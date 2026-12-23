@@ -82,12 +82,14 @@ Examples:
 
 Run it on the machine the bundles were installed on. It recognizes only
 bundles built with the same tool name (--tool, else conf.tool, else dgs).
-Looks for launchd agents in ~/Library/LaunchAgents and shims in ~/.local/bin
-whose bundle directory is gone. A bundle counts as gone only while its parent
-directory exists, so a bundle on an unmounted disk is left alone.
-Launchd agents are looked for under --label-prefix (default
+Looks for systemd units in /etc/systemd/system, launchd agents in
+~/Library/LaunchAgents and shims in ~/.local/bin whose bundle directory is
+gone. A bundle counts as gone only while its parent directory exists, so a
+bundle on an unmounted disk is left alone.
+Units and agents are looked for under --label-prefix (default
 conf.label_prefix, else rhumb), the prefix the bundles were built with.
-Lists only; --yes stops each launchd agent and removes what is listed.`,
+Lists only; --yes stops each launchd agent and removes it and each shim. A
+systemd unit belongs to root: its entry comes with a script to run as root.`,
 	"migrate": `Report, or apply, a migration without the TUI.
 
 Examples:

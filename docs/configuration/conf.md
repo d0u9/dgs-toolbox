@@ -23,7 +23,7 @@
 | `services` | A directory of deploy service definitions, one `<service>.yaml` each, that a bundle of a host instance is built from; none is built in. The same as `rhumb deploy build --services`. | empty — a host instance has no definition and its bundle is refused |
 | `install_root` | Where a Linux host bundle is installed when its instance writes no `deploy.dir`: `<install_root>/<service>`. A macOS bundle with no `deploy.dir` stays where it was unpacked. The same as `rhumb deploy build --install-root`. | empty — `/srv/rhumb` |
 | `label_prefix` | The start of the name the service manager knows an instance by, `<label_prefix>.<node>.<instance>`: the systemd unit and the launchd label and plist. Letters, digits, `-` and `_`. The same as `rhumb deploy build --label-prefix`. | empty — `rhumb` |
-| `tool` | Tool name in ctl comments, shim ownership markers and the capitalized `<Tool>Bundle` plist key. Letters, digits, `-` and `_`. Use the same name for build and bundle-gc. | empty — `dgs` |
+| `tool` | Tool name in ctl comments, the ownership markers of shims and systemd units, and the capitalized `<Tool>Bundle` plist key. Letters, digits, `-` and `_`. Use the same name for build and bundle-gc. | empty — `dgs` |
 | `export.dir` | Where the destination form opens, for a folder or an archive. | empty — the home directory |
 
 Paths follow the same rules as [`cred`](cred.md#paths): a leading `~` is the
@@ -90,11 +90,12 @@ at build time. Both CLI commands report the resolved release tag.
 `--download` controls when the main binary is fetched. See
 [rhumb's host asset contract](https://github.com/d0u9/rhumb/blob/master/docs/export.md#release-assets).
 
-`dgs conf bundle-gc` finds launchd entries under `label_prefix`, or its own
-`--label-prefix`: run it with the prefix the bundles were built with. A bundle
-of the same instance built under another prefix is rebuilt only when replacing
-was confirmed — `--overwrite`, or Replace on the inspect page — and a macOS
-bundle never is: it is installed where it is, so `ctl uninstall` it first.
+`dgs conf bundle-gc` finds systemd and launchd entries under `label_prefix`, or
+its own `--label-prefix`: run it with the prefix the bundles were built with. A
+bundle of the same instance built under another prefix is rebuilt only when
+replacing was confirmed — `--overwrite`, or Replace on the inspect page — and a
+macOS bundle never is: it is installed where it is, so `ctl uninstall` it
+first.
 
 Bundle ownership defaults to `dgs`, independently of the label prefix and
 install root. To change `tool`, on each machine, in this order:
