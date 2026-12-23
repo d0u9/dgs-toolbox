@@ -686,8 +686,16 @@ An export covering several nodes adds `<node>/` after the first directory. A nod
 with only one bundle, or only one artifact, in the inventory leaves out that name:
 its contents go directly under `bundles/` or `artifacts/`. One destination can
 hold all three, but separate exports of different nodes can write to the same
-paths: give each node its own destination. `conf bundle` writes one bundle to exactly the
-directory `--to` names. Changing the selection does not move previous exports.
+paths: give each node its own destination. `conf bundle` writes one bundle to
+exactly the directory `--to` names. Changing the selection does not move previous
+exports.
+
+A bundle or an artifact changes path when its node goes from one to several or
+back. The old copy stays where it was. On macOS a bundle with no `deploy.dir`
+runs where it was unpacked and keeps its data in its `mnt/var/`, so deleting the
+old copy deletes that data. Follow
+[A bundle that changes path](https://github.com/d0u9/rhumb/blob/master/docs/export.md#a-bundle-that-changes-path)
+first.
 
 Use a trusted account and private destination. Exports can contain plaintext
 credentials. The SSH host key must already be trusted. Install rsync on both ends
