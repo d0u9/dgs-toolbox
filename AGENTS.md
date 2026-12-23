@@ -202,6 +202,34 @@ programs embed it.**
 
 ## Project
 
+### Platform independence — mandatory
+
+**The platforms used to develop, test, verify, release or deploy this project are
+samples of where it runs. They never define what it supports or how it works.**
+
+- **Design from the capability.** Scope and semantics follow from what the project
+  sets out to do and the documented contracts of the platforms it supports, never
+  from the machines, services or inventory at hand. That one deployment does not use
+  a platform or a feature is no reason to leave it out; that one does is no reason to
+  shape the design around it.
+- **No environmental assumptions.** Shared code never depends on the operating system,
+  distribution, architecture, service manager, container runtime, file layout, tool
+  version, CI service or release host of a particular environment. What varies is
+  detected, declared by the user or handled by an adapter.
+- **Differences stay in adapters.** Define a capability once, in neutral terms, and
+  let each platform's adapter translate it. A platform's names, units, defaults and
+  quirks do not leak into the shared model. An adapter that cannot honour a request
+  refuses it with a clear error, or takes a documented fallback and says so; it never
+  ignores or approximates the request silently.
+- **Fix the cause, not the environment.** A failure seen on one platform is corrected
+  against the documented contract, in the layer that owns it. Never add a workaround,
+  constant or default that only makes that environment pass.
+- **A pass proves only that environment.** State which platforms a change was checked
+  on and which it was not; never present one result as general support.
+
+Supporting a named platform through its adapter is not a violation. Making any other
+part of the project depend on that platform is.
+
 ### Scope
 
 - Go, Cobra, Bubble Tea; Bubbles and Lip Gloss when useful.
@@ -420,6 +448,8 @@ By review, since no test sees them:
   resolves.
 - Deleting files, making directories, and writes through an `os.Root` or a system call:
   the guard of direct writes does not see them.
+- Platform independence: only intent tells an adapter's knowledge of its platform from an
+  assumption taken from the environment at hand.
 - The import directions between the other layers, and that no shared mechanism beyond
   those four names an app.
 - That a domain package serves no page.
