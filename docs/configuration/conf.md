@@ -106,8 +106,7 @@ install root. To change `tool`, on each machine, in this order:
    The new `ctl link` refuses to replace a shim with another tool's marker.
 2. Replace the bundle with one rebuilt under the new tool name.
 3. Run the new `ctl link` once. It writes new shims. On macOS, a plist keeps
-   the old key until `ctl enable`, `ctl reload` or a `ctl start` of a stopped
-   service writes it again.
+   the old key until `ctl install` writes it again.
 
 Unlink and bundle-gc recognize only the configured tool.
 
