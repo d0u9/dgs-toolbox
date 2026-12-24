@@ -50,8 +50,8 @@ const (
 type InspectModel struct {
 	logger               *slog.Logger
 	rootPath, secretsDir string
-	// bundleBase is the deploy options conf.install_root
-	// and conf.label_prefix give every bundle built here.
+	// bundleBase is the deploy options conf.label_prefix and conf.tool give
+	// every bundle built here.
 	bundleBase deploy.Options
 	loadErr    error
 

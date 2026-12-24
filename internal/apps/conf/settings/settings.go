@@ -20,10 +20,8 @@ type Conf struct {
 	Secrets string `json:"secrets"`
 	// Services is no longer a setting; a file that still has it is refused.
 	Services removedServices `json:"services,omitzero"`
-	// InstallRoot is where a Linux host bundle whose instance names no
-	// deploy.dir is installed, as <install_root>/<service>. Empty means
-	// rhumb's default, /srv/rhumb.
-	InstallRoot string `json:"install_root"`
+	// InstallRoot is no longer a setting; a file that still has it is refused.
+	InstallRoot removedInstallRoot `json:"install_root,omitzero"`
 	// LabelPrefix begins the systemd unit and launchd label a bundle
 	// registers, <label_prefix>.<node>.<instance>. Empty means rhumb.
 	LabelPrefix string `json:"label_prefix"`
@@ -41,6 +39,14 @@ type removedServices struct{}
 
 func (*removedServices) UnmarshalJSON([]byte) error { return ErrServicesRemoved }
 
+// ErrInstallRootRemoved answers a configuration that still says where bundles are
+// installed.
+var ErrInstallRootRemoved = errors.New("install_root is no longer a setting; remove it: " + rcli.NoInstallRoot)
+
+type removedInstallRoot struct{}
+
+func (*removedInstallRoot) UnmarshalJSON([]byte) error { return ErrInstallRootRemoved }
+
 // ConfExport is where dgs conf export's destination form opens.
 type ConfExport struct {
 	// Dir is where the destination form opens, for a folder or an archive.
@@ -48,13 +54,11 @@ type ConfExport struct {
 	Dir string `json:"dir"`
 }
 
-// ConfRoot, ConfSecrets and ConfInstallRoot are conf.root, conf.secrets and
-// conf.install_root, already expanded by
+// ConfRoot and ConfSecrets are conf.root and conf.secrets, already expanded by
 // LoadDir; ConfLabelPrefix is conf.label_prefix. These are empty until
 // configured.
 func (c View) ConfRoot() string        { return c.Conf.Root }
 func (c View) ConfSecrets() string     { return c.Conf.Secrets }
-func (c View) ConfInstallRoot() string { return c.Conf.InstallRoot }
 func (c View) ConfLabelPrefix() string { return c.Conf.LabelPrefix }
 
 // DefaultConfTool is conf.tool when it is empty: the executable that builds
@@ -82,8 +86,7 @@ func (c View) ConfExportDir() string {
 func checkConf(c *Conf) error {
 	return config.ExpandAll(map[string]*string{
 		"root": &c.Root, "secrets": &c.Secrets,
-		"install_root": &c.InstallRoot,
-		"export.dir":   &c.Export.Dir,
+		"export.dir": &c.Export.Dir,
 	})
 }
 

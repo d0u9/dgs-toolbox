@@ -190,4 +190,10 @@ var settingFlags = []dgsapp.Flag{
 		Actions: true,
 		Apply:   func(*config.Config, string) error { return errors.New(rcli.NoServicesDir) },
 	},
+	{
+		Name:    "install-root",
+		Usage:   "no longer taken",
+		Actions: true,
+		Apply:   func(*config.Config, string) error { return errors.New(rcli.NoInstallRoot) },
+	},
 }

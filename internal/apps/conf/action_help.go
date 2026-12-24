@@ -44,8 +44,7 @@ A node with only one bundle has it directly under bundles/.
 with --go-toolchain.
 For releases, install leaves the download to ctl on the machine.
 --asset name=path replaces a declared release asset with a local archive; repeat for different names.
---install-root and --label-prefix (default conf.install_root, conf.label_prefix)
-set a Linux bundle's install root and the unit/launchd label prefix.
+--label-prefix (default conf.label_prefix) sets the unit/launchd label prefix.
 Existing outputs require overwrite confirmation; scripts must use --overwrite.
 Confirmed, a bundle built under another label prefix is rebuilt (not macOS).
 --yes skips the plaintext-write prompt but does not authorize overwriting.
@@ -66,8 +65,8 @@ Reads only the export, not conf.root or conf.secrets.
 For releases, --download install leaves the download to ctl install.
 --asset name=path replaces a declared release asset with a local archive; repeat for different names.
 A service whose deploy.yaml has no section for the instance's runtime is
-refused. --install-root (default conf.install_root, else /srv/rhumb)
-is where a Linux bundle with no deploy.dir installs, as <root>/<service>.
+refused. Where the bundle installs is in the inventory: the instance's
+deploy.dir, or its node's dirs.
 --label-prefix (default conf.label_prefix, else rhumb) begins the unit and
 launchd label. A bundle of the same instance built under another prefix is
 refused unless --relabel; a macOS one always is: uninstall it first.
@@ -82,9 +81,10 @@ Examples:
 Run it on the machine the bundles were installed on. It recognizes only
 bundles built with the same tool name (--tool, else conf.tool, else dgs).
 Looks for systemd units in /etc/systemd/system, launchd agents in
-~/Library/LaunchAgents and shims in ~/.local/bin whose bundle directory is
-gone. A bundle counts as gone only while its parent directory exists, so a
-bundle on an unmounted disk is left alone.
+~/Library/LaunchAgents and shims in ~/.local/bin, and in each --commands
+directory, a node's dirs.commands, whose bundle directory is gone. A bundle
+counts as gone only while its parent directory exists, so a bundle on an
+unmounted disk is left alone.
 Units and agents are looked for under --label-prefix (default
 conf.label_prefix, else rhumb), the prefix the bundles were built with.
 Lists only; --yes stops each launchd agent and removes it and each shim. A

@@ -24,6 +24,7 @@ auth: per-principal
 	writeFile(t, filepath.Join(root, "services", "quicproxy", "defaults.yaml"), "listen: :443\n")
 	writeFile(t, filepath.Join(root, "nodes", "srv.yaml"), `
 id: srv
+dirs: {host: /srv/apps}
 platform: linux/amd64
 host: srv
 instances:
@@ -66,6 +67,7 @@ upstream:
 	writeFile(t, filepath.Join(root, "services", "ssserver", "exports", "ss-json", "defaults.yaml"), "{}\n")
 	writeFile(t, filepath.Join(root, "nodes", "srv.yaml"), `
 id: srv
+dirs: {host: /srv/apps}
 host: srv
 instances:
   - id: ss-srv
@@ -179,6 +181,7 @@ upstream:
 		"hop: {{ (upstream).Values.port_hopping }}\n")
 	writeFile(t, filepath.Join(root, "nodes", "srv.yaml"), `
 id: srv
+dirs: {host: /srv/apps}
 host: srv
 instances:
   - id: ss-srv
@@ -215,6 +218,7 @@ output: config.json
 		"hop: {{ (upstream).Values.port_hopping }}\n")
 	writeFile(t, filepath.Join(root, "nodes", "srv.yaml"), `
 id: srv
+dirs: {host: /srv/apps}
 host: srv
 instances:
   - id: ss-srv
@@ -260,6 +264,7 @@ forwards: true
 			"password: {{ join \":\" (upstream).Shared }}:{{ (upstream).Secret }}\n")
 	writeFile(t, filepath.Join(root, "nodes", "srv.yaml"), `
 id: srv
+dirs: {host: /srv/apps}
 host: srv
 instances:
   - id: ss-srv
@@ -380,6 +385,7 @@ instances:
 	writeTestHost(t, root, "relay", inventory.Host{Endpoints: map[string]inventory.Endpoint{"internet": {Address: "203.0.113.20"}}})
 	writeFile(t, filepath.Join(root, "nodes", "srv.yaml"), `
 id: srv
+dirs: {host: /srv/apps}
 host: srv
 instances:
   - id: ss-srv
@@ -439,6 +445,7 @@ auth: per-principal
 		"{{ range principals \"main\" }}{{ .Name }}={{ .Secret }} {{ end }}")
 	writeFile(t, filepath.Join(root, "nodes", "srv.yaml"), `
 id: srv
+dirs: {host: /srv/apps}
 host: srv
 instances:
   - id: ss-srv
@@ -487,6 +494,7 @@ rotation: disruptive
 		"{{ range principals \"main\" }}{{ .Name }}={{ .Secret }} {{ end }}")
 	writeFile(t, filepath.Join(root, "nodes", "srv.yaml"), `
 id: srv
+dirs: {host: /srv/apps}
 host: srv
 instances:
   - id: ss-srv
@@ -548,6 +556,7 @@ auth: none
 
 	writeFile(t, filepath.Join(root, "nodes", "srv.yaml"), `
 id: srv
+dirs: {host: /srv/apps}
 host: srv
 instances:
   - id: proxy
@@ -633,6 +642,7 @@ auth: per-principal
 		"masquerade_url: https://example.org/\ntls_cert: /etc/hysteria/tls/fullchain.pem\n")
 	writeFile(t, filepath.Join(root, "nodes", "srv.yaml"), `
 id: srv
+dirs: {host: /srv/apps}
 host: srv
 instances:
   - id: u-node-group-10
@@ -743,6 +753,7 @@ auth: none
 
 	writeFile(t, filepath.Join(root, "nodes", "srv.yaml"), `
 id: srv
+dirs: {host: /srv/apps}
 host: srv
 instances:
   - id: web
@@ -838,6 +849,7 @@ files:
 	writeFile(t, filepath.Join(root, "services", "samba", "defaults.yaml"), "uids:\n  alex: 3001\n")
 	writeFile(t, filepath.Join(root, "nodes", "srv.yaml"), `
 id: srv
+dirs: {host: /srv/apps}
 host: srv
 instances:
   - id: samba-srv

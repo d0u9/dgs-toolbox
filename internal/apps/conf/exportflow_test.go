@@ -451,9 +451,9 @@ const exampleHost = `host:
 
 func TestDescribeBundles(t *testing.T) {
 	files := []engine.File{{Path: "n/example-web/i/" + bundle.ManifestFile, Bytes: []byte(
-		"schema: 1\nnode: n\ninstance: i\nservice: example-web\nruntime: host\nplatform: linux/amd64\n" + exampleHost)}}
+		"schema: 1\nnode: n\ninstance: i\nservice: example-web\nruntime: host\nplatform: linux/amd64\ndir: /srv/apps/example-web\n" + exampleHost)}}
 	got, err := describeBundles(files, deploy.Options{Download: deploy.DownloadInstall})
-	if err != nil || got["n/example-web/i"] != "systemd · linux/amd64 · example-web latest release, downloaded on the machine · Register systemd unit: /etc/systemd/system/rhumb.n.i.service · Starts now and at every boot" {
+	if err != nil || got["n/example-web/i"] != "systemd · linux/amd64 · example-web latest release, downloaded on the machine · Register systemd unit: /etc/systemd/system/rhumb.n.i.service · Starts now and at every boot · Installing may need on host: curl, tar, gzip" {
 		t.Fatalf("describeBundles = %v, %v", got, err)
 	}
 }
@@ -470,7 +470,7 @@ func TestBundleDirs(t *testing.T) {
 
 func TestDescribeBundles_NodeDownload(t *testing.T) {
 	files := []engine.File{{Path: "n/example-web/i/" + bundle.ManifestFile, Bytes: []byte(
-		"schema: 1\nnode: n\ninstance: i\nservice: example-web\nruntime: host\nplatform: linux/amd64\ndownload: build\n" + exampleHost)}}
+		"schema: 1\nnode: n\ninstance: i\nservice: example-web\nruntime: host\nplatform: linux/amd64\ndir: /srv/apps/example-web\ndownload: build\n" + exampleHost)}}
 	got, err := describeBundles(files, deploy.Options{})
 	if err != nil || got["n/example-web/i"] != "systemd · linux/amd64 · example-web latest release, downloaded now · Register systemd unit: /etc/systemd/system/rhumb.n.i.service · Starts now and at every boot" {
 		t.Fatalf("describeBundles = %v, %v", got, err)

@@ -679,8 +679,8 @@ exactly the directory `--to` names. Changing the selection does not move previou
 exports.
 
 A bundle or an artifact changes path when its node goes from one to several or
-back. The old copy stays where it was. On macOS a bundle with no `deploy.dir`
-runs where it was unpacked and keeps its data in its `mnt/var/`, so deleting the
+back. The old copy stays where it was. On macOS a bundle whose instance writes no
+`deploy.dir`, and its node no `dirs.host`, runs where it was unpacked and keeps its data in its `mnt/var/`, so deleting the
 old copy deletes that data. Follow
 [A bundle that changes path](https://github.com/d0u9/rhumb/blob/master/docs/export.md#a-bundle-that-changes-path)
 first.

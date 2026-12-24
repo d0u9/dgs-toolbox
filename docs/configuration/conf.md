@@ -6,7 +6,6 @@
 {
   "root": "~/confgen",
   "secrets": "~/confgen-secrets",
-  "install_root": "/srv/example",
   "label_prefix": "example",
   "tool": "example",
   "export": {
@@ -19,7 +18,6 @@
 | --- | --- | --- |
 | `root` | The directory holding `services/` and the inventory files. | empty — the TUI page opens with no root and asks for one |
 | `secrets` | The root of the secrets tree, one file per credential. | empty — an instance needing a secret refuses to render |
-| `install_root` | Where a Linux host bundle is installed when its instance writes no `deploy.dir`: `<install_root>/<service>`. A macOS bundle with no `deploy.dir` stays where it was unpacked. The same as `rhumb deploy build --install-root`. | empty — `/srv/rhumb` |
 | `label_prefix` | The start of the name the service manager knows an instance by, `<label_prefix>.<node>.<instance>`: the systemd unit and the launchd label and plist. Letters, digits, `-` and `_`. The same as `rhumb deploy build --label-prefix`. | empty — `rhumb` |
 | `tool` | Tool name in ctl comments, the ownership markers of shims and systemd units, and the capitalized `<Tool>Bundle` plist key. Letters, digits, `-` and `_`. Use the same name for build and bundle-gc. | empty — `dgs` |
 | `export.dir` | Where the destination form opens, for a folder or an archive. | empty — the home directory |
@@ -77,10 +75,10 @@ no conversion tool, and loading never rewrites configuration. Existing machine
 moves edit the current Host source fields.
 
 
-`install_root`, `label_prefix` and `tool` are read by every way to a bundle:
+`label_prefix` and `tool` are read by every way to a bundle:
 `dgs conf bundle <export-dir>`, which is `rhumb deploy build`;
 `dgs conf export --bundle`; and the inspect page's Bundle format. On the first
-two, `--install-root`, `--label-prefix` and `--tool` override them for one run.
+two, `--label-prefix` and `--tool` override them for one run.
 
 Release assets declared in a `deploy.yaml` are verified and bundled
 at build time. Both CLI commands report the resolved release tag.
@@ -91,6 +89,9 @@ A file that still has `services`, once a directory of host definitions, is refus
 each definition is now the `host` section of `services/<service>/deploy.yaml` under
 `root`. See
 [rhumb's deploy.yaml](https://github.com/d0u9/rhumb/blob/master/docs/export.md#how-a-program-is-deployed-deployyaml).
+So is one that still has `install_root`: where bundles are installed is in each node's
+file, as
+[`dirs`](https://github.com/d0u9/rhumb/blob/master/docs/inventory.md#where-programs-are-installed).
 
 `dgs conf bundle-gc` finds systemd and launchd entries under `label_prefix`, or
 its own `--label-prefix`: run it with the prefix the bundles were built with. A

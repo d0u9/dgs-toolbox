@@ -28,7 +28,6 @@ func TestExportAction_BundleFlags(t *testing.T) {
 		{map[string]any{"bundle": true, "format": "yaml"}, "--bundle does not"},
 		{map[string]any{"bundle": true, "to": t.TempDir(), "download": "later"}, `unknown download "later"`},
 		{map[string]any{"to": t.TempDir(), "download": "build"}, "it needs --bundle"},
-		{map[string]any{"to": t.TempDir(), "install-root": "/srv/example"}, "--install-root chooses"},
 		{map[string]any{"to": t.TempDir(), "label-prefix": "example"}, "--label-prefix chooses"},
 	} {
 		err := exportAction(strings.NewReader(""), &bytes.Buffer{}, io.Discard, []string{"node:srv"}, confFlags("export", c.flags), g)
@@ -66,6 +65,7 @@ node: node-1
 instance: node-1-demo
 service: demo
 runtime: host
+dir: /srv/example/demo
 files:
   - path: app.conf
 host:
@@ -104,21 +104,20 @@ func TestBundleAction_ReadsOnlyTheExport(t *testing.T) {
 	}
 }
 
-// conf.install_root and conf.label_prefix reach the bundle's ctl, and the
-// flags override them for one run.
-func TestBundleAction_InstallRootAndLabelPrefix(t *testing.T) {
+// conf.label_prefix reaches the bundle's ctl, and the flags override it for one
+// run.
+func TestBundleAction_LabelPrefix(t *testing.T) {
 	export := writeBundleExport(t)
 	bin := filepath.Join(t.TempDir(), "demo")
 	os.WriteFile(bin, []byte("#!/bin/sh\n"), 0o755)
 	var g config.Config
-	confsettings.Part.Update(&g, func(part *confsettings.Conf) { part.InstallRoot = "/srv/example" })
 	confsettings.Part.Update(&g, func(part *confsettings.Conf) { part.LabelPrefix = "example" })
 	for _, c := range []struct {
 		flags map[string]any
 		want  []string
 	}{
 		{map[string]any{}, []string{"DIR='/srv/example/demo'\n", "LABEL=example.node-1.node-1-demo\n", "written by dgs.", "# dgs-bundle: $DIR"}},
-		{map[string]any{"install-root": "/opt/example", "label-prefix": "example-b", "tool": "example"}, []string{"DIR='/opt/example/demo'\n", "LABEL=example-b.node-1.node-1-demo\n", "written by example.", "# example-bundle: $DIR"}},
+		{map[string]any{"label-prefix": "example-b", "tool": "example"}, []string{"DIR='/srv/example/demo'\n", "LABEL=example-b.node-1.node-1-demo\n", "written by example.", "# example-bundle: $DIR"}},
 	} {
 		c.flags["platform"], c.flags["bin"] = "linux/amd64", bin
 		c.flags["to"] = filepath.Join(t.TempDir(), "b")
@@ -139,17 +138,17 @@ func TestBundleAction_InstallRootAndLabelPrefix(t *testing.T) {
 func TestBundleOptions_FromConf(t *testing.T) {
 	var g config.Config
 	confsettings.Part.Update(&g, func(part *confsettings.Conf) {
-		part.InstallRoot, part.LabelPrefix = "/srv/example", "example"
+		part.LabelPrefix = "example"
 	})
 	opt, err := bundleOptions(confFlags("export", map[string]any{"download": "build", "go-toolchain": "/opt/example/bin/go"}), g)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if opt.InstallRoot != "/srv/example" || opt.LabelPrefix != "example" || opt.Download != "build" || opt.GoToolchain != "/opt/example/bin/go" {
+	if opt.LabelPrefix != "example" || opt.Download != "build" || opt.GoToolchain != "/opt/example/bin/go" {
 		t.Errorf("bundleOptions = %+v", opt)
 	}
 	m := InspectModel{bundleBase: configBundleOptions(g)}
-	if got := m.bundleOptions("install"); got.InstallRoot != "/srv/example" || got.LabelPrefix != "example" || got.Download != "install" {
+	if got := m.bundleOptions("install"); got.LabelPrefix != "example" || got.Download != "install" {
 		t.Errorf("inspect bundleOptions = %+v", got)
 	}
 }
@@ -247,6 +246,22 @@ func TestBundleToolOptions(t *testing.T) {
 	m.bundleBase = configBundleOptions(g)
 	if got := m.bundleOptions("install"); got.Tool != "example" {
 		t.Fatal("TUI lost configured tool")
+	}
+}
+
+// Where bundles are installed is in the inventory now, and a file that still says it
+// is refused with where.
+func TestInstallRootIsRefused(t *testing.T) {
+	var c confsettings.Conf
+	if err := json.Unmarshal([]byte(`{"install_root": "/srv/example"}`), &c); err == nil || !strings.Contains(err.Error(), "write dirs.host in the node's file") {
+		t.Errorf("setting: %v", err)
+	}
+	i := slices.IndexFunc(settingFlags, func(f dgsapp.Flag) bool { return f.Name == "install-root" })
+	if i < 0 {
+		t.Fatal("no install-root flag")
+	}
+	if err := settingFlags[i].Apply(&config.Config{}, "/srv/example"); err == nil || !strings.Contains(err.Error(), "dirs.host") {
+		t.Errorf("flag: %v", err)
 	}
 }
 

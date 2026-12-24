@@ -209,9 +209,10 @@ func TestExportBundle_SeveralOnOneNode(t *testing.T) {
 	writeFile(t, filepath.Join(root, "nodes", "srv.yaml"), `id: srv
 host: srv
 platform: linux/amd64
+dirs: {host: /srv/apps, container: /srv/containers}
 instances:
   - {id: u-node-group-10, service: quicproxy, ports: {main: 443}}
-  - {id: second, service: quicproxy, ports: {main: 9443}}
+  - {id: second, service: quicproxy, ports: {main: 9443}, deploy: {dir: /srv/apps/second}}
 `)
 	g := configFor(root, secrets)
 	writeFile(t, filepath.Join(root, "services", "quicproxy", "deploy.yaml"), "host:\n  binary: {name: demo, path: /opt/example/demo}\n  command: ['{bin}/demo']\n")

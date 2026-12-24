@@ -28,7 +28,6 @@ func settings(g config.Config) rcli.Settings {
 // own, by flag name, or by command and flag name where one command differs.
 var confDefaults = map[string]string{
 	"export to":    "conf.export.dir",
-	"install-root": "conf.install_root, else " + deploy.DefaultInstallRoot,
 	"label-prefix": "conf.label_prefix, else " + deploy.DefaultLabelPrefix,
 	"tool":         "conf.tool, else " + confsettings.DefaultConfTool,
 }
@@ -112,7 +111,7 @@ func writeTargetReport(out io.Writer, g config.Config) error {
 }
 
 // bundleOnly are the flags export offers from deploy build, for --bundle.
-var bundleOnly = []string{"asset", "download", "go-toolchain", "install-root", "label-prefix", "tool"}
+var bundleOnly = []string{"asset", "download", "go-toolchain", "label-prefix", "tool"}
 
 // bundleFlags are bundleOnly as export offers them: each says it needs
 // --bundle.
