@@ -2,7 +2,10 @@ package settings
 
 import (
 	"dgs-toolbox/internal/config"
+	"errors"
 	"os"
+
+	rcli "github.com/d0u9/rhumb/cli"
 )
 
 // Conf configures dgs conf export: where the generator root and its secrets
@@ -15,9 +18,8 @@ type Conf struct {
 	// Secrets is the directory a manifest's secrets file is named relative
 	// to. Empty means a service naming a secrets file refuses to render.
 	Secrets string `json:"secrets"`
-	// Services is the directory of deploy service definitions a bundle is
-	// built from. Empty means no bundle of a host instance can be built.
-	Services string `json:"services"`
+	// Services is no longer a setting; a file that still has it is refused.
+	Services removedServices `json:"services,omitzero"`
 	// InstallRoot is where a Linux host bundle whose instance names no
 	// deploy.dir is installed, as <install_root>/<service>. Empty means
 	// rhumb's default, /srv/rhumb.
@@ -31,6 +33,14 @@ type Conf struct {
 	Export ConfExport `json:"export"`
 }
 
+// ErrServicesRemoved answers a configuration that still names a directory of
+// host definitions.
+var ErrServicesRemoved = errors.New("services is no longer a setting; remove it: " + rcli.NoServicesDir)
+
+type removedServices struct{}
+
+func (*removedServices) UnmarshalJSON([]byte) error { return ErrServicesRemoved }
+
 // ConfExport is where dgs conf export's destination form opens.
 type ConfExport struct {
 	// Dir is where the destination form opens, for a folder or an archive.
@@ -38,13 +48,12 @@ type ConfExport struct {
 	Dir string `json:"dir"`
 }
 
-// ConfRoot, ConfSecrets, ConfServices and ConfInstallRoot are conf.root,
-// conf.secrets, conf.services and conf.install_root, already expanded by
+// ConfRoot, ConfSecrets and ConfInstallRoot are conf.root, conf.secrets and
+// conf.install_root, already expanded by
 // LoadDir; ConfLabelPrefix is conf.label_prefix. These are empty until
 // configured.
 func (c View) ConfRoot() string        { return c.Conf.Root }
 func (c View) ConfSecrets() string     { return c.Conf.Secrets }
-func (c View) ConfServices() string    { return c.Conf.Services }
 func (c View) ConfInstallRoot() string { return c.Conf.InstallRoot }
 func (c View) ConfLabelPrefix() string { return c.Conf.LabelPrefix }
 
@@ -72,7 +81,7 @@ func (c View) ConfExportDir() string {
 
 func checkConf(c *Conf) error {
 	return config.ExpandAll(map[string]*string{
-		"root": &c.Root, "secrets": &c.Secrets, "services": &c.Services,
+		"root": &c.Root, "secrets": &c.Secrets,
 		"install_root": &c.InstallRoot,
 		"export.dir":   &c.Export.Dir,
 	})

@@ -1,7 +1,6 @@
 {
   "root": "~/confgen",
   "secrets": "~/confgen-secrets",
-  "services": "~/confgen-deploy",
   "install_root": "/srv/example",
   "label_prefix": "example",
   "tool": "example",

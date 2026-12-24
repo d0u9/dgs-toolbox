@@ -239,7 +239,7 @@ part of the project depend on that platform is.
   code is written, and does not cover the machines Conf's bundles are for: rhumb
   decides those.
 - **No concrete service.** Tests exercise `dgs`, never the deployment of a specific
-  service. Definitions a user deploys are read through `conf.services`. Nothing in
+  service. How a service is deployed is its `deploy.yaml`, under `conf.root`. Nothing in
   `examples/` or tests is embedded in the binary. Invented MAC addresses start
   `02:00:00`.
 - Follow the confirmed designs in [docs/apps/](docs/apps/), and update them only for

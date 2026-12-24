@@ -39,7 +39,7 @@ func bundleOptions(flags dgsapp.Flags, g config.Config) (deploy.Options, error) 
 // configBundleOptions are the deploy options the conf settings give: every
 // way to a bundle starts from them.
 func configBundleOptions(g config.Config) deploy.Options {
-	return deploy.Options{Services: confsettings.Of(g).ConfServices(), InstallRoot: confsettings.Of(g).ConfInstallRoot(), LabelPrefix: confsettings.Of(g).ConfLabelPrefix(), Tool: confsettings.Of(g).ConfTool()}
+	return deploy.Options{InstallRoot: confsettings.Of(g).ConfInstallRoot(), LabelPrefix: confsettings.Of(g).ConfLabelPrefix(), Tool: confsettings.Of(g).ConfTool()}
 }
 
 // exportBundles runs `dgs conf export <selector>... --bundle`.

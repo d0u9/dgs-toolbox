@@ -208,7 +208,7 @@ unnecessary second change. The plan still shows that path clearly.
 The report groups changed outputs by destination node and service/instance.
 It distinguishes server runtime configuration, container manifests,
 and client or link exports. It also lists unchanged targets, but only when a
-render comparison proves them unchanged. A service with no `docker.yaml`
+render comparison proves them unchanged. A service with no `deploy.yaml`
 still appears when its runtime configuration changes; the operator must know
 where and how that service is installed.
 

@@ -3,11 +3,14 @@ package conf
 import (
 	"bytes"
 	confsettings "dgs-toolbox/internal/apps/conf/settings"
+	"encoding/json"
 	"io"
 
+	dgsapp "dgs-toolbox/internal/app"
 	"dgs-toolbox/internal/config"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -41,7 +44,7 @@ func TestExportAction_BundleRefusedWritesNothing(t *testing.T) {
 	dest := t.TempDir()
 	flags := map[string]any{"bundle": true, "to": dest, "yes": true}
 	err := exportAction(strings.NewReader(""), &bytes.Buffer{}, io.Discard, []string{"node:srv"}, confFlags("export", flags), g)
-	if err == nil || !strings.Contains(err.Error(), "no deploy definition") {
+	if err == nil || !strings.Contains(err.Error(), "no host section in deploy.yaml") {
 		t.Fatalf("err = %v", err)
 	}
 	if entries, _ := os.ReadDir(dest); len(entries) != 0 {
@@ -53,8 +56,8 @@ func TestExportAction_BundleRefusedWritesNothing(t *testing.T) {
 }
 
 // writeBundleExport writes one instance's export, as an export would leave
-// it, for a service only a definitions directory knows.
-func writeBundleExport(t *testing.T) (export, services string) {
+// it, with how its program is started.
+func writeBundleExport(t *testing.T) (export string) {
 	t.Helper()
 	export = t.TempDir()
 	os.WriteFile(filepath.Join(export, "app.conf"), []byte("port = 8080\n"), 0o600)
@@ -65,35 +68,28 @@ service: demo
 runtime: host
 files:
   - path: app.conf
+host:
+  binary:
+    name: demo
+    release:
+      github: example/demo
+      version: latest
+      url: demo-{target}.tar.gz
+      targets: {linux/amd64: x86_64}
+  command: ["{bin}/demo", "-c", "{conf}/app.conf"]
 `), 0o600)
-	services = t.TempDir()
-	os.WriteFile(filepath.Join(services, "demo.yaml"), []byte(`binary:
-  name: demo
-  release:
-    github: example/demo
-    version: latest
-    url: demo-{target}.tar.gz
-    targets: {linux/amd64: x86_64}
-command: ["{bin}/demo", "-c", "{conf}/app.conf"]
-`), 0o644)
-	return export, services
+	return export
 }
 
-// dgs conf bundle builds what rhumb deploy build builds, reading the
-// definitions conf.services names, and --services overrides it.
-func TestBundleAction_UsesConfServices(t *testing.T) {
-	export, services := writeBundleExport(t)
+// dgs conf bundle builds what rhumb deploy build builds, from the export alone.
+func TestBundleAction_ReadsOnlyTheExport(t *testing.T) {
+	export := writeBundleExport(t)
 	bin := filepath.Join(t.TempDir(), "demo")
 	os.WriteFile(bin, []byte("#!/bin/sh\n"), 0o755)
 	flags := map[string]any{"platform": "linux/amd64", "bin": bin}
 
 	var g config.Config
 	flags["to"] = filepath.Join(t.TempDir(), "b")
-	if err := rhumbAction("deploy", "build")(nil, &bytes.Buffer{}, io.Discard, []string{export}, rhumbTestFlags([]string{"deploy", "build"}, flags), g); err == nil || !strings.Contains(err.Error(), "no deploy definition") {
-		t.Fatalf("without services: err = %v", err)
-	}
-
-	confsettings.Part.Update(&g, func(part *confsettings.Conf) { part.Services = services })
 	var out bytes.Buffer
 	if err := rhumbAction("deploy", "build")(nil, &out, io.Discard, []string{export}, rhumbTestFlags([]string{"deploy", "build"}, flags), g); err != nil {
 		t.Fatal(err)
@@ -111,11 +107,10 @@ func TestBundleAction_UsesConfServices(t *testing.T) {
 // conf.install_root and conf.label_prefix reach the bundle's ctl, and the
 // flags override them for one run.
 func TestBundleAction_InstallRootAndLabelPrefix(t *testing.T) {
-	export, services := writeBundleExport(t)
+	export := writeBundleExport(t)
 	bin := filepath.Join(t.TempDir(), "demo")
 	os.WriteFile(bin, []byte("#!/bin/sh\n"), 0o755)
 	var g config.Config
-	confsettings.Part.Update(&g, func(part *confsettings.Conf) { part.Services = services })
 	confsettings.Part.Update(&g, func(part *confsettings.Conf) { part.InstallRoot = "/srv/example" })
 	confsettings.Part.Update(&g, func(part *confsettings.Conf) { part.LabelPrefix = "example" })
 	for _, c := range []struct {
@@ -144,13 +139,13 @@ func TestBundleAction_InstallRootAndLabelPrefix(t *testing.T) {
 func TestBundleOptions_FromConf(t *testing.T) {
 	var g config.Config
 	confsettings.Part.Update(&g, func(part *confsettings.Conf) {
-		part.Services, part.InstallRoot, part.LabelPrefix = "/srv/example/defs", "/srv/example", "example"
+		part.InstallRoot, part.LabelPrefix = "/srv/example", "example"
 	})
 	opt, err := bundleOptions(confFlags("export", map[string]any{"download": "build", "go-toolchain": "/opt/example/bin/go"}), g)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if opt.Services != "/srv/example/defs" || opt.InstallRoot != "/srv/example" || opt.LabelPrefix != "example" || opt.Download != "build" || opt.GoToolchain != "/opt/example/bin/go" {
+	if opt.InstallRoot != "/srv/example" || opt.LabelPrefix != "example" || opt.Download != "build" || opt.GoToolchain != "/opt/example/bin/go" {
 		t.Errorf("bundleOptions = %+v", opt)
 	}
 	m := InspectModel{bundleBase: configBundleOptions(g)}
@@ -161,9 +156,9 @@ func TestBundleOptions_FromConf(t *testing.T) {
 
 // A bundle built under another label prefix is rebuilt only with --overwrite.
 func TestBundleAction_OverwriteRelabels(t *testing.T) {
-	export, services := writeBundleExport(t)
+	export := writeBundleExport(t)
 	var g config.Config
-	confsettings.Part.Update(&g, func(part *confsettings.Conf) { part.Services, part.LabelPrefix = services, "example" })
+	confsettings.Part.Update(&g, func(part *confsettings.Conf) { part.LabelPrefix = "example" })
 	to := t.TempDir()
 	os.WriteFile(filepath.Join(to, "ctl"), []byte("#!/bin/sh\nLABEL=rhumb.node-1.node-1-demo\n"), 0o755)
 	bin := filepath.Join(t.TempDir(), "demo")
@@ -182,9 +177,8 @@ func TestBundleAction_OverwriteRelabels(t *testing.T) {
 }
 
 func TestBundleAction_Refusals(t *testing.T) {
-	export, services := writeBundleExport(t)
+	export := writeBundleExport(t)
 	g := config.Config{}
-	confsettings.Part.Update(&g, func(part *confsettings.Conf) { part.Services = services })
 	if err := rhumbAction("deploy", "build")(nil, &bytes.Buffer{}, io.Discard, []string{export}, rhumbTestFlags([]string{"deploy", "build"}, map[string]any{}), g); err == nil || !strings.Contains(err.Error(), "--to") {
 		t.Errorf("no --to: err = %v", err)
 	}
@@ -253,5 +247,24 @@ func TestBundleToolOptions(t *testing.T) {
 	m.bundleBase = configBundleOptions(g)
 	if got := m.bundleOptions("install"); got.Tool != "example" {
 		t.Fatal("TUI lost configured tool")
+	}
+}
+
+// A directory of host definitions is refused, in the file and as a flag, with
+// where a definition goes now.
+func TestServicesIsRefused(t *testing.T) {
+	var c confsettings.Conf
+	if err := json.Unmarshal([]byte(`{"services": "~/example"}`), &c); err == nil || !strings.Contains(err.Error(), "services/<service>/deploy.yaml") {
+		t.Errorf("setting: %v", err)
+	}
+	if err := json.Unmarshal([]byte(`{"root": "~/example"}`), &c); err != nil {
+		t.Errorf("without it: %v", err)
+	}
+	i := slices.IndexFunc(settingFlags, func(f dgsapp.Flag) bool { return f.Name == "services" })
+	if i < 0 {
+		t.Fatal("no services flag")
+	}
+	if err := settingFlags[i].Apply(&config.Config{}, "defs"); err == nil || !strings.Contains(err.Error(), "deploy.yaml") {
+		t.Errorf("flag: %v", err)
 	}
 }

@@ -2,7 +2,6 @@ package conf
 
 import (
 	"archive/zip"
-	confsettings "dgs-toolbox/internal/apps/conf/settings"
 	"github.com/d0u9/rhumb/bundle"
 	"github.com/d0u9/rhumb/deploy"
 	"github.com/d0u9/rhumb/engine"
@@ -400,9 +399,8 @@ func TestInspectExport_PickerFrameFitsNarrowTerminal(t *testing.T) {
 // The page and the command line build the same bundle at the same path.
 func TestInspectExport_BundleMatchesCommandLine(t *testing.T) {
 	root, secrets := buildExportableRoot(t)
-	open := func(dest, services string) InspectModel {
+	open := func(dest string) InspectModel {
 		m := newInspectModel(root, secrets)
-		m.bundleBase.Services = services
 		m.list.SelectID("node:srv")
 		m = pressInspect(t, m, " ")
 		m = pressInspect(t, m, "x")
@@ -411,13 +409,12 @@ func TestInspectExport_BundleMatchesCommandLine(t *testing.T) {
 		return pressInspect(t, m, "n")
 	}
 	page, command := t.TempDir(), t.TempDir()
-	// Without a deploy definition the form says so before anything is built.
-	if m := open(page, ""); m.export.stage != exportForm || m.export.err == nil || !strings.Contains(m.export.err.Error(), "no deploy definition") {
+	// Without a host section the form says so before anything is built.
+	if m := open(page); m.export.stage != exportForm || m.export.err == nil || !strings.Contains(m.export.err.Error(), "no host section in deploy.yaml") {
 		t.Fatalf("an unbuildable bundle reached the confirmation: %v", m.export.err)
 	}
-	services := t.TempDir()
-	writeFile(t, filepath.Join(services, "quicproxy.yaml"), "binary: {name: sh, path: /bin/sh}\ncommand: [\"{bin}/sh\"]\n")
-	m := open(page, services)
+	writeFile(t, filepath.Join(root, "services", "quicproxy", "deploy.yaml"), "host:\n  binary: {name: sh, path: /bin/sh}\n  command: [\"{bin}/sh\"]\n")
+	m := open(page)
 	if m.export.stage != exportConfirm {
 		t.Fatal(m.export.err)
 	}
@@ -426,7 +423,6 @@ func TestInspectExport_BundleMatchesCommandLine(t *testing.T) {
 	}
 	flags := confFlags("export", map[string]any{"to": command, "bundle": true, "yes": true})
 	g := configFor(root, secrets)
-	confsettings.Part.Update(&g, func(c *confsettings.Conf) { c.Services = services })
 	if err := exportAction(nil, io.Discard, io.Discard, []string{"node:srv"}, flags, g); err != nil {
 		t.Fatal(err)
 	}
@@ -435,32 +431,28 @@ func TestInspectExport_BundleMatchesCommandLine(t *testing.T) {
 			t.Error(err)
 		}
 	}
-	if m := open(page, services); m.export.err == nil || !strings.Contains(m.export.err.Error(), "tick Replace") {
+	if m := open(page); m.export.err == nil || !strings.Contains(m.export.err.Error(), "tick Replace") {
 		t.Fatalf("an existing bundle was not refused: %v", m.export.err)
 	}
 }
 
-// exampleDefs is a definitions directory holding one invented service.
-func exampleDefs(t *testing.T) string {
-	t.Helper()
-	dir := t.TempDir()
-	writeFile(t, filepath.Join(dir, "example-web.yaml"), `binary:
-  name: example-web
-  release:
-    github: example/web
-    version: latest
-    url: web-{version}-{target}.tar.gz
-    targets:
-      linux/amd64: linux-amd64
-command: ["{bin}/example-web"]
-`)
-	return dir
-}
+// exampleHost is the host section of a manifest, of one invented service.
+const exampleHost = `host:
+  binary:
+    name: example-web
+    release:
+      github: example/web
+      version: latest
+      url: web-{version}-{target}.tar.gz
+      targets:
+        linux/amd64: linux-amd64
+  command: ["{bin}/example-web"]
+`
 
 func TestDescribeBundles(t *testing.T) {
 	files := []engine.File{{Path: "n/example-web/i/" + bundle.ManifestFile, Bytes: []byte(
-		"schema: 1\nnode: n\ninstance: i\nservice: example-web\nruntime: host\nplatform: linux/amd64\n")}}
-	got, err := describeBundles(files, deploy.Options{Services: exampleDefs(t), Download: deploy.DownloadInstall})
+		"schema: 1\nnode: n\ninstance: i\nservice: example-web\nruntime: host\nplatform: linux/amd64\n" + exampleHost)}}
+	got, err := describeBundles(files, deploy.Options{Download: deploy.DownloadInstall})
 	if err != nil || got["n/example-web/i"] != "systemd · linux/amd64 · example-web latest release, downloaded on the machine · Register systemd unit: /etc/systemd/system/rhumb.n.i.service" {
 		t.Fatalf("describeBundles = %v, %v", got, err)
 	}
@@ -478,8 +470,8 @@ func TestBundleDirs(t *testing.T) {
 
 func TestDescribeBundles_NodeDownload(t *testing.T) {
 	files := []engine.File{{Path: "n/example-web/i/" + bundle.ManifestFile, Bytes: []byte(
-		"schema: 1\nnode: n\ninstance: i\nservice: example-web\nruntime: host\nplatform: linux/amd64\ndownload: build\n")}}
-	got, err := describeBundles(files, deploy.Options{Services: exampleDefs(t)})
+		"schema: 1\nnode: n\ninstance: i\nservice: example-web\nruntime: host\nplatform: linux/amd64\ndownload: build\n" + exampleHost)}}
+	got, err := describeBundles(files, deploy.Options{})
 	if err != nil || got["n/example-web/i"] != "systemd · linux/amd64 · example-web latest release, downloaded now · Register systemd unit: /etc/systemd/system/rhumb.n.i.service" {
 		t.Fatalf("describeBundles = %v, %v", got, err)
 	}

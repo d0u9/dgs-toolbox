@@ -2,6 +2,7 @@ package conf
 
 import (
 	confsettings "dgs-toolbox/internal/apps/conf/settings"
+	"errors"
 	"log/slog"
 	"path/filepath"
 	"slices"
@@ -10,6 +11,7 @@ import (
 	"dgs-toolbox/internal/config"
 
 	tea "github.com/charmbracelet/bubbletea"
+	rcli "github.com/d0u9/rhumb/cli"
 )
 
 // New returns the Conf app definition: the inspect page, the export action
@@ -184,11 +186,8 @@ var settingFlags = []dgsapp.Flag{
 	},
 	{
 		Name:    "services",
-		Usage:   "directory of deploy service definitions (default: conf.services)",
+		Usage:   "no longer taken",
 		Actions: true,
-		Apply: func(global *config.Config, value string) error {
-			confsettings.Part.Update(global, func(part *confsettings.Conf) { part.Services = value })
-			return nil
-		},
+		Apply:   func(*config.Config, string) error { return errors.New(rcli.NoServicesDir) },
 	},
 }

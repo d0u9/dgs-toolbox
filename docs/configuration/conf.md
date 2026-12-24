@@ -6,7 +6,6 @@
 {
   "root": "~/confgen",
   "secrets": "~/confgen-secrets",
-  "services": "~/confgen-deploy",
   "install_root": "/srv/example",
   "label_prefix": "example",
   "tool": "example",
@@ -20,7 +19,6 @@
 | --- | --- | --- |
 | `root` | The directory holding `services/` and the inventory files. | empty — the TUI page opens with no root and asks for one |
 | `secrets` | The root of the secrets tree, one file per credential. | empty — an instance needing a secret refuses to render |
-| `services` | A directory of deploy service definitions, one `<service>.yaml` each, that a bundle of a host instance is built from; none is built in. The same as `rhumb deploy build --services`. | empty — a host instance has no definition and its bundle is refused |
 | `install_root` | Where a Linux host bundle is installed when its instance writes no `deploy.dir`: `<install_root>/<service>`. A macOS bundle with no `deploy.dir` stays where it was unpacked. The same as `rhumb deploy build --install-root`. | empty — `/srv/rhumb` |
 | `label_prefix` | The start of the name the service manager knows an instance by, `<label_prefix>.<node>.<instance>`: the systemd unit and the launchd label and plist. Letters, digits, `-` and `_`. The same as `rhumb deploy build --label-prefix`. | empty — `rhumb` |
 | `tool` | Tool name in ctl comments, the ownership markers of shims and systemd units, and the capitalized `<Tool>Bundle` plist key. Letters, digits, `-` and `_`. Use the same name for build and bundle-gc. | empty — `dgs` |
@@ -79,16 +77,20 @@ no conversion tool, and loading never rewrites configuration. Existing machine
 moves edit the current Host source fields.
 
 
-`services`, `install_root`, `label_prefix` and `tool` are read by every way to a
-bundle: `dgs conf bundle <export-dir>`, which is `rhumb deploy build`;
+`install_root`, `label_prefix` and `tool` are read by every way to a bundle:
+`dgs conf bundle <export-dir>`, which is `rhumb deploy build`;
 `dgs conf export --bundle`; and the inspect page's Bundle format. On the first
-two, `--services`, `--install-root`, `--label-prefix` and `--tool` override them for one
-run; `--services` on `dgs conf inspect` does too.
+two, `--install-root`, `--label-prefix` and `--tool` override them for one run.
 
-Host release assets declared in these definitions are verified and bundled
+Release assets declared in a `deploy.yaml` are verified and bundled
 at build time. Both CLI commands report the resolved release tag.
 `--download` controls when the main binary is fetched. See
 [rhumb's host asset contract](https://github.com/d0u9/rhumb/blob/master/docs/export.md#release-assets).
+
+A file that still has `services`, once a directory of host definitions, is refused:
+each definition is now the `host` section of `services/<service>/deploy.yaml` under
+`root`. See
+[rhumb's deploy.yaml](https://github.com/d0u9/rhumb/blob/master/docs/export.md#how-a-program-is-deployed-deployyaml).
 
 `dgs conf bundle-gc` finds systemd and launchd entries under `label_prefix`, or
 its own `--label-prefix`: run it with the prefix the bundles were built with. A
@@ -111,7 +113,7 @@ Unlink and bundle-gc recognize only the configured tool.
 
 A host service with a Go source uses `--bundle --download build` and a Go SDK
 executable selected by `--go-toolchain`; `dgs` does not read
-`RHUMB_GO_TOOLCHAIN`. The target extracts the executable with gzip. Keep service definitions in `conf.services`.
+`RHUMB_GO_TOOLCHAIN`. The target extracts the executable with gzip.
 
 ### DNS JSON export
 

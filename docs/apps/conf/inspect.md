@@ -440,7 +440,7 @@ same sentence in two places.
 
 `dgs conf defaults <service> --root <dir>` prints the service defaults as JSON,
 using the same values as the template function `defaults()`. It reads the
-service definition independently of inventory and secrets.
+service independently of inventory and secrets.
 
 `dgs conf nodes --json` lists all declared nodes in ID order, including those
 without targets. Use `--node host-a` to select one. Both return the same
@@ -598,7 +598,7 @@ would ask about, except what can lose data.
 The confirmation lists each bundle with what will run it — docker compose,
 systemd or launchd, and the platform — and where its program comes from. A
 bundle that cannot be built, such as a host instance whose service has no
-deploy definition, stops the form naming it, before anything is built or
+`host` section in its `deploy.yaml`, stops the form naming it, before anything is built or
 downloaded. When the build is done, the status bar says where the bundles are
 and that each is copied to its machine and installed with `./ctl install`.
 Migration reports list storage and dependencies outside the instance directory.

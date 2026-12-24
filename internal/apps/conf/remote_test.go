@@ -14,7 +14,6 @@ import (
 	"strings"
 	"testing"
 
-	confsettings "dgs-toolbox/internal/apps/conf/settings"
 	"dgs-toolbox/internal/config"
 	"dgs-toolbox/internal/destination"
 	"github.com/d0u9/rhumb/deploy"
@@ -118,11 +117,10 @@ func TestRemoteFolder(t *testing.T) {
 
 func TestRemoteBundle(t *testing.T) {
 	home := fakeSSH(t)
-	export, services := writeBundleExport(t)
+	export := writeBundleExport(t)
 	bin := filepath.Join(t.TempDir(), "demo")
 	writeFile(t, bin, "example")
 	var g config.Config
-	confsettings.Part.Update(&g, func(c *confsettings.Conf) { c.Services = services })
 	path := []string{"deploy", "build"}
 	run := func() error {
 		flags := rhumbTestFlags(path, map[string]any{"to": "host-a:bundle", "bin": bin, "platform": "linux/amd64"})
@@ -177,10 +175,9 @@ func TestRemoteBundle(t *testing.T) {
 
 func TestRemoteExportBundle(t *testing.T) {
 	home := fakeSSH(t)
-	g := configFor(buildExportableRoot(t))
-	services := t.TempDir()
-	writeFile(t, filepath.Join(services, "quicproxy.yaml"), "binary: {name: demo, path: /opt/example/demo}\ncommand: ['{bin}/demo']\n")
-	confsettings.Part.Update(&g, func(c *confsettings.Conf) { c.Services = services })
+	root, secrets := buildExportableRoot(t)
+	g := configFor(root, secrets)
+	writeFile(t, filepath.Join(root, "services", "quicproxy", "deploy.yaml"), "host:\n  binary: {name: demo, path: /opt/example/demo}\n  command: ['{bin}/demo']\n")
 	run := func(overwrite bool, in string) error {
 		flags := confFlags("export", map[string]any{"bundle": true, "to": "host-a:out", "yes": in == "", "overwrite": overwrite})
 		return exportAction(strings.NewReader(in), io.Discard, io.Discard, []string{"node:srv"}, flags, g)
@@ -217,9 +214,7 @@ instances:
   - {id: second, service: quicproxy, ports: {main: 9443}}
 `)
 	g := configFor(root, secrets)
-	services := t.TempDir()
-	writeFile(t, filepath.Join(services, "quicproxy.yaml"), "binary: {name: demo, path: /opt/example/demo}\ncommand: ['{bin}/demo']\n")
-	confsettings.Part.Update(&g, func(c *confsettings.Conf) { c.Services = services })
+	writeFile(t, filepath.Join(root, "services", "quicproxy", "deploy.yaml"), "host:\n  binary: {name: demo, path: /opt/example/demo}\n  command: ['{bin}/demo']\n")
 	for selector, want := range map[string][]string{
 		"node:srv":            {"second", "u-node-group-10"},
 		"instance:srv/second": {"second"},
@@ -257,9 +252,8 @@ exec rsync --stats "$@" > "$DGS_TEST_STATS"
 	if err := os.Chmod(shim, 0700); err != nil {
 		t.Fatal(err)
 	}
-	export, services := writeBundleExport(t)
+	export := writeBundleExport(t)
 	var g config.Config
-	confsettings.Part.Update(&g, func(c *confsettings.Conf) { c.Services = services })
 	binFile := filepath.Join(t.TempDir(), "demo")
 	data := strings.Repeat("abcdef01", 1<<17)
 	writeFile(t, binFile, data)
@@ -367,10 +361,9 @@ func TestRemoteBatchTrees(t *testing.T) {
 
 func TestRemoteBundleKeepsForeignFiles(t *testing.T) {
 	home := fakeSSH(t)
-	g := configFor(buildExportableRoot(t))
-	services := t.TempDir()
-	writeFile(t, filepath.Join(services, "quicproxy.yaml"), "binary: {name: demo, path: /opt/example/demo}\ncommand: ['{bin}/demo']\n")
-	confsettings.Part.Update(&g, func(c *confsettings.Conf) { c.Services = services })
+	root, secrets := buildExportableRoot(t)
+	g := configFor(root, secrets)
+	writeFile(t, filepath.Join(root, "services", "quicproxy", "deploy.yaml"), "host:\n  binary: {name: demo, path: /opt/example/demo}\n  command: ['{bin}/demo']\n")
 	foreign := filepath.Join(home, "out/bundles/manifest.yaml")
 	writeFile(t, foreign, "mine")
 	flags := confFlags("export", map[string]any{"to": "host-a:out", "bundle": true, "yes": true, "overwrite": true})

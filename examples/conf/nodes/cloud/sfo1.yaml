@@ -125,7 +125,7 @@ instances:
       auth_enabled: false
       admin_enabled: true
       upload_enabled: true
-    # How the container starts is in services/microbin/docker.yaml. An
+    # How the container starts is in services/microbin/deploy.yaml. An
     # instance that differs writes `deploy` here, laid over its defaults key
     # by key. The port mapping is derived from `ports` above and from the
     # edges into that port.
